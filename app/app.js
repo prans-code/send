@@ -497,10 +497,11 @@ function autoEffort() {
 async function importHealth(text) {
   const { parseWorkouts } = await import('./health.js'), { items, bad } = parseWorkouts(text);
   if (!items.length) { toast(bad.length ? 'Could not read those lines: check the Shortcut text' : 'Nothing to import'); return false; }
-  let n = 0;
+  let n = 0, fixed = 0;
   for (const a of items) {
     const id = 'health-' + a.start + '-' + a.sport.toLowerCase().replace(/[^a-z]/g, ''), old = db.items.find(x => x.id === id);
-    if (old) continue;
+    // already imported: correct the measured fields (earlier versions misread "3,290 secs"), keep your rating
+    if (old) { if (old.min !== a.min || old.km !== a.km || old.kcal !== a.kcal || old.hr !== a.hr) { Object.assign(old, { min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, upd: Date.now(), dirty: true }); if (old.rpeAuto) { old.rpe = null; old.rpeAuto = false; } fixed++; } continue; }
     // climbing: average heart rate is diluted by rests between attempts and does not reflect finger load, so you rate those
     const r = isClimb(a.sport) ? null : hrEffort(a.hr), base = { id, day: a.day, src: 'Apple Health', name: a.sport, sport: a.sport, min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, rpe: r, rpeAuto: !!r, upd: Date.now(), dirty: true };
     db.items.push(isClimb(a.sport) ? { ...base, kind: 'climb', type: 'Climbing (watch)', sends: [], hard: null, notes: '' } : { ...base, kind: 'act' }); n++;
@@ -508,7 +509,7 @@ async function importHealth(text) {
   localStorage.setItem('send.healthAt', Date.now());
   saveLocal(); pushSoon(); render();
   autoEffort(); const left = db.items.filter(x => x.src === 'Apple Health' && !x.deleted && x.rpe == null).length;
-  toast(n ? `${n} new workout${n > 1 ? 's' : ''}${left ? '. Rate the ones without heart rate.' : ', effort from heart rate.'}` : 'Already up to date');
+  toast(n ? `${n} new workout${n > 1 ? 's' : ''}${fixed ? `, ${fixed} corrected` : ''}${left ? '. Rate the ones without heart rate.' : ', effort from heart rate.'}` : fixed ? `${fixed} workout${fixed > 1 ? 's' : ''} corrected` : 'Already up to date');
   if (n) { location.hash = 'train'; setTimeout(() => $('l-act-h').scrollIntoView({ behavior: 'smooth' }), 150); }
   return true;
 }

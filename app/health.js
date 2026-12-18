@@ -2,17 +2,21 @@
 // Expected line: type ; start (ISO 8601) ; duration ; distance ; active energy ; average heart rate
 // The reader is forgiving: separators ; | or tab, durations like "45 min", "0:45:12", "1 hr 5 min" or seconds,
 // distances in km, m or mi. Unknown fields are left empty, never guessed.
-const num = s => { const m = /-?\d+(?:[.,]\d+)?/.exec(s || ''); return m ? +m[0].replace(',', '.') : null; };
+// iPhone writes thousands with a comma ("3,290.86 secs", "5,079.587 m"): drop a comma that is followed by
+// exactly three digits, so it is not read as a decimal comma.
+const unk = s => String(s || '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
+const num0 = s => { const m = /-?\d+(?:[.,]\d+)?/.exec(s || ''); return m ? +m[0].replace(',', '.') : null; };
+const num = s => num0(unk(s));
 function minutes(s) {
-  s = String(s || '').trim().toLowerCase(); if (!s) return null;
+  s = unk(s).trim().toLowerCase(); if (!s) return null;
   let m = /^(\d+):(\d{1,2})(?::(\d{1,2}))?$/.exec(s);
   if (m) return m[3] != null ? +m[1] * 60 + +m[2] + +m[3] / 60 : +m[1] + +m[2] / 60; // h:mm:ss or mm:ss
-  const h = /(\d+(?:[.,]\d+)?)\s*(h|hr|hour)/.exec(s), mi = /(\d+(?:[.,]\d+)?)\s*(m(?!i)|min)/.exec(s), se = /(\d+(?:[.,]\d+)?)\s*(s|sec)/.exec(s);
+  const h = /(\d+(?:[.,]\d+)?)\s*(h|hr|hour)/.exec(s), mi = /(\d+(?:[.,]\d+)?)\s*(m(?!i|s)|min)/.exec(s), se = /(\d+(?:[.,]\d+)?)\s*(s|sec)/.exec(s);
   if (h || mi || se) return (h ? num(h[1]) * 60 : 0) + (mi ? num(mi[1]) : 0) + (se ? num(se[1]) / 60 : 0);
   const n = num(s); return n == null ? null : n > 600 ? n / 60 : n; // bare number: seconds if large, else minutes
 }
 function km(s) {
-  s = String(s || '').toLowerCase(); const n = num(s); if (n == null || n <= 0) return 0;
+  s = unk(s).toLowerCase(); const n = num(s); if (n == null || n <= 0) return 0;
   if (/mi\b|mile/.test(s)) return n * 1.609344;
   if (/\bkm|kilomet/.test(s)) return n;
   if (/\bm\b|met(re|er)/.test(s) || n > 200) return n / 1000;

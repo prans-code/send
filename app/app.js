@@ -1,5 +1,5 @@
 // Send — bouldering training app. Plain ES module, no build step.
-import { initSync, pushSoon, syncState, signIn, signUp, signOut } from './sync.js';
+import { initSync, pushSoon, syncState, signIn, signUp, signOut, signedIn } from './sync.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,8 +19,26 @@ const EFFORT = ['', 'very easy', 'easy', 'easy', 'moderate', 'moderate', 'hard',
 // Every record: {id, kind, day, upd, deleted?, ...fields}. Kept in localStorage, synced to Supabase when signed in.
 const LS = 'send.v2';
 export const db = { items: [], me: {} };
-function loadLocal() { try { const d = JSON.parse(localStorage.getItem(LS)); if (d) { db.items = d.items || []; db.me = d.me || {}; } } catch { } }
-export function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(db)); } catch { toast('Could not save on this phone'); } }
+// Two copies on the phone: IndexedDB (large) and localStorage (small, about 5 MB). On start both are merged,
+// newest version of each entry wins, so losing either copy loses nothing.
+let idbP = null;
+const idb = () => idbP ||= new Promise((ok, no) => { const r = indexedDB.open('send', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const idbDo = (mode, f) => idb().then(d => new Promise((ok, no) => { const t = d.transaction('kv', mode), r = f(t.objectStore('kv')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }));
+export const store = { ls: true, idb: true, persisted: null };
+async function loadLocal() {
+  const read = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+  const a = read(localStorage.getItem(LS)), b = read(await idbDo('readonly', o => o.get(LS)).catch(() => { store.idb = false; return null; }));
+  const by = new Map();
+  for (const d of [a, b]) for (const x of d?.items || []) { const o = by.get(x.id); if (!o || x.upd > o.upd || (x.upd === o.upd && x.dirty)) by.set(x.id, x); }
+  db.items = [...by.values()]; db.me = { ...(b?.me || {}), ...(a?.me || {}) };
+  db.pulledAt = Math.min(a?.pulledAt || 0, b?.pulledAt || 0) || 0; db.fullPullAt = Math.min(a?.fullPullAt || 0, b?.fullPullAt || 0) || 0;
+  navigator.storage?.persist?.().then(g => { store.persisted = g; }).catch(() => { });
+}
+export function saveLocal() {
+  const s = JSON.stringify(db);
+  try { localStorage.setItem(LS, s); store.ls = true; } catch { store.ls = false; }
+  idbDo('readwrite', o => o.put(s, LS)).then(() => { store.idb = true; }, () => { store.idb = false; if (!store.ls) toast('Could not save on this phone: download a backup in Settings'); });
+}
 const live = k => db.items.filter(x => x.kind === k && !x.deleted);
 function put(rec) {
   rec.id ||= (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -341,9 +359,26 @@ function cfg() { const u = $('sy-url').value.trim(), k = $('sy-key').value.trim(
 $('sy-in').onclick = () => signIn(cfg(), $('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(e => toast(e.message));
 $('sy-up').onclick = () => signUp(cfg(), $('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(e => toast(e.message));
 $('sy-out').onclick = () => signOut().then(() => { toast('Signed out'); drawSync(); });
-export function drawSync() { const s = syncState(); $('sy-st').textContent = s.text; $('sy-cfg').hidden = s.signedIn; $('sy-auth').hidden = s.signedIn; $('sy-out').hidden = !s.signedIn; }
-$('b-exp').onclick = () => { const b = new Blob([JSON.stringify({ app: 'send', v: 2, exported: new Date().toISOString(), items: db.items.filter(x => !x.deleted), me: db.me }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'send-backup-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-cfg').hidden = s.signedIn; $('sy-auth').hidden = s.signedIn; $('sy-out').hidden = !s.signedIn; }
+$('b-exp').onclick = () => { const b = new Blob([JSON.stringify({ app: 'send', v: 2, exported: new Date().toISOString(), items: db.items.filter(x => !x.deleted), me: db.me }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'send-backup-' + today() + '.json'; a.click(); localStorage.setItem('send.backupAt', Date.now()); drawData(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 $('b-imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (d.app !== 'send') throw new Error('not a Send backup'); let n = 0; for (const it of d.items || []) { if (!db.items.some(x => x.id === it.id)) { db.items.push({ ...it, dirty: true }); n++; } } Object.assign(db.me, d.me || {}); saveLocal(); pushSoon(); render(); $('b-st').textContent = `Restored ${n} entries.`; } catch (er) { $('b-st').textContent = 'Could not restore: ' + er.message; } e.target.value = ''; };
+
+function drawData() {
+  const its = db.items.filter(x => !x.deleted && x.kind !== 'me'), days = its.map(x => x.day).filter(Boolean).sort();
+  const kb = Math.round(JSON.stringify(db).length / 1024), on = signedIn(), bk = +localStorage.getItem('send.backupAt') || 0;
+  const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const lines = [`${its.length} entries${days.length ? ' since ' + new Date(days[0] + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : ''} (${kb < 1024 ? kb + ' KB' : (kb / 1024).toFixed(1) + ' MB'}). Nothing is ever erased: deleting hides an entry.`,
+    `On this phone: ${[store.idb && 'main copy', store.ls && 'second copy'].filter(Boolean).join(' + ') || 'NOT SAVING'}${store.persisted ? ', protected from clean-up' : ''}.`,
+    on ? 'In your Supabase account: yes, synced automatically.' : 'In your Supabase account: no. Set up sync above so a lost phone loses nothing.',
+    `Last downloaded backup: ${bk ? new Date(bk).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'never'}.`];
+  $('d-st').innerHTML = lines.map(l => `<span>${esc(l)}</span>`).join('');
+  // Home nudge: the one thing that would protect the log most right now
+  let n = '';
+  if (its.length >= 3 && !on) n = home ? 'Your log is only on this phone. Set up sync so it is never lost' : 'Your log is only in this browser. Add Send to your Home Screen and set up sync so it is never lost';
+  else if (its.length >= 3 && !home && /iPhone|iPad/.test(navigator.userAgent)) n = 'Add Send to your Home Screen: Safari can clear sites you have not opened for a while';
+  else if (its.length >= 20 && Date.now() - bk > 30 * 864e5) n = 'Download this month\'s backup: the free Supabase plan keeps no backups of its own';
+  $('h-nudge').hidden = !n; $('h-nudge').innerHTML = n ? `<span>${esc(n)}</span><b>›</b>` : '';
+}
 
 /* ================= READINESS ================= */
 import { ITEMS, readiness, RESEARCH as R_RESEARCH } from './readiness.js';
@@ -469,10 +504,10 @@ export function render() {
   $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.name)} · ${x.min} min${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · effort ' + x.rpe : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
   $('m-names').innerHTML = [...new Set(live('move').map(x => x.what).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}${x.ref ? ' · ' + esc(x.who || 'reference') : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
-  drawReady(); drawStrava(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
+  drawReady(); drawStrava(); drawData(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
 
-loadLocal(); route(); render();
+await loadLocal(); if (db.items.length) saveLocal(); route(); render();
 { const m = localStorage.getItem('send.strava.msg'); if (m) { localStorage.removeItem('send.strava.msg'); setTimeout(() => toast(m), 300); }
   const st = stGet(); if (st?.refresh && (!st.last || Date.now() - st.last > 3 * 36e5)) setTimeout(() => importStrava(!!st.last), 800); }
 initSync({ db, saveLocal, afterSync, drawSync });

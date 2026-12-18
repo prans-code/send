@@ -11,4 +11,5 @@
 - Readiness (app/readiness.js): 5-tap daily check-in + session-RPE load -> score, plan; bands are the app's own (no validated climber score). ACWR not used as injury predictor. Move coaching now has verdict + timeline with snapshots; research in a collapsed section.
 - Strava import built (api/strava.js; token kept only in the phone's localStorage; workouts = 'act' records, user rates effort). Needs STRAVA_CLIENT_ID/SECRET in Vercel from the user's own Strava API app. Apple Health not done (no web API).
 - Move: reference climber comparison (save a try as 'A stronger climber', same problem name) and opt-in AI breakdown (api/climb.js, Gemini, 6 frames).
+- Data (19 Dec 2026): two copies on the phone (IndexedDB main + localStorage), merged on start; storage.persist requested; sync pulls in 1000-row pages, incremental with weekly full pull; Settings > Your data shows status; Home nudges for sync / Home Screen / monthly backup (Supabase free has no backups, pauses after 7 quiet days).
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

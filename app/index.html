@@ -79,6 +79,7 @@
 <section id="v-home">
  <svg class="art hero" viewBox="0 0 320 150" aria-hidden="true"><use href="#art-home"/></svg>
  <div class="card ready" id="r-card"></div>
+ <a class="nudge" id="h-nudge" href="#set" hidden></a>
  <div class="tiles">
   <button class="tile" data-go="climb"><span>Hardest · 30 days</span><b id="h-hard">–</b><small id="h-hard2">log a session</small></button>
   <button class="tile" data-go="hang"><span>Fingers</span><b id="h-max">–</b><small>best % bodyweight</small></button>
@@ -233,7 +234,9 @@
  <p class="hint" id="st-st">Bring in your runs and other workouts. They count towards readiness.</p>
  <div class="row2"><button class="save" id="st-go">Connect Strava</button><button class="ghost" id="st-now" hidden>Import now</button></div>
  <button class="ghost small" id="st-off" hidden>Disconnect</button>
- <h2>Backup</h2>
+ <h2>Your data</h2>
+ <p class="hint data" id="d-st"></p>
+ <span class="lab">Backup file</span>
  <div class="row2"><button class="ghost" id="b-exp">Download</button><label class="ghost filebtn btnlike">Restore<input type="file" id="b-imp" accept="application/json" hidden></label></div>
  <p class="hint" id="b-st"></p>
 </section>

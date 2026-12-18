@@ -30,7 +30,7 @@ export async function signIn(cfg, email, pw) {
   await client(cfg);
   const { data, error } = await sb.auth.signInWithPassword({ email, password: pw });
   if (error) throw new Error(error.message);
-  user = data.user; await syncNow(); return 'Signed in and synced';
+  user = data.user; ctx.db.pulledAt = 0; await syncNow(); return 'Signed in and synced';
 }
 export async function signUp(cfg, email, pw) {
   await client(cfg);
@@ -41,6 +41,7 @@ export async function signUp(cfg, email, pw) {
 }
 export async function signOut() { try { await sb?.auth.signOut(); } catch { } user = null; }
 
+export const signedIn = () => !!user;
 export function syncState() {
   if (!user) return { signedIn: false, text: lastErr ? 'Sync problem: ' + lastErr : 'Not connected. Your log is saved on this phone only.' };
   const when = lastSync ? new Date(lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'not yet';
@@ -54,9 +55,19 @@ async function syncNow() {
   busy = true; lastErr = '';
   const db = ctx.db;
   try {
-    // pull
-    const { data, error } = await sb.from('entries').select('id,kind,upd,deleted,body');
-    if (error) throw new Error(error.message);
+    // pull, in pages (the API returns at most 1000 rows per request). After the first full pull, only rows
+    // changed since the last pull (with a week of overlap, in case another phone's clock was behind);
+    // a full pull again every 7 days as a safety net.
+    const full = !db.pulledAt || Date.now() - (db.fullPullAt || 0) > 7 * 864e5, since = full ? 0 : db.pulledAt - 7 * 864e5;
+    const data = [];
+    for (let from = 0; ; from += 1000) {
+      let q = sb.from('entries').select('id,kind,upd,deleted,body').order('id').range(from, from + 999);
+      if (since > 0) q = q.gt('upd', since);
+      const { data: page, error } = await q;
+      if (error) throw new Error(error.message);
+      data.push(...page); if (page.length < 1000) break;
+    }
+    db.pulledAt = data.reduce((m, r) => Math.max(m, r.upd), db.pulledAt || 0); if (full) db.fullPullAt = Date.now();
     const byId = new Map(db.items.map(x => [x.id, x]));
     for (const r of data) {
       const mine = byId.get(r.id);

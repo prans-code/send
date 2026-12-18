@@ -291,10 +291,12 @@ function scanTotal() {
 }
 $('f-items').oninput = e => { const t = e.target; if (t.dataset.si == null) return; scan.items[t.dataset.si].parts[t.dataset.sj].g = +t.value || 0; scanTotal(); };
 $('f-items').onclick = e => { const b = e.target.closest('[data-sx]'); if (!b) return; const [i, j] = b.dataset.sx.split('-').map(Number); scan.items[i].parts.splice(j, 1); if (!scan.items[i].parts.length) scan.items.splice(i, 1); drawScan(); };
-$('f-scanx').onclick = () => { scan = null; $('f-scan').hidden = true; };
+const closeScan = () => { scan = null; $('f-scan').hidden = true; $('f-img').removeAttribute('src'); };
+$('f-scanx').onclick = closeScan; $('f-scanclose').onclick = closeScan;
+addEventListener('hashchange', () => { if (location.hash !== '#food' && !scan?.items?.length) closeScan(); });
 $('f-scanadd').onclick = () => {
   for (const d of scan.items) { const t = partsTot(d.parts); if (!t.g) continue; put({ kind: 'food', day: today(), meal: F.meal, name: d.name, amount: round(t.g) + ' g (photo)', kcal: t.kcal, protein: t.protein, carb: t.carb, fat: t.fat, src: 'FCTB 2013, from photo', parts: d.parts }); }
-  scan = null; $('f-scan').hidden = true; toast('Added');
+  closeScan(); toast('Added');
 };
 $('f-photo').onchange = async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
@@ -357,6 +359,7 @@ const showS = steppers($('s-steps'), [
   { id: 'sbw', label: 'Bodyweight (kg)', get: () => +db.me.bw || 0, set: v => setMe({ bw: v }), step: 0.5, min: 0 },
   { id: 'spk', label: 'Protein target (g per kg)', get: () => +db.me.pk || 0, set: v => setMe({ pk: v }), step: 0.1, min: 0 },
   { id: 'skc', label: 'Calories target (kcal)', get: () => +db.me.kcal || 0, set: v => setMe({ kcal: v }), step: 50, min: 0 },
+  { id: 'sag', label: 'Age (for heart-rate effort)', get: () => +db.me.age || 0, set: v => setMe({ age: v }), step: 1, min: 0, max: 99 },
 ]);
 chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }));
 // Your own Supabase project. The publishable key is meant to be public: your rows are protected by sign-in and row-level security.
@@ -396,18 +399,18 @@ function drawReady() {
   const t = today(), checks = live('check'), check = checks.find(c => c.day === t);
   if (!check || ckEdit) {
     if (check && !Object.keys(CK).length) ITEMS.forEach(([k]) => CK[k] = check[k]);
-    $('r-card').innerHTML = `<h3>How do you feel today?</h3><p class="hint">Five taps. It sets today's plan.</p>` +
-      ITEMS.map(([k, label, words]) => `<div class="ck"><span>${label}</span><div class="chips" data-ck="${k}">${words.map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${CK[k] == i + 1}">${w}</button>`).join('')}</div></div>`).join('') +
-      `<button class="save" id="r-save">See today's plan</button>`;
+    $('r-card').innerHTML = `<h3>How do you feel?</h3>` +
+      ITEMS.map(([k, label, words]) => `<div class="ck"><span>${label}</span><div class="dots" data-ck="${k}">${words.map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${CK[k] == i + 1}" aria-label="${label}: ${w}"></button>`).join('')}</div><em${CK[k] ? '' : ' class="rng"'}>${CK[k] ? words[CK[k] - 1] : words[0] + ' … ' + words[4]}</em></div>`).join('') +
+      `<button class="save small" id="r-save">Today's plan</button>`;
     return;
   }
-  const acts = live('act'), sessions = [...live('climb'), ...live('train'), ...acts.filter(x => x.rpe)];
+  const acts = live('act'), sessions = [...live('climb'), ...live('train'), ...acts].filter(x => x.rpe);
   const r = readiness({ check, checks, sessions, today: t, dayAdd });
   const lab = x => x.kind === 'act' ? actLabel(x) : x.kind === 'climb' ? x.type : x.focus;
   const recent = sessions.filter(x => x.day >= dayAdd(t, -1)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 3)
     .map(x => `${x.day === t ? 'Today' : 'Yesterday'}: ${lab(x)}, ${x.min} min, ${EFFORT[x.rpe]}.`);
   r.why.unshift(...recent);
-  const unrated = acts.filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
+  const unrated = [...acts, ...live('climb').filter(x => x.src === 'Apple Health')].filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
   const ask = unrated.map(x => `<div class="ask"><span>How hard was <b>${esc(actLabel(x))}</b>, ${esc(fmtD(x.day))}, ${x.min} min?</span>${rateChips(x)}</div>`).join('');
   const C = 2 * Math.PI * 30;
   $('r-card').innerHTML = `<div class="rhead"><svg viewBox="0 0 72 72" class="rring ${r.band}" aria-hidden="true"><circle cx="36" cy="36" r="30" class="tr"/><circle cx="36" cy="36" r="30" class="pr" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - r.score / 100}"/><text x="36" y="42" text-anchor="middle">${r.score}</text></svg>
@@ -417,7 +420,7 @@ function drawReady() {
 }
 $('r-card').addEventListener('click', e => {
   const b = e.target.closest('[data-ck] button');
-  if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+  if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); const em = b.parentElement.nextElementSibling; em.className = ''; em.textContent = ITEMS.find(i => i[0] === k)[2][CK[k] - 1]; return; }
   if (e.target.closest('#r-save')) {
     if (ITEMS.some(([k]) => !CK[k])) { toast('Tap one answer on each line'); return; }
     const old = live('check').find(c => c.day === today());
@@ -431,8 +434,9 @@ $('r-card').addEventListener('click', e => {
 const SK = 'send.strava', stGet = () => { try { return JSON.parse(localStorage.getItem(SK)); } catch { return null; } };
 const RATE = [[2, 'easy'], [4, 'moderate'], [6, 'hard'], [8, 'very hard']];
 const rateChips = x => `<div class="chips rate" data-rate="${esc(x.id)}">${RATE.map(([v, w]) => `<button type="button" data-v="${v}" aria-pressed="${x.rpe == v}">${w}</button>`).join('')}</div>`;
-const actLabel = x => `${x.sport.replace(/([a-z])([A-Z])/g, '$1 $2')}${x.km ? ' ' + x.km + ' km' : ''}`;
+const actLabel = x => x.kind === 'climb' ? x.type : `${x.sport.replace(/([a-z])([A-Z])/g, '$1 $2')}${x.km ? ' ' + x.km + ' km' : ''}`;
 document.addEventListener('click', e => {
+  const rr = e.target.closest('[data-rerate]'); if (rr) { const x = db.items.find(i => i.id === rr.dataset.rerate); if (x) put({ ...x, rpe: null, rpeAuto: false, rpeManual: true }); return; }
   const b = e.target.closest('[data-rate] button'); if (!b) return;
   const x = db.items.find(i => i.id === b.parentElement.dataset.rate); if (x) put({ ...x, rpe: +b.dataset.v });
 });
@@ -468,6 +472,19 @@ $('st-now').onclick = () => importStrava(false);
 $('st-off').onclick = () => { localStorage.removeItem(SK); drawStrava(); toast('Disconnected. Imported workouts stay. To revoke fully: Strava > Settings > My Apps.'); };
 
 /* ================= APPLE HEALTH (via the user's Shortcut + clipboard) ================= */
+// Effort from average heart rate, when your age is set: % of predicted max heart rate (Tanaka et al. 2001,
+// J Am Coll Cardiol 37:153, PMID 11153730: 208 - 0.7 x age), banded into the five heart-rate zones
+// used by Edwards' TRIMP (50-60, 60-70, 70-80, 80-90, 90-100%). Turning a zone into a 1-10 effort is this app's own
+// rough mapping, so these are marked "from heart rate" and you can change them.
+const hrEffort = hr => { const age = +db.me.age; if (!hr || !age) return null; const p = hr / (208 - .7 * age); return p < .6 ? 2 : p < .7 ? 3 : p < .8 ? 5 : p < .9 ? 7 : 9; };
+const isClimb = sport => /climb|boulder/i.test(sport || '');
+function autoEffort() {
+  let n = 0;
+  for (const x of db.items) if (!x.deleted && x.src === 'Apple Health' && x.rpe == null && !x.rpeManual && x.hr && !isClimb(x.sport)) { const r = hrEffort(x.hr); if (r) { x.rpe = r; x.rpeAuto = true; x.upd = Date.now(); x.dirty = true; n++; } }
+  // workouts tracked as climbing on the watch belong in Climb, not Off-wall
+  for (const x of db.items) if (!x.deleted && x.kind === 'act' && x.src === 'Apple Health' && isClimb(x.sport)) { Object.assign(x, { kind: 'climb', type: 'Climbing (watch)', sends: [], hard: null, notes: '' }); x.upd = Date.now(); x.dirty = true; n++; }
+  if (n) { saveLocal(); pushSoon(); }
+}
 async function importHealth(text) {
   const { parseWorkouts } = await import('./health.js'), { items, bad } = parseWorkouts(text);
   if (!items.length) { toast(bad.length ? 'Could not read those lines: check the Shortcut text' : 'Nothing to import'); return false; }
@@ -475,11 +492,14 @@ async function importHealth(text) {
   for (const a of items) {
     const id = 'health-' + a.start + '-' + a.sport.toLowerCase().replace(/[^a-z]/g, ''), old = db.items.find(x => x.id === id);
     if (old) continue;
-    db.items.push({ id, kind: 'act', day: a.day, src: 'Apple Health', name: a.sport, sport: a.sport, min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, rpe: null, upd: Date.now(), dirty: true }); n++;
+    // climbing: average heart rate is diluted by rests between attempts and does not reflect finger load, so you rate those
+    const r = isClimb(a.sport) ? null : hrEffort(a.hr), base = { id, day: a.day, src: 'Apple Health', name: a.sport, sport: a.sport, min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, rpe: r, rpeAuto: !!r, upd: Date.now(), dirty: true };
+    db.items.push(isClimb(a.sport) ? { ...base, kind: 'climb', type: 'Climbing (watch)', sends: [], hard: null, notes: '' } : { ...base, kind: 'act' }); n++;
   }
   localStorage.setItem('send.healthAt', Date.now());
   saveLocal(); pushSoon(); render();
-  toast(n ? `${n} new workout${n > 1 ? 's' : ''}. Rate how hard each was.` : 'Already up to date');
+  autoEffort(); const left = db.items.filter(x => x.src === 'Apple Health' && !x.deleted && x.rpe == null).length;
+  toast(n ? `${n} new workout${n > 1 ? 's' : ''}${left ? '. Rate the ones without heart rate.' : ', effort from heart rate.'}` : 'Already up to date');
   if (n) { location.hash = 'train'; setTimeout(() => $('l-act-h').scrollIntoView({ behavior: 'smooth' }), 150); }
   return true;
 }
@@ -509,6 +529,7 @@ const XI = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg>
 function li(x, main, sub) { return `<li><div><b>${main}</b><small>${sub}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-rm-id]'); if (b) { remove(b.dataset.rmId); toast('Deleted'); } });
 export function render() {
+  autoEffort();
   const t = today(), climbs = live('climb'), trains = live('train'), acts = live('act'), all = [...climbs, ...trains, ...acts];
   $('h-date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const sum = (a, b) => all.filter(x => x.day > dayAdd(t, -b) && x.day <= dayAdd(t, -a)).reduce((s, x) => s + loadOf(x), 0);
@@ -524,7 +545,7 @@ export function render() {
   const mx = Math.max(1, ...days.map(x => x[1]));
   const hot = (i, v) => { const prior = days.slice(Math.max(0, i - 7), i).map(x => x[1]).filter(Boolean); const a = prior.reduce((s, x) => s + x, 0) / (prior.length || 1); return prior.length >= 2 && v > 1.5 * a; };
   drawDays(days, mx, hot);
-  $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${esc(x.type)}`, `${x.min} min · effort ${x.rpe}${x.sends?.length ? ' · ' + x.sends.length + ' sends, best ' + GR[x.hard] : ''}${x.notes ? ' · ' + esc(x.notes) : ''}`)).join('') || '<li class="hint">No sessions yet.</li>';
+  $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => x.src === 'Apple Health' && !x.rpe ? `<li><div><b>${esc(fmtD(x.day))} · ${esc(x.type)}</b><small>Health · ${x.min} min${x.hr ? ' · ' + x.hr + ' bpm' : ''}</small>${rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>` : li(x, `${esc(fmtD(x.day))} · ${esc(x.type)}`, `${x.min} min · effort ${x.rpe}${x.rpeAuto ? ' (heart rate)' : ''}${x.sends?.length ? ' · ' + x.sends.length + ' sends, best ' + GR[x.hard] : ''}${x.notes ? ' · ' + esc(x.notes) : ''}`)).join('') || '<li class="hint">No sessions yet.</li>';
   $('l-hang').innerHTML = live('hang').sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${round(pct(x))}%`, `${x.edge} mm ${esc(x.grip.toLowerCase())} · ${esc(x.hand.toLowerCase())} · ${x.time} s · ${x.add > 0 ? '+' : ''}${x.add} kg at ${x.bw} kg`)).join('') || '<li class="hint">No tests yet.</li>';
   $('l-train').innerHTML = trains.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${esc(x.focus)}`, `${x.min} min · effort ${x.rpe} · ${x.rows.map(r => esc(r[0]) + ' ' + esc(r[1]) + '×' + esc(r[2]) + (r[3] ? ' +' + esc(r[3]) + ' kg' : '')).join(', ')}`)).join('') || '<li class="hint">No sessions yet.</li>';
   const M = [['Protein', tot.p, pt, 'g'], ['kcal', tot.k, kt, ''], ['Carbs', tot.c, 0, 'g'], ['Fat', tot.f, 0, 'g']];
@@ -533,7 +554,7 @@ export function render() {
   $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => li(x, `${esc(x.meal)} · ${esc(x.name)}`, `${esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}`)).join('') || '<li class="hint">Nothing yet today.</li>';
   $('l-dish').innerHTML = live('dish').map(x => li(x, esc(x.name), `${x.ing.map(i => esc(i.en.split(',')[0]) + ' ' + i.g + ' g').join(', ')} · ${round(x.kcal)} kcal, P ${round(x.protein, 1)}`)).join('');
   $('l-act-h').hidden = !acts.length;
-  $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.src === 'Apple Health' ? 'Health' : x.name)} · ${x.min} min${x.kcal ? ' · ' + x.kcal + ' kcal' : ''}${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · effort ' + x.rpe : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
+  $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.src === 'Apple Health' ? 'Health' : x.name)} · ${x.min} min${x.kcal ? ' · ' + x.kcal + ' kcal' : ''}${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · effort ' + x.rpe + (x.rpeAuto ? ' from heart rate <button class="link" data-rerate="' + esc(x.id) + '">change</button>' : '') : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
   $('m-names').innerHTML = [...new Set(live('move').map(x => x.what).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}${x.ref ? ' · ' + esc(x.who || 'reference') : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
   drawReady(); drawStrava(); drawData(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();

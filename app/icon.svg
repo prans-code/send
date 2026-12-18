@@ -1,1 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#c8452e"/><path d="M96 392 214 160l78 120 56-72 88 184z" fill="#fff"/><circle cx="352" cy="150" r="34" fill="#ffd84a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+ <rect width="512" height="512" fill="#f4eee3"/>
+ <g fill="none" stroke="#1f1d1a" stroke-linecap="round" stroke-linejoin="round">
+  <!-- ground -->
+  <path d="M56 404H456" stroke-width="16"/>
+  <!-- boulder -->
+  <path d="M100 404C112 270 178 150 276 132C366 116 420 214 428 404" stroke-width="22"/>
+  <!-- crack and a facet line -->
+  <path d="M184 404C194 360 186 330 204 296" stroke-width="10"/>
+  <path d="M352 182C336 214 342 250 330 282" stroke-width="10"/>
+ </g>
+ <!-- the route: holds climbing up and right, top hold ringed (the send) -->
+ <g fill="#bf5a3f">
+  <circle cx="246" cy="340" r="17"/>
+  <circle cx="290" cy="278" r="17"/>
+  <circle cx="246" cy="222" r="17"/>
+  <circle cx="300" cy="176" r="19"/>
+ </g>
+ <circle cx="300" cy="176" r="38" fill="none" stroke="#bf5a3f" stroke-width="9"/>
+</svg>

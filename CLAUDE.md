@@ -6,7 +6,7 @@
 ## Current state
 - Done: live at https://send-iota-six.vercel.app (Vercel project pran16/send, auto-deploys on push to prans-code/send main). Supabase project "send" (ref wskrqayrfneuoefqdtzm, Asia-Pacific) has the entries table, RLS and grants; Site URL set to the live site.
 - 19 Dec 2026: line-art redesign live; meal photo -> /api/food (Gemini picks FCTB codes + grams, app computes macros). GEMINI_API_KEY set; tested live on 2 Commons photos (fish curry, khichuri): correct dishes, 30-45 s; falls back across free models when busy.
-- Next: user pastes Supabase URL + publishable key in Settings; tests sync, photo and live camera on iPhone.
+- 19 Dec 2026: user signed in to sync on iPhone (Home Screen app). Next: test meal photo and live camera on iPhone; film own climbs.
 - Move screen coaching (app/coach.js): hip-path flow score (GIE), stops, straight arms at stops, legs vs arms on upward moves; sources checked on PubMed 19 Dec 2026 and cited in coach.js. Flow compares only tries with the same problem name. Tested on a Commons V3 video, not on the user's own.
 - Readiness (app/readiness.js): 5-tap daily check-in + session-RPE load -> score, plan; bands are the app's own (no validated climber score). ACWR not used as injury predictor. Move coaching now has verdict + timeline with snapshots; research in a collapsed section.
 - Apple Health: user's iPhone Shortcut (free Actions app 'Find Workout') copies lines 'type; ISO start; duration; distance; kcal; avg HR'; Send > Paste workouts from Health (app/health.js). Tested by the user on iPhone 19 Dec 2026: works. Home Screen copy had gone white; fixed by re-adding the icon. Strava API needs a paid Strava subscription since June 2026, so Strava is folded away in Settings.

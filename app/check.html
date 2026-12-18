@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Send check</title>
+<style>body{font:16px/1.5 system-ui;margin:20px;background:#15171a;color:#ece5d8}li{margin:6px 0}b.ok{color:#8fbf8f}b.no{color:#e0806a}button{font:inherit;padding:8px 14px;border-radius:8px;border:0;margin:6px 6px 0 0}</style></head>
+<body><h2>Send check</h2><p>If you can read this, the page itself loads. Wait for every line, then screenshot this page.</p><ol id="out"><li>Page loaded <b class="ok">yes</b></li></ol>
+<button onclick="location.href='/'">Open Send</button><button id="clear">Fix: reset this phone's copy (keeps synced data)</button>
+<p id="note" style="font-size:13px;opacity:.7"></p>
+<script>
+const out = document.getElementById('out');
+const add = (t, ok, x = '') => { const li = document.createElement('li'); li.innerHTML = t + ' <b class="' + (ok ? 'ok' : 'no') + '">' + (ok ? 'yes' : 'NO') + '</b> ' + x; out.appendChild(li); };
+const timed = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timed out after ' + ms / 1000 + ' s')), ms))]);
+add('JavaScript runs', true, navigator.userAgent.match(/OS [\d_]+/)?.[0]?.replace(/_/g, '.') || '');
+add('Opened from', true, navigator.standalone ? 'Home Screen' : 'Safari tab');
+let ls = null; try { ls = localStorage.getItem('send.v2'); add('Phone storage readable', true, ls ? Math.round(ls.length / 1024) + ' KB, ' + (JSON.parse(ls).items || []).length + ' entries' : 'empty'); } catch (e) { add('Phone storage readable', false, e.message); }
+(async () => {
+  const t0 = Date.now();
+  for (const [name, url] of [['App code downloads', '/app.js'], ['Styles download', '/style.css'], ['Sign-in library reachable (esm.sh)', 'https://esm.sh/@supabase/supabase-js@2?bundle'], ['Fonts reachable (Google)', 'https://fonts.googleapis.com/css2?family=Inter']]) {
+    const s = Date.now(); try { const r = await timed(fetch(url, { cache: 'no-store' }), 15000); add(name, r.ok, ((Date.now() - s) / 1000).toFixed(1) + ' s'); } catch (e) { add(name, false, e.message); }
+  }
+  try { const s = Date.now(); await timed(new Promise((res, rej) => { const q = indexedDB.open('send'); q.onsuccess = () => { q.result.close(); res(); }; q.onerror = () => rej(q.error); q.onblocked = () => rej(new Error('blocked')); }), 6000); add('Second phone copy (IndexedDB) opens', true, ((Date.now() - s) / 1000).toFixed(1) + ' s'); } catch (e) { add('Second phone copy (IndexedDB) opens', false, e.message); }
+  // start the real app hidden in a frame and wait for it to say it has drawn
+  const s = Date.now(), f = document.createElement('iframe'); f.style.cssText = 'width:1px;height:1px;opacity:0;position:absolute'; f.src = '/?check=' + s; document.body.appendChild(f);
+  const errs = []; f.onload = () => { try { f.contentWindow.addEventListener('error', e => errs.push(e.message)); } catch (e) { } };
+  let up = false; while (Date.now() - s < 20000 && !up) { await new Promise(r => setTimeout(r, 300)); try { up = !!f.contentWindow.__sendUp; } catch (e) { } }
+  let be = ''; try { be = f.contentDocument.getElementById('boot-err')?.textContent || ''; } catch (e) { }
+  add('App starts', up, up ? ((Date.now() - s) / 1000).toFixed(1) + ' s' : 'not within 20 s ' + (be || errs.join('; ')));
+})();
+document.getElementById('clear').onclick = () => {
+  if (!confirm('Reset this phone\'s copy of Send? A backup file of your log downloads first. Anything not yet synced is kept in that file.')) return;
+  try { const blob = new Blob([ls || '{}'], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'send-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); } catch (e) { }
+  setTimeout(() => { try { localStorage.setItem('send.v2.old', ls || ''); localStorage.removeItem('send.v2'); } catch (e) { } indexedDB.deleteDatabase('send'); document.getElementById('note').textContent = 'Reset done. Tap Open Send, then sign in again in Settings → Sync if asked.'; }, 1500);
+};
+</script></body></html>

@@ -377,6 +377,7 @@ function drawData() {
   if (its.length >= 3 && !on) n = home ? 'Your log is only on this phone. Set up sync so it is never lost' : 'Your log is only in this browser. Add Send to your Home Screen and set up sync so it is never lost';
   else if (its.length >= 3 && !home && /iPhone|iPad/.test(navigator.userAgent)) n = 'Add Send to your Home Screen: Safari can clear sites you have not opened for a while';
   else if (its.length >= 20 && Date.now() - bk > 30 * 864e5) n = 'Download this month\'s backup: the free Supabase plan keeps no backups of its own';
+  $('hk-paste2').hidden = !localStorage.getItem('send.healthAt');
   $('h-nudge').hidden = !n; $('h-nudge').innerHTML = n ? `<span>${esc(n)}</span><b>›</b>` : '';
 }
 
@@ -458,6 +459,29 @@ $('st-go').onclick = () => { const s = Array.from(crypto.getRandomValues(new Uin
 $('st-now').onclick = () => importStrava(false);
 $('st-off').onclick = () => { localStorage.removeItem(SK); drawStrava(); toast('Disconnected. Imported workouts stay. To revoke fully: Strava > Settings > My Apps.'); };
 
+/* ================= APPLE HEALTH (via the user's Shortcut + clipboard) ================= */
+async function importHealth(text) {
+  const { parseWorkouts } = await import('./health.js'), { items, bad } = parseWorkouts(text);
+  if (!items.length) { toast(bad.length ? 'Could not read those lines: check the Shortcut text' : 'Nothing to import'); return false; }
+  let n = 0;
+  for (const a of items) {
+    const id = 'health-' + a.start + '-' + a.sport.toLowerCase().replace(/[^a-z]/g, ''), old = db.items.find(x => x.id === id);
+    if (old) continue;
+    db.items.push({ id, kind: 'act', day: a.day, src: 'Apple Health', name: a.sport, sport: a.sport, min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, rpe: null, upd: Date.now(), dirty: true }); n++;
+  }
+  localStorage.setItem('send.healthAt', Date.now());
+  saveLocal(); pushSoon(); render();
+  toast(n ? `${n} new workout${n > 1 ? 's' : ''}. Rate how hard each was.` : 'Already up to date');
+  if (n) { location.hash = 'train'; setTimeout(() => $('l-act-h').scrollIntoView({ behavior: 'smooth' }), 150); }
+  return true;
+}
+async function pasteHealth() {
+  try { const t = await navigator.clipboard.readText(); if (t?.trim() && await importHealth(t)) return; } catch { }
+  location.hash = 'set'; $('hk-box').hidden = false; setTimeout(() => $('hk-text').focus(), 100);
+}
+$('hk-paste').onclick = pasteHealth; $('hk-paste2').onclick = pasteHealth;
+$('hk-go').onclick = async () => { if (await importHealth($('hk-text').value)) { $('hk-text').value = ''; $('hk-box').hidden = true; } };
+
 /* ================= RENDER ================= */
 function drawDays(days, mx, hot) {
   const svg = $('h-chart'), W = svg.clientWidth || 340, H = 120, base = 96, cw = W / days.length;
@@ -501,7 +525,7 @@ export function render() {
   $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => li(x, `${esc(x.meal)} · ${esc(x.name)}`, `${esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}`)).join('') || '<li class="hint">Nothing yet today.</li>';
   $('l-dish').innerHTML = live('dish').map(x => li(x, esc(x.name), `${x.ing.map(i => esc(i.en.split(',')[0]) + ' ' + i.g + ' g').join(', ')} · ${round(x.kcal)} kcal, P ${round(x.protein, 1)}`)).join('');
   $('l-act-h').hidden = !acts.length;
-  $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.name)} · ${x.min} min${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · effort ' + x.rpe : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
+  $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.src === 'Apple Health' ? 'Health' : x.name)} · ${x.min} min${x.kcal ? ' · ' + x.kcal + ' kcal' : ''}${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · effort ' + x.rpe : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
   $('m-names').innerHTML = [...new Set(live('move').map(x => x.what).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}${x.ref ? ' · ' + esc(x.who || 'reference') : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
   drawReady(); drawStrava(); drawData(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();

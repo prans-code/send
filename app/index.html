@@ -80,6 +80,7 @@
  <svg class="art hero" viewBox="0 0 320 150" aria-hidden="true"><use href="#art-home"/></svg>
  <div class="card ready" id="r-card"></div>
  <a class="nudge" id="h-nudge" href="#set" hidden></a>
+ <button class="ghost small hk-home" id="hk-paste2">Paste workouts from Health</button>
  <div class="tiles">
   <button class="tile" data-go="climb"><span>Hardest · 30 days</span><b id="h-hard">–</b><small id="h-hard2">log a session</small></button>
   <button class="tile" data-go="hang"><span>Fingers</span><b id="h-max">–</b><small>best % bodyweight</small></button>
@@ -143,7 +144,7 @@
  <div class="field"><span class="lab">Effort <b id="o-rpe-v">6</b> <span id="o-rpe-w" class="mut">hard</span></span><input type="range" id="o-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
  <button class="save" id="o-save">Save session</button>
  <h2>Recent</h2><ul class="list" id="l-train"></ul>
- <h2 id="l-act-h" hidden>From Strava</h2><ul class="list" id="l-act"></ul>
+ <h2 id="l-act-h" hidden>Imported workouts</h2><ul class="list" id="l-act"></ul>
 </section>
 
 <!-- FOOD -->
@@ -230,10 +231,14 @@
   <div class="row2"><button class="save" id="sy-in">Sign in</button><button class="ghost" id="sy-up">Create account</button></div>
  </div>
  <button class="ghost small" id="sy-out" hidden>Sign out</button>
- <h2>Strava</h2>
- <p class="hint" id="st-st">Bring in your runs and other workouts. They count towards readiness.</p>
- <div class="row2"><button class="save" id="st-go">Connect Strava</button><button class="ghost" id="st-now" hidden>Import now</button></div>
- <button class="ghost small" id="st-off" hidden>Disconnect</button>
+ <h2>Workouts from Apple Health</h2>
+ <p class="hint" id="hk-st">Run your "Send workouts" Shortcut, then tap Paste. Runs and other workouts count towards readiness.</p>
+ <button class="save" id="hk-paste">Paste workouts from Health</button>
+ <div id="hk-box" hidden><textarea id="hk-text" rows="4" placeholder="Paste here what the Shortcut copied"></textarea><button class="ghost small" id="hk-go">Import</button></div>
+ <details class="more"><summary>Strava (needs a Strava subscription)</summary>
+ <p class="hint" id="st-st">Strava only gives API access to subscribers. If you subscribe, add the keys in Vercel and connect here.</p>
+ <div class="row2"><button class="ghost" id="st-go">Connect Strava</button><button class="ghost" id="st-now" hidden>Import now</button></div>
+ <button class="ghost small" id="st-off" hidden>Disconnect</button></details>
  <h2>Your data</h2>
  <p class="hint data" id="d-st"></p>
  <span class="lab">Backup file</span>

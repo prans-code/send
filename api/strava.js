@@ -19,7 +19,7 @@ async function token(params) {
 
 export async function GET(request) {
   const u = new URL(request.url), op = u.searchParams.get('op'), back = u.origin + '/api/strava?op=back';
-  if (!ID() || !SECRET()) return json(503, { error: 'Strava is not switched on yet: add STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET in Vercel.' });
+  if (!ID() || !SECRET()) return op === 'start' ? page(`localStorage.setItem('send.strava.msg', 'Strava is not switched on yet: its keys are missing in Vercel.'); location.replace('/#set');`) : json(503, { error: 'Strava is not switched on yet: add STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET in Vercel.' });
   if (op === 'start') {
     const state = (u.searchParams.get('state') || '').replace(/[^a-z0-9]/gi, '').slice(0, 40);
     const q = new URLSearchParams({ client_id: ID(), redirect_uri: back, response_type: 'code', approval_prompt: 'auto', scope: 'activity:read_all', state });

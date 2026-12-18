@@ -13,7 +13,7 @@ For each snapshot, in order, write:
 - "see": what the climber is doing, in plain words (body position, which limbs are on, hips square or turned, arms straight or bent, technique such as heel hook, toe hook, drop knee, flag, smear, high step, deadpoint, dyno, mantle). Say "unclear" if you cannot tell.
 - "tip": one short, specific improvement for that moment, or "" if it looks good.
 Then "tips": the three most useful things for this climber to change on this problem, most important first, each one sentence a climber can act on in the next attempt.
-Rules: do not invent numbers or grades; do not repeat the measurements back; no injury or medical advice; if the images are not climbing, return empty lists.
+Rules: never give "keep your hips close to the wall" as general advice (research found elite climbers kept their centre of mass slightly further from the wall); talk about hips only for a specific move, such as turning a hip in to reach further. Do not invent numbers or grades; do not repeat the measurements back; no injury or medical advice; if the images are not climbing, return empty lists.
 Return JSON only: {"frames":[{"see":"","tip":""}],"tips":["","",""]}`;
 
 export async function POST(request) {

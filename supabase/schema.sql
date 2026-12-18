@@ -18,3 +18,6 @@ create policy "own rows" on public.entries
   for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- Signed-in users may use the table through the API (rows still limited by the policy above).
+grant select, insert, update, delete on public.entries to authenticated;

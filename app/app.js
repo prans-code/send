@@ -25,19 +25,24 @@ let idbP = null;
 const idb = () => idbP ||= new Promise((ok, no) => { const r = indexedDB.open('send', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const idbDo = (mode, f) => idb().then(d => new Promise((ok, no) => { const t = d.transaction('kv', mode), r = f(t.objectStore('kv')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }));
 export const store = { ls: true, idb: true, persisted: null };
-async function loadLocal() {
-  const read = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
-  const a = read(localStorage.getItem(LS)), b = read(await idbDo('readonly', o => o.get(LS)).catch(() => { store.idb = false; return null; }));
-  const by = new Map();
-  for (const d of [a, b]) for (const x of d?.items || []) { const o = by.get(x.id); if (!o || x.upd > o.upd || (x.upd === o.upd && x.dirty)) by.set(x.id, x); }
-  db.items = [...by.values()]; db.me = { ...(b?.me || {}), ...(a?.me || {}) };
-  db.pulledAt = Math.min(a?.pulledAt || 0, b?.pulledAt || 0) || 0; db.fullPullAt = Math.min(a?.fullPullAt || 0, b?.fullPullAt || 0) || 0;
-  navigator.storage?.persist?.().then(g => { store.persisted = g; }).catch(() => { });
+const readJSON = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+// Start instantly from localStorage; IndexedDB is merged in afterwards (on some iPhones it can be slow or never answer).
+function loadLocal() {
+  const a = readJSON(localStorage.getItem(LS));
+  db.items = a?.items || []; db.me = a?.me || {}; db.pulledAt = a?.pulledAt || 0; db.fullPullAt = a?.fullPullAt || 0;
+}
+async function mergeIdb() {
+  let b; try { b = readJSON(await withTimeout(idbDo('readonly', o => o.get(LS)), 4000)); } catch { store.idb = false; return; }
+  let changed = false; const by = new Map(db.items.map(x => [x.id, x]));
+  for (const x of b?.items || []) { const o = by.get(x.id); if (!o || x.upd > o.upd) { by.set(x.id, x); changed = true; } }
+  if (changed) { db.items = [...by.values()]; db.me = { ...(b?.me || {}), ...db.me }; db.pulledAt = Math.min(db.pulledAt || 0, b?.pulledAt || 0); db.fullPullAt = 0; render(); }
+  if (changed || db.items.length) saveLocal();
 }
 export function saveLocal() {
   const s = JSON.stringify(db);
   try { localStorage.setItem(LS, s); store.ls = true; } catch { store.ls = false; }
-  idbDo('readwrite', o => o.put(s, LS)).then(() => { store.idb = true; }, () => { store.idb = false; if (!store.ls) toast('Could not save on this phone: download a backup in Settings'); });
+  withTimeout(idbDo('readwrite', o => o.put(s, LS)), 8000).then(() => { store.idb = true; }, () => { store.idb = false; if (!store.ls) toast('Could not save on this phone: download a backup in Settings'); });
 }
 const live = k => db.items.filter(x => x.kind === k && !x.deleted);
 function put(rec) {
@@ -531,7 +536,8 @@ export function render() {
   drawReady(); drawStrava(); drawData(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
 
-await loadLocal(); if (db.items.length) saveLocal(); route(); render();
+loadLocal(); route(); render();
+mergeIdb().catch(() => { }); navigator.storage?.persist?.().then(g => { store.persisted = g; }).catch(() => { });
 { const m = localStorage.getItem('send.strava.msg'); if (m) { localStorage.removeItem('send.strava.msg'); setTimeout(() => toast(m), 300); }
   const st = stGet(); if (st?.refresh && (!st.last || Date.now() - st.last > 3 * 36e5)) setTimeout(() => importStrava(!!st.last), 800); }
 initSync({ db, saveLocal, afterSync, drawSync });

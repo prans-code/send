@@ -256,6 +256,7 @@
  <a href="#move" data-v="move"><svg viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="M12 7v6l-4 7M12 13l4 7M6 8l6 1 6-1"/></svg>Move</a>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
+<script>addEventListener('error', e => { if (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return; const d = document.getElementById('boot-err') || document.body.appendChild(Object.assign(document.createElement('p'), { id: 'boot-err' })); d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:90px;padding:12px;background:#fff3f0;color:#7a2416;border:1px solid #bf5a3f;border-radius:12px;font:13px system-ui;z-index:99'; d.textContent = 'Send hit an error: ' + (e.message || e.target?.src || 'unknown') + '. Please screenshot this.'; }, true);</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

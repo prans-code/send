@@ -413,8 +413,8 @@ function drawReady() {
     return;
   }
   const acts = live('act'), sessions = [...live('climb'), ...live('train'), ...acts].filter(x => x.rpe);
-  const r = readiness({ check, checks, sessions, today: t, dayAdd });
-  $('hg-ready').innerHTML = `Readiness today <b>${r.score}</b> · ${esc(r.title)}${+check.fingers <= 2 ? ' · fingers sore: no max hangs' : ''} <span>›</span>`;
+  const R = readiness({ check, checks, sessions, hangs: live('hang'), today: t, dayAdd }), r = R.climb, fr = R.finger;
+  $('hg-ready').innerHTML = `Finger readiness <b>${fr.score}</b> · ${esc(fr.title)} <span>›</span>`;
   const lab = x => x.kind === 'act' ? actLabel(x) : x.kind === 'climb' ? x.type : x.focus;
   const recent = sessions.filter(x => x.day >= dayAdd(t, -1)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 3)
     .map(x => `${x.day === t ? 'Today' : 'Yesterday'}: ${lab(x)}, ${x.min} min, ${EFFORT[x.rpe]}.`);
@@ -422,9 +422,9 @@ function drawReady() {
   const unrated = [...acts, ...live('climb').filter(x => x.src === 'Apple Health')].filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
   const ask = unrated.map(x => `<div class="ask"><span>How hard was <b>${esc(actLabel(x))}</b>, ${esc(fmtD(x.day))}, ${x.min} min?</span>${rateChips(x)}</div>`).join('');
   const C = 2 * Math.PI * 30;
-  $('r-card').innerHTML = `<div class="rhead"><svg viewBox="0 0 72 72" class="rring ${r.band}" aria-hidden="true"><circle cx="36" cy="36" r="30" class="tr"/><circle cx="36" cy="36" r="30" class="pr" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - r.score / 100}"/><text x="36" y="42" text-anchor="middle">${r.score}</text></svg>
-    <div><span class="lab mut">Readiness today</span><h3>${esc(r.title)}</h3><p class="hint">${esc(r.why.join(' '))}</p></div></div>${ask}
-    <ul class="plan">${r.plan.map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span>›</span>' : ''}</li>`).join('')}</ul>
+  const ring = (x, lab) => `<div class="rcol"><svg viewBox="0 0 72 72" class="rring ${x.band}" aria-hidden="true"><circle cx="36" cy="36" r="30" class="tr"/><circle cx="36" cy="36" r="30" class="pr" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - x.score / 100}"/><text x="36" y="42" text-anchor="middle">${x.score}</text></svg><span class="lab mut">${lab}</span><h3>${esc(x.title)}</h3><p class="hint">${esc(x.why.join(' '))}</p></div>`;
+  const plan = p => `<ul class="plan">${p.map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span>›</span>' : ''}</li>`).join('')}</ul>`;
+  $('r-card').innerHTML = `<div class="rtwo">${ring(r, 'Climb')}${ring(fr, 'Fingers')}</div>${ask}${plan([...r.plan, ...fr.plan])}
     <button class="ghost small" id="r-edit">Change check-in</button>${R_RESEARCH}`;
 }
 $('r-card').addEventListener('click', e => {

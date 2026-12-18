@@ -268,3 +268,7 @@ button.link{background:none;border:0;padding:0;min-height:0;color:var(--ac);font
 .hg-ready{display:flex;gap:6px;align-items:center;font-size:13.5px;color:var(--mut);text-decoration:none;padding:8px 0 4px}
 .hg-ready b{color:var(--ink);font:400 16px var(--serif)}
 .hg-ready span{margin-left:auto;font-size:18px}
+.rtwo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rcol .rring{width:60px;height:60px;display:block;margin-bottom:4px}
+.rcol h3{font-size:17px;margin:2px 0}
+.rcol .hint{font-size:12.5px;margin:2px 0 0}

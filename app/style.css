@@ -265,3 +265,6 @@ ol.tips{margin:4px 0 0;padding-left:20px;font-size:14px} ol.tips li{margin:6px 0
 .scanclose{position:absolute;top:8px;right:8px;z-index:2;background:var(--paper);border-radius:50%}
 button.link{background:none;border:0;padding:0;min-height:0;color:var(--ac);font:inherit;text-decoration:underline;cursor:pointer}
 .ck em.rng{font:12px var(--sans);color:var(--mut);opacity:.75}
+.hg-ready{display:flex;gap:6px;align-items:center;font-size:13.5px;color:var(--mut);text-decoration:none;padding:8px 0 4px}
+.hg-ready b{color:var(--ink);font:400 16px var(--serif)}
+.hg-ready span{margin-left:auto;font-size:18px}

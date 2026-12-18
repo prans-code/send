@@ -128,7 +128,7 @@ chips($('h-proto'), Object.entries(PROTO).map(([k, p]) => [k, p ? p[5] : 'Custom
 $('h-steps').addEventListener('click', () => { proto = 'cus'; document.querySelectorAll('#h-proto button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'cus')); resetTm(); });
 let ac = null, tick = null, wake = null;
 function beep(f, d) { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.value = .25; o.start(); o.stop(ac.currentTime + d); } catch { } }
-function resetTm() { clearInterval(tick); tick = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ring').style.strokeDashoffset = 0; $('tm-ph').textContent = 'Ready'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.sets} sets × ${H.reps} reps`; $('tm-go').textContent = 'Start'; }
+function resetTm() { clearInterval(tick); tick = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ring').style.strokeDashoffset = 0; $('tm-ph').textContent = 'Hang timer'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.on} s hangs · ${H.sets} sets × ${H.reps} reps`; $('tm-go').textContent = 'Start'; }
 $('tm-stop').onclick = resetTm;
 $('tm-go').onclick = async () => {
   if (tick) { resetTm(); return; }
@@ -406,6 +406,7 @@ function drawReady() {
   const t = today(), checks = live('check'), check = checks.find(c => c.day === t);
   if (!check || ckEdit) {
     if (check && !Object.keys(CK).length) ITEMS.forEach(([k]) => CK[k] = check[k]);
+    $('hg-ready').innerHTML = 'Check in on Home to see if you are ready to hang <span>›</span>';
     $('r-card').innerHTML = `<h3>How do you feel?</h3>` +
       ITEMS.map(([k, label, words]) => `<div class="ck"><span>${label}</span><div class="dots" data-ck="${k}">${words.map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${CK[k] == i + 1}" aria-label="${label}: ${w}"></button>`).join('')}</div><em${CK[k] ? '' : ' class="rng"'}>${CK[k] ? words[CK[k] - 1] : words[0] + ' … ' + words[4]}</em></div>`).join('') +
       `<button class="save small" id="r-save">Today's plan</button>`;
@@ -413,6 +414,7 @@ function drawReady() {
   }
   const acts = live('act'), sessions = [...live('climb'), ...live('train'), ...acts].filter(x => x.rpe);
   const r = readiness({ check, checks, sessions, today: t, dayAdd });
+  $('hg-ready').innerHTML = `Readiness today <b>${r.score}</b> · ${esc(r.title)}${+check.fingers <= 2 ? ' · fingers sore: no max hangs' : ''} <span>›</span>`;
   const lab = x => x.kind === 'act' ? actLabel(x) : x.kind === 'climb' ? x.type : x.focus;
   const recent = sessions.filter(x => x.day >= dayAdd(t, -1)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 3)
     .map(x => `${x.day === t ? 'Today' : 'Yesterday'}: ${lab(x)}, ${x.min} min, ${EFFORT[x.rpe]}.`);

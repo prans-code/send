@@ -62,9 +62,16 @@ function chips(el, opts, get, set) {
   draw(); return draw;
 }
 function steppers(el, defs) {
-  el.innerHTML = defs.map(d => `<div class="step"><span>${esc(d.label)}</span><div><button type="button" data-s="${d.id}" data-d="-1" aria-label="Less ${esc(d.label)}">−</button><b id="st-${d.id}"></b><button type="button" data-s="${d.id}" data-d="1" aria-label="More ${esc(d.label)}">+</button></div></div>`).join('');
-  const show = () => defs.forEach(d => { $('st-' + d.id).textContent = (d.fmt || (v => v))(d.get()); });
-  el.onclick = e => { const b = e.target.closest('button[data-s]'); if (!b) return; const d = defs.find(x => x.id === b.dataset.s); let v = round(+d.get() + d.step * +b.dataset.d, 2); v = Math.max(d.min ?? -1e9, Math.min(d.max ?? 1e9, v)); d.set(v); show(); };
+  // −/+ for quick changes; tap the number to type an exact value
+  el.innerHTML = defs.map(d => `<div class="step"><label for="st-${d.id}">${esc(d.label)}</label><div><button type="button" data-s="${d.id}" data-d="-1" aria-label="Less ${esc(d.label)}">−</button><input id="st-${d.id}" data-st="${d.id}" inputmode="decimal" enterkeyhint="done" autocomplete="off"><button type="button" data-s="${d.id}" data-d="1" aria-label="More ${esc(d.label)}">+</button></div></div>`).join('');
+  const fmt = d => (d.fmt || (v => v))(d.get());
+  const show = () => defs.forEach(d => { const i = $('st-' + d.id); if (document.activeElement !== i) i.value = fmt(d); });
+  const clamp = (d, v) => Math.max(d.min ?? -1e9, Math.min(d.max ?? 1e9, round(v, 2)));
+  el.onclick = e => { const b = e.target.closest('button[data-s]'); if (!b) return; const d = defs.find(x => x.id === b.dataset.s); d.set(clamp(d, +d.get() + d.step * +b.dataset.d)); show(); };
+  el.addEventListener('focusin', e => { const i = e.target.closest('[data-st]'); if (i) { i.value = defs.find(x => x.id === i.dataset.st).get(); setTimeout(() => i.select(), 0); } });
+  el.addEventListener('change', e => { const i = e.target.closest('[data-st]'); if (!i) return; const d = defs.find(x => x.id === i.dataset.st), v = parseFloat(i.value.replace(',', '.').replace(/[^\d.-]/g, '')); if (!isNaN(v)) d.set(clamp(d, v)); i.blur(); show(); });
+  el.addEventListener('focusout', () => setTimeout(show, 0));
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-st]')) e.target.blur(); });
   show(); return show;
 }
 const whenOpts = () => { const t = today(); return [[t, 'Today'], [dayAdd(t, -1), 'Yesterday'], [dayAdd(t, -2), new Date(dayAdd(t, -2) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' })], [dayAdd(t, -3), new Date(dayAdd(t, -3) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' })]]; };

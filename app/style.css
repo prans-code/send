@@ -83,9 +83,10 @@ textarea{resize:vertical}
 input[type=range]{padding:0;border:0;background:none;accent-color:var(--ac);height:32px}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:16px}
 .step{border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;background:var(--paper)}
-.step span{display:block;font-size:12px;color:var(--mut)}
+.step label{display:block;font-size:12px;color:var(--mut)}
 .step div{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:2px}
-.step b{font:400 22px var(--serif);text-align:center;flex:1}
+.step input{font:400 22px var(--serif);text-align:center;flex:1;min-width:0;width:100%;border:0;border-bottom:1px dashed transparent;border-radius:0;background:transparent;color:var(--ink);padding:0;height:32px}
+.step input:focus{outline:none;border-bottom-color:var(--ac)}
 .step button{width:32px;height:32px;min-height:32px;padding:0;font-size:18px;font-weight:300;background:transparent}
 .result{font:400 19px var(--serif);margin:14px 0 0}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:12px}

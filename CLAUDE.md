@@ -13,4 +13,5 @@
 - Strava import built (api/strava.js; token kept only in the phone's localStorage; workouts = 'act' records, user rates effort). Needs STRAVA_CLIENT_ID/SECRET in Vercel from the user's own Strava API app. Apple Health not done (no web API).
 - Move: reference climber comparison (save a try as 'A stronger climber', same problem name) and opt-in AI breakdown (api/climb.js, Gemini, 6 frames).
 - Data (19 Dec 2026): two copies on the phone (IndexedDB main + localStorage), merged on start; storage.persist requested; sync pulls in 1000-row pages, incremental with weekly full pull; Settings > Your data shows status; Home nudges for sync / Home Screen / monthly backup (Supabase free has no backups, pauses after 7 quiet days).
+- 19 Dec 2026: Home Screen app went white on 4G (Safari fine). Fixes: fonts non-blocking, safe-start recovery screen, offline copy (app/sw.js, network-first 3 s, cache 'send-v1'; bump name if shell list changes), /check diagnostics page. Health import now handles '3,290.86 secs' thousands commas; re-paste corrects old entries.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

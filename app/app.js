@@ -587,6 +587,7 @@ if (stuck && !location.hash.includes('force')) {
 localStorage.setItem('send.booting', String(Date.now()));
 loadLocal(); route(); render(); window.__sendUp = true; document.getElementById('boot-slow')?.remove();
 localStorage.removeItem('send.booting');
+if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('/sw.js').catch(() => { });
 mergeIdb().catch(() => { }); navigator.storage?.persist?.().then(g => { store.persisted = g; }).catch(() => { });
 { const m = localStorage.getItem('send.strava.msg'); if (m) { localStorage.removeItem('send.strava.msg'); setTimeout(() => toast(m), 300); }
   const st = stGet(); if (st?.refresh && (!st.last || Date.now() - st.last > 3 * 36e5)) setTimeout(() => importStrava(!!st.last), 800); }

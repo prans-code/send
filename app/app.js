@@ -1,4 +1,5 @@
 // Send — bouldering training app. Plain ES module, no build step.
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
 import { initSync, pushSoon, syncState, signIn, signUp, signOut, signedIn } from './sync.js';
 
 const $ = id => document.getElementById(id);
@@ -370,7 +371,7 @@ const showS = steppers($('s-steps'), [
 ]);
 chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }));
 // Your own Supabase project. The publishable key is meant to be public: your rows are protected by sign-in and row-level security.
-const SB = { url: 'https://wskrqayrfneuoefqdtzm.supabase.co', key: 'sb_publishable_32pbfxmavrDHq6HWzQQHdA_OL9VpXRF' };
+const SB = { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY };
 try { localStorage.setItem('send.sb.url', SB.url); localStorage.setItem('send.sb.key', SB.key); } catch { }
 $('sy-url').value = SB.url; $('sy-key').value = SB.key;
 function cfg() { const u = $('sy-url').value.trim(), k = $('sy-key').value.trim(); try { localStorage.setItem('send.sb.url', u); localStorage.setItem('send.sb.key', k); } catch { } return { url: u, key: k }; }

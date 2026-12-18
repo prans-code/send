@@ -142,6 +142,7 @@
  <div class="field"><span class="lab">Effort <b id="o-rpe-v">6</b> <span id="o-rpe-w" class="mut">hard</span></span><input type="range" id="o-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
  <button class="save" id="o-save">Save session</button>
  <h2>Recent</h2><ul class="list" id="l-train"></ul>
+ <h2 id="l-act-h" hidden>From Strava</h2><ul class="list" id="l-act"></ul>
 </section>
 
 <!-- FOOD -->
@@ -197,9 +198,15 @@
  <div id="m-res" class="card" hidden>
   <h3>Your climb</h3><p class="verdict" id="m-sum"></p>
   <div id="m-coach"></div>
+  <div id="m-cmp"></div>
+  <div class="ai"><button class="ghost small" id="m-ai-go">AI breakdown of this climb</button>
+   <p class="hint">Sends 6 snapshots and the numbers to Google's free Gemini. Google may use free-tier data to improve its products. Takes up to a minute.</p>
+   <div id="m-ai"></div></div>
   <details class="more"><summary>Numbers</summary><div class="bars" id="m-bars"></div>
    <p class="hint">2-D angles from one camera, so treat them as a guide.</p></details>
   <div class="field"><label class="lab" for="m-what">Problem name <span class="mut">same name = compare tries</span></label><input id="m-what" placeholder="blue V3, cave wall" list="m-names"><datalist id="m-names"></datalist></div>
+  <div class="field"><span class="lab">Who climbed</span><div class="chips" id="m-who"><button type="button" data-v="" aria-pressed="true">Me</button><button type="button" data-v="ref" aria-pressed="false">A stronger climber (reference)</button></div>
+   <input id="m-refname" placeholder="Their name (optional)" hidden></div>
   <button class="save" id="m-save">Save</button>
  </div>
  <h2>Saved</h2><ul class="list" id="l-move"></ul>
@@ -222,6 +229,10 @@
   <div class="row2"><button class="save" id="sy-in">Sign in</button><button class="ghost" id="sy-up">Create account</button></div>
  </div>
  <button class="ghost small" id="sy-out" hidden>Sign out</button>
+ <h2>Strava</h2>
+ <p class="hint" id="st-st">Bring in your runs and other workouts. They count towards readiness.</p>
+ <div class="row2"><button class="save" id="st-go">Connect Strava</button><button class="ghost" id="st-now" hidden>Import now</button></div>
+ <button class="ghost small" id="st-off" hidden>Disconnect</button>
  <h2>Backup</h2>
  <div class="row2"><button class="ghost" id="b-exp">Download</button><label class="ghost filebtn btnlike">Restore<input type="file" id="b-imp" accept="application/json" hidden></label></div>
  <p class="hint" id="b-st"></p>

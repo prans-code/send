@@ -71,3 +71,30 @@ export function coach(res, s, history = [], problem = '') {
 
   return { head: headline(res.verdict), html: `<h4>Moment by moment</h4><ul class="tl">${tl}</ul><h4>Overall</h4><ul class="coach">${pts.join('')}</ul>${RESEARCH}` };
 }
+
+// Compare this try with a saved reference climb (a stronger climber on the same problem).
+// Heights are scaled to each climber's own top, so camera distance matters less; camera angle still should match.
+export function compare(me, ref) {
+  if (!ref?.path?.length || !me?.path?.length) return '';
+  const top = p => Math.max(...p.map(q => q[2]));
+  const reach = (p, f) => { const h = top(p) * f; return (p.find(q => q[2] >= h) || p.at(-1))[0]; };
+  const tm = [1 / 3, 2 / 3, 1].map(f => [reach(me.path, f), reach(ref.path, f)]);
+  const parts = ['Bottom third', 'Middle third', 'Top third'].map((n, i) => ({ n, me: tm[i][0] - (i ? tm[i - 1][0] : 0), ref: tm[i][1] - (i ? tm[i - 1][1] : 0), r0: i ? tm[i - 1][1] : 0 }));
+  const worst = parts.reduce((a, b) => (b.me - b.ref) > (a.me - a.ref) ? b : a);
+  // overlay: both paths, each scaled so its top = 1
+  const W = 300, Hh = 220, pad = 14, sc = p => { const t = top(p) || 1; return p.map(q => [q[1] / t, q[2] / t]); };
+  const A = sc(me.path), B = sc(ref.path), xs = [...A, ...B].map(q => q[0]), x0 = Math.min(...xs), x1 = Math.max(...xs), span = Math.max(.6, x1 - x0);
+  // one scale for both axes, so the shape is true: height 1 fills the box
+  const k = Math.min(Hh - 2 * pad, (W - 2 * pad) / span), X = x => W / 2 + (x - (x0 + x1) / 2) * k, ys = y => Hh - pad - y * k;
+  const line = P => P.map((q, i) => (i ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + ys(q[1]).toFixed(1)).join('');
+  const dots = (p, P, st, cls) => (st || []).map(([t]) => { const i = p.findIndex(q => q[0] >= t); return i < 0 ? '' : `<circle class="${cls}" cx="${X(P[i][0]).toFixed(1)}" cy="${ys(P[i][1]).toFixed(1)}" r="4"/>`; }).join('');
+  const svg = `<svg class="cmp" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Your hip path and the reference climber's"><path class="rf" d="${line(B)}"/><path class="me" d="${line(A)}"/>${dots(ref.path, B, ref.stopsAt, 'rf')}${dots(me.path, A, me.stopsAt, 'me')}</svg>
+    <p class="key"><i class="me"></i>You <i class="rf"></i>${esc(ref.who || 'Reference')}</p>`;
+  const row = (n, a, b, unit = ' s') => `<tr><td>${n}</td><td>${a}${unit}</td><td>${b}${unit}</td></tr>`;
+  const r1 = x => Math.round(x);
+  const tbl = `<table class="cmpt"><tr><th></th><th>You</th><th>${esc(ref.who || 'Ref')}</th></tr>${parts.map(p => row(p.n, r1(p.me), r1(p.ref))).join('')}${row('Whole climb', me.climbSec, ref.climbSec)}${row('Stops', me.stops, ref.stops, '')}${me.gie != null && ref.gie != null ? row('Flow', me.gie, ref.gie, '') : ''}${me.ups && ref.ups ? row('Legs led', me.legUps + '/' + me.ups, ref.legUps + '/' + ref.ups, '') : ''}</table>`;
+  const gap = worst.me - worst.ref;
+  const msg = gap > 2 ? `Most of your extra time is in the <b>${worst.n.toLowerCase()}</b> (${r1(worst.me)} s vs ${r1(worst.ref)} s). Watch their video from ${mmss((ref.t0 || 0) + worst.r0)} to ${mmss((ref.t0 || 0) + worst.r0 + worst.ref)}, then copy their feet and hip position there.`
+    : 'Your pace matches theirs in every third of the wall. Compare stops and hip path for the rest.';
+  return `<h4>Against ${esc(ref.who || 'your reference')}</h4><p class="cmpmsg">${msg}</p>${svg}${tbl}<p class="hint">Film both from the same spot. Heights are scaled to each climber's top, so body size matters less.</p>`;
+}

@@ -9,5 +9,6 @@
 - Next: user pastes Supabase URL + publishable key in Settings; tests sync, photo and live camera on iPhone.
 - Move screen coaching (app/coach.js): hip-path flow score (GIE), stops, straight arms at stops, legs vs arms on upward moves; sources checked on PubMed 19 Dec 2026 and cited in coach.js. Flow compares only tries with the same problem name. Tested on a Commons V3 video, not on the user's own.
 - Readiness (app/readiness.js): 5-tap daily check-in + session-RPE load -> score, plan; bands are the app's own (no validated climber score). ACWR not used as injury predictor. Move coaching now has verdict + timeline with snapshots; research in a collapsed section.
-- Asked for next: Strava / Apple Health import (Apple Health has no web API; Strava needs the user's own API app).
+- Strava import built (api/strava.js; token kept only in the phone's localStorage; workouts = 'act' records, user rates effort). Needs STRAVA_CLIENT_ID/SECRET in Vercel from the user's own Strava API app. Apple Health not done (no web API).
+- Move: reference climber comparison (save a try as 'A stronger climber', same problem name) and opt-in AI breakdown (api/climb.js, Gemini, 6 frames).
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

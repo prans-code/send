@@ -8,6 +8,8 @@
 //   GEMINI_MODEL    optional, default "gemini-flash-latest"
 // (Vercel AI Gateway was tried: its free credit needs a credit card on the account, so it is not used.)
 
+import { askGemini } from './_gemini.js';
+
 let CATALOG = null;
 async function catalog(origin) {
   if (CATALOG) return CATALOG;
@@ -36,27 +38,6 @@ ${cat}`;
 
 function json(status, body) { return Response.json(body, { status, headers: { 'cache-control': 'no-store' } }); }
 
-async function askGemini(key, prompt, b64) {
-  // Free models get busy: if one is missing, overloaded, rate-limited or slow, try the next.
-  const models = [...new Set([process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest'].filter(Boolean))];
-  let last = '', busy = false;
-  for (const m of models) {
-    let r;
-    try {
-      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-        method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, signal: AbortSignal.timeout(35000),
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
-      });
-    } catch { last = m + ' timed out'; busy = true; continue; }
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 404) { last = 'model ' + m + ' not found'; continue; }
-    if (r.status === 429 || r.status >= 500) { last = j.error?.message || 'Gemini error ' + r.status; busy = true; continue; }
-    if (!r.ok) throw new Error(j.error?.message || 'Gemini error ' + r.status);
-    return (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-  }
-  throw new Error(busy ? 'Google\'s free AI is busy right now. Try again in a minute.' : last);
-}
-
 export async function POST(request) {
   const origin = new URL(request.url).origin, from = request.headers.get('origin');
   if (from && from !== origin) return json(403, { error: 'Not allowed.' });
@@ -69,7 +50,7 @@ export async function POST(request) {
     const cat = await catalog(origin), prompt = PROMPT(cat.text);
     const key = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '').trim();
     if (!key) return json(503, { error: 'Photo recognition is not switched on yet. Use search for now.' });
-    const text = await askGemini(key, prompt, m[1]);
+    const text = await askGemini(key, prompt, [m[1]]);
 
     let out; try { out = JSON.parse(text.replace(/^```(json)?|```$/g, '').trim()); } catch { return json(502, { error: 'The AI answer could not be read. Try again.' }); }
     const items = (Array.isArray(out.items) ? out.items : []).slice(0, 8).map(d => ({

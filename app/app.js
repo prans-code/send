@@ -296,17 +296,38 @@ $('q-photo').onclick = () => { location.hash = 'food'; $('f-photo').click(); };
 $('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
 $('m-file').onchange = e => { const f = e.target.files[0]; if (f) import('./pose.js').then(m => m.runVideo(f)).catch(er => $('m-st').textContent = 'Could not start tracking: ' + er.message); e.target.value = ''; };
 $('m-stop').onclick = () => import('./pose.js').then(m => m.finish());
-let poseRes = null;
+let poseRes = null, isRef = false;
+const sameProblem = name => { const key = name.trim().toLowerCase(); return key ? live('move').filter(x => (x.what || '').trim().toLowerCase() === key).sort((a, b) => b.upd - a.upd) : []; };
 async function drawCoach() {
   const s = window.__poseSummary; if (!s) return;
-  const { coach } = await import('./coach.js'), name = $('m-what').value.trim(), key = name.toLowerCase();
-  const hist = key ? live('move').filter(x => x.gie != null && (x.what || '').trim().toLowerCase() === key).sort((a, b) => b.upd - a.upd) : [];
-  const c = coach(poseRes, s, hist, name);
+  const { coach, compare } = await import('./coach.js'), name = $('m-what').value.trim(), same = sameProblem(name);
+  const hist = same.filter(x => x.gie != null && !x.ref);
+  const c = coach(poseRes, s, isRef ? [] : hist, name);
   $('m-sum').textContent = c.head; $('m-coach').innerHTML = c.html;
+  const ref = isRef ? null : same.find(x => x.ref && x.path);
+  $('m-cmp').innerHTML = ref ? compare(s, ref) : !isRef && name && same.some(x => x.ref) ? '<p class="hint">Your reference for this problem was saved before paths were kept: film and save it again to compare.</p>' : '';
 }
-addEventListener('send:coach', e => { poseRes = e.detail; drawCoach(); });
+addEventListener('send:coach', e => { poseRes = e.detail; $('m-ai').innerHTML = ''; $('m-ai-go').hidden = false; drawCoach(); });
+$('m-who').onclick = e => { const b = e.target.closest('button'); if (!b) return; isRef = b.dataset.v === 'ref'; $('m-who').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('m-refname').hidden = !isRef; drawCoach(); };
+$('m-ai-go').onclick = async () => {
+  const s = window.__poseSummary, res = poseRes; if (!s || !res?.thumbs?.length) return;
+  // pick up to 6 snapshots: start, end, then problem moments first, spread in time
+  const order = ['crux', 'armpull', 'stop', 'clean', 'start', 'end'], ms = [...res.moments].sort((a, b) => (order.indexOf(a.key) - order.indexOf(b.key)) || (a.kind === 'fix' ? -1 : 1));
+  const near = t => res.thumbs.reduce((a, b) => Math.abs(b.s - t) < Math.abs(a.s - t) ? b : a), pick = [];
+  for (const m of ms) { const th = near(m.t); if (!pick.includes(th) && pick.every(p => Math.abs(p.s - th.s) >= 1.5)) pick.push(th); if (pick.length === 6) break; }
+  for (let i = 0; pick.length < 6 && i < res.thumbs.length; i += Math.max(1, Math.floor(res.thumbs.length / 6))) { const th = res.thumbs[i]; if (!pick.includes(th) && pick.every(p => Math.abs(p.s - th.s) >= 1.5)) pick.push(th); }
+  pick.sort((a, b) => a.s - b.s);
+  $('m-ai-go').hidden = true; $('m-ai').innerHTML = '<p class="hint scanning">The AI is watching your climb…</p>';
+  try {
+    const r = await fetch('/api/climb', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frames: pick.map(p => ({ t: p.s, img: p.url })), facts: { ...s, path: undefined, stopsAt: undefined, verdict: $('m-sum').textContent } }) });
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'The AI could not answer.');
+    const mm = x => { x = Math.round(x); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+    $('m-ai').innerHTML = `<h4>AI breakdown</h4><ul class="tl">${d.frames.map((f, i) => `<li class="${f.tip ? 'fix' : 'ok'}"><img src="${pick[i]?.url || ''}" alt=""><div><span class="tm">${mm(f.t)}</span><p class="see">${esc(f.see)}</p>${f.tip ? `<p class="drill">${esc(f.tip)}</p>` : ''}</div></li>`).join('')}</ul>` +
+      (d.tips.length ? `<h4>Next attempt</h4><ol class="tips">${d.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '') + '<p class="hint">Written by an AI from 6 still frames. It can be wrong: check it against how the move felt.</p>';
+  } catch (e) { $('m-ai').innerHTML = `<p class="hint">${esc(e.message)}</p>`; $('m-ai-go').hidden = false; }
+};
 $('m-what').addEventListener('input', () => { clearTimeout(drawCoach.h); drawCoach.h = setTimeout(drawCoach, 400); });
-$('m-save').onclick = () => { const s = window.__poseSummary; if (!s) return; put({ kind: 'move', day: today(), what: $('m-what').value.trim(), ...s }); $('m-res').hidden = true; $('m-what').value = ''; toast('Saved'); };
+$('m-save').onclick = () => { const s = window.__poseSummary; if (!s) return; put({ kind: 'move', day: today(), what: $('m-what').value.trim(), ...s, ...(isRef ? { ref: true, who: $('m-refname').value.trim() || 'Reference' } : {}) }); isRef = false; $('m-refname').value = ''; $('m-refname').hidden = true; $('m-who').querySelectorAll('button').forEach((x, i) => x.setAttribute('aria-pressed', i === 0)); $('m-res').hidden = true; $('m-what').value = ''; toast('Saved'); };
 
 /* ================= SETTINGS ================= */
 const showS = steppers($('s-steps'), [
@@ -336,11 +357,17 @@ function drawReady() {
       `<button class="save" id="r-save">See today's plan</button>`;
     return;
   }
-  const sessions = [...live('climb'), ...live('train')];
+  const acts = live('act'), sessions = [...live('climb'), ...live('train'), ...acts.filter(x => x.rpe)];
   const r = readiness({ check, checks, sessions, today: t, dayAdd });
+  const lab = x => x.kind === 'act' ? actLabel(x) : x.kind === 'climb' ? x.type : x.focus;
+  const recent = sessions.filter(x => x.day >= dayAdd(t, -1)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 3)
+    .map(x => `${x.day === t ? 'Today' : 'Yesterday'}: ${lab(x)}, ${x.min} min, ${EFFORT[x.rpe]}.`);
+  r.why.unshift(...recent);
+  const unrated = acts.filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
+  const ask = unrated.map(x => `<div class="ask"><span>How hard was <b>${esc(actLabel(x))}</b>, ${esc(fmtD(x.day))}, ${x.min} min?</span>${rateChips(x)}</div>`).join('');
   const C = 2 * Math.PI * 30;
   $('r-card').innerHTML = `<div class="rhead"><svg viewBox="0 0 72 72" class="rring ${r.band}" aria-hidden="true"><circle cx="36" cy="36" r="30" class="tr"/><circle cx="36" cy="36" r="30" class="pr" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - r.score / 100}"/><text x="36" y="42" text-anchor="middle">${r.score}</text></svg>
-    <div><span class="lab mut">Readiness today</span><h3>${esc(r.title)}</h3><p class="hint">${esc(r.why.join(' '))}</p></div></div>
+    <div><span class="lab mut">Readiness today</span><h3>${esc(r.title)}</h3><p class="hint">${esc(r.why.join(' '))}</p></div></div>${ask}
     <ul class="plan">${r.plan.map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span>›</span>' : ''}</li>`).join('')}</ul>
     <button class="ghost small" id="r-edit">Change check-in</button>${R_RESEARCH}`;
 }
@@ -354,6 +381,47 @@ $('r-card').addEventListener('click', e => {
   }
   if (e.target.closest('#r-edit')) { ckEdit = true; drawReady(); }
 });
+
+/* ================= STRAVA ================= */
+// The refresh token stays on this phone (localStorage), never in the synced log. Imported workouts are 'act' records.
+const SK = 'send.strava', stGet = () => { try { return JSON.parse(localStorage.getItem(SK)); } catch { return null; } };
+const RATE = [[2, 'easy'], [4, 'moderate'], [6, 'hard'], [8, 'very hard']];
+const rateChips = x => `<div class="chips rate" data-rate="${esc(x.id)}">${RATE.map(([v, w]) => `<button type="button" data-v="${v}" aria-pressed="${x.rpe == v}">${w}</button>`).join('')}</div>`;
+const actLabel = x => `${x.sport.replace(/([a-z])([A-Z])/g, '$1 $2')}${x.km ? ' ' + x.km + ' km' : ''}`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rate] button'); if (!b) return;
+  const x = db.items.find(i => i.id === b.parentElement.dataset.rate); if (x) put({ ...x, rpe: +b.dataset.v });
+});
+function drawStrava() {
+  const st = stGet(), on = !!st?.refresh;
+  $('st-go').hidden = on; $('st-now').hidden = !on; $('st-off').hidden = !on;
+  if (on) $('st-st').textContent = `Connected${st.name ? ' as ' + st.name : ''}.${st.last ? ' Last import ' + new Date(st.last).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.' : ''} Rate each workout's effort so it counts.`;
+}
+async function importStrava(quiet) {
+  const st = stGet(); if (!st?.refresh || importStrava.busy) return;
+  importStrava.busy = true; if (!quiet) toast('Importing from Strava…');
+  try {
+    const r = await fetch('/api/strava', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refresh: st.refresh, after: st.since ? st.since - 3 * 864e2 : 0 }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Strava import failed.');
+    let n = 0, since = st.since || 0;
+    for (const a of d.items) {
+      const id = 'strava-' + a.id, old = db.items.find(x => x.id === id);
+      since = Math.max(since, Math.floor(new Date(a.start).getTime() / 1000) || 0);
+      if (old?.deleted) continue;
+      const rec = { ...(old || {}), id, kind: 'act', day: a.start.slice(0, 10), src: 'Strava', name: a.name, sport: a.sport, min: a.min, km: a.km, elev: a.elev, hr: a.hr, rpe: old?.rpe ?? null };
+      if (old && ['day', 'name', 'sport', 'min', 'km'].every(k => old[k] === rec[k])) continue;
+      rec.upd = Date.now(); rec.dirty = true; if (old) Object.assign(old, rec); else { db.items.push(rec); n++; }
+    }
+    localStorage.setItem(SK, JSON.stringify({ ...st, refresh: d.refresh || st.refresh, since, last: Date.now() }));
+    saveLocal(); pushSoon(); render();
+    if (!quiet || n) toast(n ? `${n} new workout${n > 1 ? 's' : ''} from Strava` : 'Up to date');
+  } catch (e) { if (!quiet) toast(e.message); }
+  importStrava.busy = false; drawStrava();
+}
+$('st-go').onclick = () => { const s = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('send.strava.state', s); location.href = '/api/strava?op=start&state=' + s; };
+$('st-now').onclick = () => importStrava(false);
+$('st-off').onclick = () => { localStorage.removeItem(SK); drawStrava(); toast('Disconnected. Imported workouts stay. To revoke fully: Strava > Settings > My Apps.'); };
 
 /* ================= RENDER ================= */
 function drawDays(days, mx, hot) {
@@ -374,7 +442,7 @@ const XI = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg>
 function li(x, main, sub) { return `<li><div><b>${main}</b><small>${sub}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-rm-id]'); if (b) { remove(b.dataset.rmId); toast('Deleted'); } });
 export function render() {
-  const t = today(), climbs = live('climb'), trains = live('train'), all = [...climbs, ...trains];
+  const t = today(), climbs = live('climb'), trains = live('train'), acts = live('act'), all = [...climbs, ...trains, ...acts];
   $('h-date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const sum = (a, b) => all.filter(x => x.day > dayAdd(t, -b) && x.day <= dayAdd(t, -a)).reduce((s, x) => s + loadOf(x), 0);
   const wk = sum(0, 7), prev = sum(7, 14);
@@ -397,10 +465,14 @@ export function render() {
   $('f-macros').innerHTML = M.map(([n, v, tg, u], i) => { const fr = tg ? Math.min(1, v / tg) : (i > 1 ? (n === 'Carbs' ? v * 4 : v * 9) / tc : 0); return `<div class="macro${i > 1 ? ' c' : ''}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27"/><circle class="pr" cx="32" cy="32" r="27" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - fr}"/></svg><b>${round(v)}${u}</b><span>${n}${tg ? ' / ' + tg : ''}</span></div>`; }).join('');
   $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => li(x, `${esc(x.meal)} · ${esc(x.name)}`, `${esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}`)).join('') || '<li class="hint">Nothing yet today.</li>';
   $('l-dish').innerHTML = live('dish').map(x => li(x, esc(x.name), `${x.ing.map(i => esc(i.en.split(',')[0]) + ' ' + i.g + ' g').join(', ')} · ${round(x.kcal)} kcal, P ${round(x.protein, 1)}`)).join('');
+  $('l-act-h').hidden = !acts.length;
+  $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.name)} · ${x.min} min${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · effort ' + x.rpe : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
   $('m-names').innerHTML = [...new Set(live('move').map(x => x.what).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
-  $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
-  drawReady(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
+  $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}${x.ref ? ' · ' + esc(x.who || 'reference') : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
+  drawReady(); drawStrava(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
 
 loadLocal(); route(); render();
+{ const m = localStorage.getItem('send.strava.msg'); if (m) { localStorage.removeItem('send.strava.msg'); setTimeout(() => toast(m), 300); }
+  const st = stGet(); if (st?.refresh && (!st.last || Date.now() - st.last > 3 * 36e5)) setTimeout(() => importStrava(!!st.last), 800); }
 initSync({ db, saveLocal, afterSync, drawSync });

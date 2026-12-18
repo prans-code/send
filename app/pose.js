@@ -34,7 +34,7 @@ function frame(v, cv, t) {
   if (vis(23) && vis(24) && vis(11) && vis(12)) { row.hip = mid(23, 24); const sh = mid(11, 12); row.torso = Math.hypot(sh.x - row.hip.x, sh.y - row.hip.y); }
   const ak = [27, 28].filter(vis).map(i => P(i).y); row.ank = ak.length ? ak.reduce((a, b) => a + b, 0) / ak.length : null;
   // a small snapshot about once a second, for the timeline of key moments
-  if (!thumbs.length || t - thumbs.at(-1).t >= 1000) { const c = document.createElement('canvas'), k = 180 / cv.width; c.width = 180; c.height = Math.round(cv.height * k); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); thumbs.push({ t, url: c.toDataURL('image/jpeg', .7) }); }
+  if (!thumbs.length || t - thumbs.at(-1).t >= 1000) { const c = document.createElement('canvas'), k = 320 / cv.width; c.width = 320; c.height = Math.round(cv.height * k); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); thumbs.push({ t, url: c.toDataURL('image/jpeg', .7) }); }
   rows.push(row);
   for (const k of ['le', 're']) if (row[k] != null) { const [, b] = J[k]; cx.fillStyle = row[k] > 155 ? '#3ddc84' : '#c8452e'; cx.beginPath(); cx.arc(P(b).x, P(b).y, cx.lineWidth * 2.2, 0, 7); cx.fill(); }
   const f = x => x == null ? '–' : Math.round(x) + '°';
@@ -171,7 +171,11 @@ function analyse(all) {
   const verdict = [third(0), third(1), third(2)];
   thumbs.forEach(x => x.s = x.t / 1000);
   const save = { climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
-    longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps };
+    longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps,
+    // compact hip path for comparing with a reference climber: [seconds from start, x, height] in torso lengths
+    t0: Math.round(ts(H[0]) * 10) / 10, path: H.filter((h, i) => !h.gap && i % Math.max(1, Math.ceil(H.length / 90)) === 0 || i === H.length - 1)
+      .map(h => [Math.round((h.t - H[0].t) * 10) / 10, Math.round((h.x - H[0].x) / torso * 100) / 100, Math.round((H[0].y - h.y) / torso * 100) / 100]),
+    stopsAt: stops.map(x => [Math.round((H[x.a].t - H[0].t) * 10) / 10, Math.round(x.d * 10) / 10]) };
   return { save, H, stops, torso, moments, verdict, thumbs };
 }
 function drawPath(cv, res) {

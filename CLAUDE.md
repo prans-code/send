@@ -4,6 +4,7 @@
 - The user's Supabase URL/key and password are typed into the app by the user; never ask for them or put them in code.
 
 ## Current state
-- Done: v2 app built and tested locally (logging, timer, food search, finger tests; tracker library loads). Not yet on Vercel or Supabase.
-- Next: user creates GitHub repo + Vercel project + Supabase project; then test live camera on iPhone.
+- Done: live at https://send-iota-six.vercel.app (Vercel project pran16/send, auto-deploys on push to prans-code/send main). Supabase project "send" (ref wskrqayrfneuoefqdtzm, Asia-Pacific) has the entries table, RLS and grants; Site URL set to the live site.
+- Next: user pastes Supabase URL + publishable key into Settings, creates an account, tests sync; then live camera on iPhone.
+- Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.
 - Later: photo food recognition (needs a vision AI service; v1 on Claude artifact used Claude).

@@ -569,7 +569,23 @@ export function render() {
   drawReady(); drawStrava(); drawData(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
 
+// Safe start: if the last start never finished (the phone froze or was closed on a white screen), don't try again
+// blindly. Show a recovery card that saves this phone's copy as a file, so the cause can be found.
+const stuck = localStorage.getItem('send.booting');
+if (stuck && !location.hash.includes('force')) {
+  document.body.insertAdjacentHTML('afterbegin', `<div id="rescue" style="position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--ink);padding:calc(env(safe-area-inset-top) + 24px) 20px 20px;font:16px/1.5 var(--sans)">
+    <h2 style="font:400 28px var(--serif);margin:0 0 8px">Send didn't finish starting</h2>
+    <p>Your log is safe. Tap <b>Save my data</b> and send the file to Claude, so the cause can be fixed. Then tap <b>Try again</b>.</p>
+    <p><button class="save" id="rs-dl">Save my data</button></p><p><button class="ghost" id="rs-go">Try again</button></p></div>`);
+  window.__sendUp = true; document.getElementById('boot-slow')?.remove();
+  $('rs-dl').onclick = () => { const raw = localStorage.getItem(LS) || '{}', f = new File([raw], 'send-data-' + today() + '.json', { type: 'application/json' });
+    if (navigator.canShare?.({ files: [f] })) navigator.share({ files: [f] }).catch(() => { }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); } };
+  $('rs-go').onclick = () => { localStorage.removeItem('send.booting'); location.reload(); };
+  throw new Error('safe start');
+}
+localStorage.setItem('send.booting', String(Date.now()));
 loadLocal(); route(); render(); window.__sendUp = true; document.getElementById('boot-slow')?.remove();
+localStorage.removeItem('send.booting');
 mergeIdb().catch(() => { }); navigator.storage?.persist?.().then(g => { store.persisted = g; }).catch(() => { });
 { const m = localStorage.getItem('send.strava.msg'); if (m) { localStorage.removeItem('send.strava.msg'); setTimeout(() => toast(m), 300); }
   const st = stGet(); if (st?.refresh && (!st.last || Date.now() - st.last > 3 * 36e5)) setTimeout(() => importStrava(!!st.last), 800); }

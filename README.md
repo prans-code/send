@@ -19,11 +19,11 @@ The scoring rules cite their research inside the app ("How this works"). Where n
 - A phone with a current browser: Safari on iPhone or Chrome on Android. It was tested in Safari's engine (iOS 17.5) and in Chrome.
 - Internet only for sync, meal photos and the AI breakdown. Everything else works offline after the first open.
 
-**To run your own copy** (all free tiers)
+**What it runs on** (all free tiers)
 
 | Account | What for | Needed? |
 |---|---|---|
-| [GitHub](https://github.com) | Your copy of the code | Yes |
+| [GitHub](https://github.com) | The code | Yes |
 | [Vercel](https://vercel.com) | Hosting and the two small AI functions | Yes |
 | [Supabase](https://supabase.com) | Sync between devices (sign-in and one table) | Only for sync |
 | [Google AI Studio](https://aistudio.google.com) | A Gemini API key for meal photos and AI breakdowns | Only for those two features |
@@ -31,20 +31,6 @@ The scoring rules cite their research inside the app ("How this works"). Where n
 | [Actions](https://apps.apple.com/app/id1586435171) (free iPhone app) | Apple Health import through a Shortcut | No |
 
 **For development**: Python 3 to serve the folder locally. Nothing to install and no build step. Re-extracting the food table also needs `pdftotext` (Poppler); the script uses only Python's standard library.
-
-## Set up your own copy
-
-1. **Copy the code.** Fork this repository on GitHub (MIT licence, see below).
-2. **Supabase** (skip if you don't need sync):
-   1. Create a project.
-   2. Open **SQL Editor → New query**, paste [`supabase/schema.sql`](supabase/schema.sql) and tap **Run**.
-   3. Under **Authentication → URL Configuration**, set **Site URL** to your Vercel address (step 3).
-   4. Copy the **project URL** and the **publishable key** (never the secret key) into [`app/config.js`](app/config.js).
-3. **Vercel**: import the repository. `vercel.json` already serves the `app/` folder; leave the build settings empty.
-4. **Gemini key** (optional): in Vercel go to **Settings → Environment Variables** and add `GEMINI_API_KEY`. [`.env.example`](.env.example) lists every variable. Never put keys in the code.
-5. **On your phone**: open your site in Safari, tap **Share → Add to Home Screen**, then **Settings → Sync** to create an account.
-
-Use one Supabase project per person or group of friends you trust. Entry names are shared across a project, so it isn't meant for strangers.
 
 ## Run locally
 
@@ -59,7 +45,7 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 | Path | What it is |
 |---|---|
 | `app/` | The website: plain HTML, CSS and JavaScript modules, no build step |
-| `app/config.js` | Your Supabase URL and publishable key |
+| `app/config.js` | Supabase URL and publishable key |
 | `app/sw.js` | Offline copy, so the app opens on a bad connection |
 | `app/data/fctb.json` | 380 foods from the Food Composition Table for Bangladesh |
 | `api/` | Vercel functions: `food.js` (meal photo), `climb.js` (AI breakdown), `strava.js` |
@@ -68,7 +54,7 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 
 ## Data and privacy
 
-- Your log is stored on your phone in two copies. With sync on, it's also stored in your own Supabase project, where database rules let each signed-in person reach only their own rows.
+- Your log is stored on your phone in two copies. With sync on, it's also stored in Supabase, where database rules let each signed-in person reach only their own rows.
 - Meal photos and climb frames go to Google's Gemini API only when you tap the AI buttons. Videos for pose tracking stay on the phone.
 - Supabase's free plan has no automatic backups, so use **Settings → Your data → Download** now and then.
 
@@ -80,6 +66,6 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Prangon Sarwar. The code is free to use, change and share, as long as the copyright and licence notice are kept.
+© 2026 Prangon Sarwar. **All rights reserved.** This code is public to read only. You may not use, copy, change, host or sell it without written permission. See [LICENSE](LICENSE).
 
-The licence covers the code only. The Food Composition Table for Bangladesh, its PDF in `research/fctb/` and the data taken from it belong to the Institute of Nutrition and Food Science, University of Dhaka.
+The Food Composition Table for Bangladesh, its PDF in `research/fctb/` and the data taken from it belong to the Institute of Nutrition and Food Science, University of Dhaka.

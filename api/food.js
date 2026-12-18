@@ -62,7 +62,7 @@ export async function POST(request) {
 
   try {
     const cat = await catalog(origin), prompt = PROMPT(cat.text);
-    const key = process.env.GEMINI_API_KEY;
+    const key = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '').trim();
     if (!key) return json(503, { error: 'Photo recognition is not switched on yet. Use search for now.' });
     const text = await askGemini(key, prompt, m[1]);
 

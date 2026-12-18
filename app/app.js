@@ -502,6 +502,8 @@ async function importHealth(text) {
   for (const a of items) {
     const id = 'health-' + a.start + '-' + a.sport.toLowerCase().replace(/[^a-z]/g, ''), old = db.items.find(x => x.id === id);
     // already imported: correct the measured fields (earlier versions misread "3,290 secs"), keep your rating
+    // deleted earlier (for example to re-import): pasting again brings it back with the new numbers
+    if (old?.deleted) { Object.assign(old, { deleted: false, min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, rpe: isClimb(a.sport) ? null : hrEffort(a.hr), rpeAuto: !isClimb(a.sport) && !!hrEffort(a.hr), rpeManual: false, upd: Date.now(), dirty: true }); n++; continue; }
     if (old) { if (old.min !== a.min || old.km !== a.km || old.kcal !== a.kcal || old.hr !== a.hr) { Object.assign(old, { min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, upd: Date.now(), dirty: true }); if (old.rpeAuto) { old.rpe = null; old.rpeAuto = false; } fixed++; } continue; }
     // climbing: average heart rate is diluted by rests between attempts and does not reflect finger load, so you rate those
     const r = isClimb(a.sport) ? null : hrEffort(a.hr), base = { id, day: a.day, src: 'Apple Health', name: a.sport, sport: a.sport, min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, rpe: r, rpeAuto: !!r, upd: Date.now(), dirty: true };

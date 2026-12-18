@@ -1,10 +1,10 @@
-// Optional sync to the user's own Supabase project. The app works fully offline without it.
+﻿// Optional sync to the user's own Supabase project. The app works fully offline without it.
 // Table `entries` (see supabase/schema.sql): id text, user_id uuid, kind text, upd bigint, deleted bool, body jsonb.
 const SB_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 let sb = null, user = null, ctx = null, timer = null, busy = false, lastErr = '', lastSync = 0;
 
 async function client(cfg) {
-  if (!cfg?.url || !cfg?.key) throw new Error('Enter your Supabase URL and anon key first');
+  if (!cfg?.url || !cfg?.key) throw new Error('Enter your Supabase URL and publishable key first');
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url)) throw new Error('The URL should look like https://xxxx.supabase.co');
   const { createClient } = await import(SB_URL);
   sb = createClient(cfg.url.replace(/\/$/, ''), cfg.key, { auth: { persistSession: true, autoRefreshToken: true } });

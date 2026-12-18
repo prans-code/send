@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -26,10 +26,10 @@
 <section id="v-home">
 <p class="date" id="h-date"></p>
 <div class="tiles">
-<button class="tile" data-go="climb"><span>Hardest send · 30 days</span><b id="h-hard">–</b><small id="h-hard2">Log a session</small></button>
-<button class="tile" data-go="hang"><span>Finger strength</span><b id="h-max">–</b><small>best % bodyweight</small></button>
+<button class="tile" data-go="climb"><span>Hardest send Â· 30 days</span><b id="h-hard">â€“</b><small id="h-hard2">Log a session</small></button>
+<button class="tile" data-go="hang"><span>Finger strength</span><b id="h-max">â€“</b><small>best % bodyweight</small></button>
 <button class="tile" data-go="food"><span>Protein today</span><b id="h-pro">0 g</b><small id="h-pro2">set a target in settings</small></button>
-<button class="tile" data-go="climb"><span>Load · 7 days</span><b id="h-load">0</b><small id="h-load2">minutes × effort</small></button>
+<button class="tile" data-go="climb"><span>Load Â· 7 days</span><b id="h-load">0</b><small id="h-load2">minutes Ã— effort</small></button>
 </div>
 <div class="quick">
 <button class="big pri" data-go="climb">Log climb</button>
@@ -39,7 +39,7 @@
 </div>
 <h2>Last 14 days</h2>
 <div class="bars" id="h-bars"></div>
-<p class="hint">Bars show daily load (minutes × effort). Red means a day more than 1.5× your recent average: big jumps are a common finger-injury warning sign.</p>
+<p class="hint">Bars show daily load (minutes Ã— effort). Red means a day more than 1.5Ã— your recent average: big jumps are a common finger-injury warning sign.</p>
 </section>
 
 <!-- CLIMB -->
@@ -93,7 +93,7 @@
 <section id="v-food" hidden>
 <div class="macros" id="f-macros"></div>
 <div class="field"><label class="lab" for="f-q">Search food (English or Bangla in English letters)</label>
-<input id="f-q" type="search" placeholder="bhat, doi, ilish, dal, dim…" autocomplete="off"></div>
+<input id="f-q" type="search" placeholder="bhat, doi, ilish, dal, dimâ€¦" autocomplete="off"></div>
 <ul class="list results" id="f-res"></ul>
 <div id="f-pick" class="card" hidden>
 <h3 id="f-name"></h3><p class="hint" id="f-per"></p>
@@ -121,7 +121,7 @@
 <!-- MOVE -->
 <section id="v-move" hidden>
 <h2>Check your movement</h2>
-<p class="hint">Point your phone at the wall from 3–5 m away with your whole body in view. Tracking runs on your phone; nothing is uploaded.</p>
+<p class="hint">Point your phone at the wall from 3â€“5 m away with your whole body in view. Tracking runs on your phone; nothing is uploaded.</p>
 <div class="row2"><button class="big pri" id="m-live">Live camera</button><label class="big ghost filebtn">Choose a video<input type="file" id="m-file" accept="video/*" hidden></label></div>
 <p id="m-st" class="hint"></p>
 <div class="stage" id="m-stage" hidden><video id="m-vid" playsinline muted></video><canvas id="m-cv"></canvas>
@@ -145,7 +145,7 @@
 <p class="hint" id="sy-st">Not connected. Your log is saved on this phone.</p>
 <div id="sy-cfg">
 <div class="field"><label class="lab" for="sy-url">Supabase project URL</label><input id="sy-url" inputmode="url" autocomplete="off" placeholder="https://xxxx.supabase.co"></div>
-<div class="field"><label class="lab" for="sy-key">Supabase anon public key</label><input id="sy-key" autocomplete="off" placeholder="eyJ…"></div>
+<div class="field"><label class="lab" for="sy-key">Supabase anon public key</label><input id="sy-key" autocomplete="off" placeholder="eyJâ€¦"></div>
 </div>
 <div id="sy-auth">
 <div class="field"><label class="lab" for="sy-email">Email</label><input id="sy-email" type="email" autocomplete="username"></div>

@@ -179,3 +179,16 @@ nav#tabs svg{width:22px;height:22px;stroke-width:1.4}
 nav#tabs a[aria-current]{color:var(--ink)}
 nav#tabs a[aria-current]::after{content:"";position:absolute;top:6px;right:calc(50% - 16px);width:5px;height:5px;border-radius:50%;background:var(--ac)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.hero use{stroke-dashoffset:0}}
+
+/* movement coaching */
+.coach{list-style:none;margin:10px 0 0;padding:0}
+.coach li{display:grid;grid-template-columns:18px 1fr;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.coach li:first-child{border-top:0}
+.coach i{width:10px;height:10px;border-radius:50%;margin-top:6px;border:1.5px solid var(--mut)}
+.coach .ok i{background:var(--sage);border-color:var(--sage)}
+.coach .fix i{background:var(--ac);border-color:var(--ac)}
+.coach b{font:400 17px var(--serif)}
+.coach p{margin:2px 0 0;font-size:14px}
+.coach .drill{color:var(--ink)}
+.coach .drill::before{content:"Try  ";font-weight:600;color:var(--ac)}
+.coach small{display:block;color:var(--mut);font-size:12px;margin-top:4px;line-height:1.4}

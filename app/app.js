@@ -296,6 +296,15 @@ $('q-photo').onclick = () => { location.hash = 'food'; $('f-photo').click(); };
 $('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
 $('m-file').onchange = e => { const f = e.target.files[0]; if (f) import('./pose.js').then(m => m.runVideo(f)).catch(er => $('m-st').textContent = 'Could not start tracking: ' + er.message); e.target.value = ''; };
 $('m-stop').onclick = () => import('./pose.js').then(m => m.finish());
+async function drawCoach() {
+  const s = window.__poseSummary; if (!s) return;
+  const { coach } = await import('./coach.js'), name = $('m-what').value.trim(), key = name.toLowerCase();
+  const hist = key ? live('move').filter(x => x.gie != null && (x.what || '').trim().toLowerCase() === key).sort((a, b) => b.upd - a.upd) : [];
+  $('m-sum').textContent = s.climbSec ? `${s.climbSec} s on the wall. The line on the video is the path of your hips; circles are where you stopped.` : '';
+  $('m-coach').innerHTML = coach(s, hist, name);
+}
+addEventListener('send:coach', drawCoach);
+$('m-what').addEventListener('input', () => { clearTimeout(drawCoach.h); drawCoach.h = setTimeout(drawCoach, 400); });
 $('m-save').onclick = () => { const s = window.__poseSummary; if (!s) return; put({ kind: 'move', day: today(), what: $('m-what').value.trim(), ...s }); $('m-res').hidden = true; $('m-what').value = ''; toast('Saved'); };
 
 /* ================= SETTINGS ================= */
@@ -356,7 +365,8 @@ export function render() {
   $('f-macros').innerHTML = M.map(([n, v, tg, u], i) => { const fr = tg ? Math.min(1, v / tg) : (i > 1 ? (n === 'Carbs' ? v * 4 : v * 9) / tc : 0); return `<div class="macro${i > 1 ? ' c' : ''}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27"/><circle class="pr" cx="32" cy="32" r="27" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - fr}"/></svg><b>${round(v)}${u}</b><span>${n}${tg ? ' / ' + tg : ''}</span></div>`; }).join('');
   $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => li(x, `${esc(x.meal)} · ${esc(x.name)}`, `${esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}`)).join('') || '<li class="hint">Nothing yet today.</li>';
   $('l-dish').innerHTML = live('dish').map(x => li(x, esc(x.name), `${x.ing.map(i => esc(i.en.split(',')[0]) + ' ' + i.g + ' g').join(', ')} · ${round(x.kcal)} kcal, P ${round(x.protein, 1)}`)).join('');
-  $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}`, `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
+  $('m-names').innerHTML = [...new Set(live('move').map(x => x.what).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
+  $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
   showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
 

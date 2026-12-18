@@ -187,16 +187,18 @@
 
 <!-- MOVE -->
 <section id="v-move" hidden>
- <p class="hint">Film from 3–5 m with your whole body in view. Tracking runs on your phone.</p>
+ <p class="hint">You get coaching on flow, stops, arms and legs, based on published climbing research. Film from behind, 3–5 m back, phone still, whole body and the problem in view. Tracking runs on your phone.</p>
  <div class="row2"><button class="pri" id="m-live">Live camera</button><label class="ghost filebtn btnlike">Choose video<input type="file" id="m-file" accept="video/*" hidden></label></div>
  <p id="m-st" class="hint"></p>
  <div class="stage" id="m-stage" hidden><video id="m-vid" playsinline muted></video><canvas id="m-cv"></canvas>
  <div class="live" id="m-live-v"></div></div>
  <div class="row2" id="m-ctl" hidden><button class="save" id="m-stop">Stop and see summary</button></div>
  <div id="m-res" class="card" hidden>
-  <h3>What the tracker saw</h3><div class="bars" id="m-bars"></div>
-  <p class="hint">Straight arms save energy; open hips keep weight on your feet. 2-D angles: a guide, not a verdict.</p>
-  <div class="field"><label class="lab" for="m-what">What were you trying?</label><input id="m-what" placeholder="heel hook, reach left"></div>
+  <h3>Your climb</h3><p class="hint" id="m-sum"></p>
+  <ul class="coach" id="m-coach"></ul>
+  <details class="more"><summary>Numbers</summary><div class="bars" id="m-bars"></div>
+   <p class="hint">2-D angles from one camera, so treat them as a guide.</p></details>
+  <div class="field"><label class="lab" for="m-what">Problem name <span class="mut">same name = compare tries</span></label><input id="m-what" placeholder="blue V3, cave wall" list="m-names"><datalist id="m-names"></datalist></div>
   <button class="save" id="m-save">Save</button>
  </div>
  <h2>Saved</h2><ul class="list" id="l-move"></ul>

@@ -29,6 +29,10 @@ function frame(v, cv, t) {
   for (const [a, b] of EDGES) if (vis(a) && vis(b)) { cx.beginPath(); cx.moveTo(P(a).x, P(a).y); cx.lineTo(P(b).x, P(b).y); cx.stroke(); }
   const row = { t };
   for (const [k, [a, b, c]] of Object.entries(J)) row[k] = vis(a) && vis(b) && vis(c) ? ang(P(a), P(b), P(c)) : null;
+  // positions in pixels, for the movement analysis (coach.js)
+  const mid = (a, b) => ({ x: (P(a).x + P(b).x) / 2, y: (P(a).y + P(b).y) / 2 });
+  if (vis(23) && vis(24) && vis(11) && vis(12)) { row.hip = mid(23, 24); const sh = mid(11, 12); row.torso = Math.hypot(sh.x - row.hip.x, sh.y - row.hip.y); }
+  const ak = [27, 28].filter(vis).map(i => P(i).y); row.ank = ak.length ? ak.reduce((a, b) => a + b, 0) / ak.length : null;
   rows.push(row);
   for (const k of ['le', 're']) if (row[k] != null) { const [, b] = J[k]; cx.fillStyle = row[k] > 155 ? '#3ddc84' : '#c8452e'; cx.beginPath(); cx.arc(P(b).x, P(b).y, cx.lineWidth * 2.2, 0, 7); cx.fill(); }
   const f = x => x == null ? '–' : Math.round(x) + '°';
@@ -68,7 +72,7 @@ export async function runVideo(file) {
 export function finish() {
   running = false; cancelAnimationFrame(raf);
   stream?.getTracks().forEach(t => t.stop()); stream = null;
-  $('m-ctl').hidden = true;
+  $('m-ctl').hidden = true; $('m-live-v').innerHTML = '';
   const good = rows.filter(r => Object.values(r).some((v, i) => i && v != null));
   if (!good.length) { $('m-st').textContent = 'No body was tracked. Film from further back with your whole body in view.'; return; }
   const pick = ks => good.flatMap(r => ks.map(k => r[k])).filter(x => x != null);
@@ -76,10 +80,81 @@ export function finish() {
   const avg = a => a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : null;
   const el = pick(['le', 're']), hp = pick(['lh', 'rh']), kn = pick(['lk', 'rk']);
   const s = { frames: good.length, straightArms: share(el, 155), openHips: share(hp, 150), elbowAvg: avg(el), hipAvg: avg(hp), kneeAvg: avg(kn) };
+  const cv = $('m-cv'), res = analyse(rows);
+  if (res) { Object.assign(s, res.save); drawPath(cv, res); }
   window.__poseSummary = s;
+  window.dispatchEvent(new CustomEvent('send:coach', { detail: res }));
   const bar = (n, v, u) => `<div class="b"><span>${n}</span><div class="t"><i style="width:${u === '%' ? v : (v || 0) / 1.8}%"></i></div><span>${v ?? '–'}${u}</span></div>`;
   $('m-bars').innerHTML = bar('Straight arms', s.straightArms, '%') + bar('Open hips', s.openHips, '%') + bar('Elbow avg', s.elbowAvg, '°') + bar('Hip avg', s.hipAvg, '°') + bar('Knee avg', s.kneeAvg, '°');
   $('m-res').hidden = false; $('m-st').textContent = `Tracked ${good.length} frames.`;
 }
 
 export function stopAll() { running = false; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); stream = null; }
+
+/* ---------- movement analysis ---------- */
+// Measures that research on climbing movement uses (see coach.js for the sources), computed from 2-D landmarks.
+const med = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
+const mean = a => { const b = a.filter(x => x != null); return b.length ? b.reduce((s, x) => s + x, 0) / b.length : null; };
+function hullPerimeter(pts) {
+  const P = [...pts].sort((a, b) => a.x - b.x || a.y - b.y); if (P.length < 3) return 0;
+  const cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x), lo = [], up = [];
+  for (const p of P) { while (lo.length >= 2 && cr(lo.at(-2), lo.at(-1), p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of [...P].reverse()) { while (up.length >= 2 && cr(up.at(-2), up.at(-1), p) <= 0) up.pop(); up.push(p); }
+  const h = lo.slice(0, -1).concat(up.slice(0, -1)); let per = 0;
+  for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length]; per += Math.hypot(b.x - a.x, b.y - a.y); }
+  return per;
+}
+export const STILL = 0.2;      // hip speed below this many torso-lengths per second counts as "not moving"
+export const MIN_STOP = 1.0;   // seconds; shorter pauses are part of a move
+function analyse(all) {
+  const R = all.filter(r => r.hip && r.torso > 0);
+  if (R.length < 10) return null;
+  const torso = med(R.map(r => r.torso));
+  // climbing window: from feet leaving the start level to the last frame with feet up
+  const base = med(R.slice(0, Math.min(8, R.length)).map(r => r.ank));
+  const up = R.map(r => r.ank != null && base != null && base - r.ank > .25 * torso);
+  const a = up.indexOf(true), b = up.lastIndexOf(true);
+  const W = a >= 0 && b - a >= 6 ? R.slice(Math.max(0, a - 1), b + 2) : R;
+  let H = W.map((r, i) => { const s = W.slice(Math.max(0, i - 1), i + 2); return { t: r.t / 1000, x: mean(s.map(q => q.hip.x)), y: mean(s.map(q => q.hip.y)), r }; });
+  // drop the descent at the end (jumping or climbing down), when the hips fall more than a torso length
+  let e = H.length - 1; while (e > 1 && H[e].y >= H[e - 1].y - .05 * torso) e--;
+  if (H.at(-1).y - H[e].y > torso && e > 5) H = H.slice(0, e + 1);
+  // a jump of more than 4 torso lengths per second is a tracking glitch or a fall: not part of the path
+  H.forEach((h, i) => { h.gap = i > 0 && Math.hypot(h.x - H[i - 1].x, h.y - H[i - 1].y) / torso / Math.max(.02, h.t - H[i - 1].t) > 4; });
+  const dur = H.at(-1).t - H[0].t; if (dur < 2) return null;
+  // 1. fluency: geometric index of entropy of the hip path, log2(2L / c)
+  let L = 0; for (let i = 1; i < H.length; i++) if (!H[i].gap) L += Math.hypot(H[i].x - H[i - 1].x, H[i].y - H[i - 1].y);
+  const c = hullPerimeter(H), gie = c > torso * .5 ? Math.log2(2 * L / c) : null;
+  // 2. stops: hip still for at least MIN_STOP seconds
+  const still = H.map((h, i) => i > 0 && Math.hypot(h.x - H[i - 1].x, h.y - H[i - 1].y) / torso / Math.max(.02, h.t - H[i - 1].t) < STILL);
+  const stops = []; let i0 = null;
+  for (let i = 0; i <= H.length; i++) {
+    if (i < H.length && still[i]) { if (i0 == null) i0 = i - 1; continue; }
+    if (i0 != null) { const d = H[i - 1].t - H[i0].t; if (d >= MIN_STOP) stops.push({ a: i0, b: i - 1, d }); i0 = null; }
+  }
+  const stopTime = stops.reduce((s, x) => s + x.d, 0);
+  // 3. arms while stopped: straight (hanging on the skeleton) or bent
+  const elb = r => mean([r.le, r.re]), knee = r => mean([r.lk, r.rk]);
+  const stopArms = stops.map(st => mean(H.slice(st.a, st.b + 1).map(h => elb(h.r))));
+  const known = stopArms.filter(x => x != null), straightStops = known.filter(x => x >= 150).length;
+  // 4. what drives the upward moves: knees extending (legs) or elbows bending (arms)
+  const edges = [0, ...stops.flatMap(st => [st.a, st.b]), H.length - 1], ups = [];
+  for (let k = 0; k < edges.length - 1; k++) {
+    const s0 = edges[k], s1 = edges[k + 1]; if (s1 - s0 < 2) continue;
+    const rise = (H[s0].y - H[s1].y) / torso; if (rise < .25) continue;
+    const at = (i, f) => mean(H.slice(Math.max(0, i - 1), i + 2).map(h => f(h.r)));
+    const dK = (at(s1, knee) ?? 0) - (at(s0, knee) ?? 0), dE = (at(s0, elb) ?? 0) - (at(s1, elb) ?? 0);
+    ups.push({ legs: dK >= dE, dK, dE, rise });
+  }
+  const legUps = ups.filter(u => u.legs).length;
+  const save = { climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
+    longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps };
+  return { save, H, stops, torso };
+}
+function drawPath(cv, res) {
+  const cx = cv.getContext('2d'), { H, stops, torso } = res;
+  cx.fillStyle = 'rgba(20,18,15,.45)'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.lineWidth = Math.max(3, cv.width / 220); cx.lineJoin = cx.lineCap = 'round'; cx.strokeStyle = '#f2b08f';
+  cx.beginPath(); H.forEach((h, i) => i && !h.gap ? cx.lineTo(h.x, h.y) : cx.moveTo(h.x, h.y)); cx.stroke();
+  for (const st of stops) { const h = H[Math.round((st.a + st.b) / 2)]; cx.beginPath(); cx.arc(h.x, h.y, torso * .08 * Math.sqrt(st.d), 0, 7); cx.strokeStyle = '#ffffff'; cx.lineWidth = Math.max(2, cv.width / 400); cx.stroke(); }
+}

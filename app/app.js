@@ -1,0 +1,294 @@
+// Send — bouldering training app. Plain ES module, no build step.
+import { initSync, pushSoon, syncState, signIn, signUp, signOut } from './sync.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => ymd(new Date());
+const dayAdd = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
+const fmtD = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const round = (n, d = 0) => { const f = 10 ** d; return Math.round((+n || 0) * f) / f; };
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
+
+const GR = ['V0', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'V17'];
+const FONT = ['4', '5', '5+', '6A', '6B', '6C', '7A', '7A+', '7B', '7C', '7C+', '8A', '8A+', '8B', '8B+', '8C', '8C+', '9A'];
+const EFFORT = ['', 'very easy', 'easy', 'easy', 'moderate', 'moderate', 'hard', 'hard', 'very hard', 'very hard', 'maximal'];
+
+/* ================= data store ================= */
+// Every record: {id, kind, day, upd, deleted?, ...fields}. Kept in localStorage, synced to Supabase when signed in.
+const LS = 'send.v2';
+export const db = { items: [], me: {} };
+function loadLocal() { try { const d = JSON.parse(localStorage.getItem(LS)); if (d) { db.items = d.items || []; db.me = d.me || {}; } } catch { } }
+export function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(db)); } catch { toast('Could not save on this phone'); } }
+const live = k => db.items.filter(x => x.kind === k && !x.deleted);
+function put(rec) {
+  rec.id ||= (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  rec.upd = Date.now(); rec.dirty = true;
+  const i = db.items.findIndex(x => x.id === rec.id); if (i >= 0) db.items[i] = rec; else db.items.push(rec);
+  saveLocal(); pushSoon(); render();
+}
+function remove(id) { const r = db.items.find(x => x.id === id); if (!r) return; r.deleted = true; r.upd = Date.now(); r.dirty = true; saveLocal(); pushSoon(); render(); }
+function setMe(patch) { Object.assign(db.me, patch); put({ id: 'me', kind: 'me', day: null, ...db.me }); }
+export function afterSync() { const m = db.items.find(x => x.id === 'me'); if (m) { const { id, kind, day, upd, dirty, deleted, ...rest } = m; db.me = rest; } render(); }
+
+/* ================= small UI builders ================= */
+function chips(el, opts, get, set) {
+  const draw = () => { el.innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${String(get()) === String(v)}">${esc(l)}</button>`).join(''); };
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); draw(); };
+  draw(); return draw;
+}
+function steppers(el, defs) {
+  el.innerHTML = defs.map(d => `<div class="step"><span>${esc(d.label)}</span><div><button type="button" data-s="${d.id}" data-d="-1" aria-label="Less ${esc(d.label)}">−</button><b id="st-${d.id}"></b><button type="button" data-s="${d.id}" data-d="1" aria-label="More ${esc(d.label)}">+</button></div></div>`).join('');
+  const show = () => defs.forEach(d => { $('st-' + d.id).textContent = (d.fmt || (v => v))(d.get()); });
+  el.onclick = e => { const b = e.target.closest('button[data-s]'); if (!b) return; const d = defs.find(x => x.id === b.dataset.s); let v = round(+d.get() + d.step * +b.dataset.d, 2); v = Math.max(d.min ?? -1e9, Math.min(d.max ?? 1e9, v)); d.set(v); show(); };
+  show(); return show;
+}
+const whenOpts = () => { const t = today(); return [[t, 'Today'], [dayAdd(t, -1), 'Yesterday'], [dayAdd(t, -2), new Date(dayAdd(t, -2) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' })], [dayAdd(t, -3), new Date(dayAdd(t, -3) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' })]]; };
+const minOpts = [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [150, '2 h 30'], [180, '3 h']];
+
+/* ================= routing ================= */
+const VIEWS = ['home', 'climb', 'hang', 'train', 'food', 'move', 'set'];
+const TITLES = { home: 'Send', climb: 'Climbing', hang: 'Fingers', train: 'Off-wall', food: 'Food', move: 'Movement', set: 'Settings' };
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+  VIEWS.forEach(x => $('v-' + x).hidden = x !== v);
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === v));
+  $('title').textContent = TITLES[v]; window.scrollTo(0, 0);
+  if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
+}
+addEventListener('hashchange', route);
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) location.hash = g.dataset.go; });
+$('gear').onclick = () => location.hash = 'set';
+
+/* ================= CLIMB ================= */
+const C = { day: today(), type: 'Gym bouldering', min: 90, rpe: 6, sends: [] };
+const cWhen = chips($('c-when'), whenOpts(), () => C.day, v => C.day = v);
+chips($('c-type'), ['Gym bouldering', 'Outdoor bouldering', 'Board', 'Limit bouldering', 'Volume', 'Technique'].map(x => [x, x]), () => C.type, v => C.type = v);
+chips($('c-min'), minOpts, () => C.min, v => C.min = +v);
+function effort(rangeId, valId, wordId, obj) { const r = $(rangeId); const show = () => { $(valId).textContent = r.value; $(wordId).textContent = EFFORT[r.value]; obj.rpe = +r.value; }; r.oninput = show; show(); }
+effort('c-rpe', 'c-rpe-v', 'c-rpe-w', C);
+$('c-grades').innerHTML = GR.map((g, i) => `<button type="button" data-g="${i}">${g}</button>`).join('');
+$('c-grades').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; C.sends.push(+b.dataset.g); drawSends(); };
+function drawSends() {
+  const cnt = {}; C.sends.forEach(g => cnt[g] = (cnt[g] || 0) + 1);
+  $('c-sends').innerHTML = Object.keys(cnt).sort((a, b) => b - a).map(g => `<button type="button" data-rm="${g}" aria-label="Remove one ${GR[g]}">${GR[g]} × ${cnt[g]}</button>`).join('') || '<span class="hint">No sends yet. Tap a grade above, once per problem.</span>';
+}
+$('c-sends').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const i = C.sends.indexOf(+b.dataset.rm); if (i >= 0) C.sends.splice(i, 1); drawSends(); };
+drawSends();
+$('c-save').onclick = () => {
+  put({ kind: 'climb', day: C.day, type: C.type, min: C.min, rpe: C.rpe, sends: [...C.sends], hard: C.sends.length ? Math.max(...C.sends) : null, notes: $('c-notes').value.trim() });
+  C.sends = []; $('c-notes').value = ''; drawSends(); toast('Session saved'); location.hash = 'home';
+};
+
+/* ================= HANG timer ================= */
+const H = { on: 10, off: 180, reps: 1, sets: 5, setRest: 180 };
+const PROTO = { max: [10, 180, 1, 5, 180, 'Max hangs'], rep: [7, 3, 6, 3, 180, 'Repeaters 7/3'], den: [10, 50, 1, 6, 50, 'Long rests'], cus: null };
+let proto = 'max';
+const showH = steppers($('h-steps'), [
+  { id: 'on', label: 'Hang (s)', get: () => H.on, set: v => H.on = v, step: 1, min: 1 },
+  { id: 'off', label: 'Rest (s)', get: () => H.off, set: v => H.off = v, step: H.off > 30 ? 10 : 1, min: 1 },
+  { id: 'reps', label: 'Reps per set', get: () => H.reps, set: v => H.reps = v, step: 1, min: 1 },
+  { id: 'sets', label: 'Sets', get: () => H.sets, set: v => H.sets = v, step: 1, min: 1 },
+  { id: 'sr', label: 'Rest between sets (s)', get: () => H.setRest, set: v => H.setRest = v, step: 30, min: 0 },
+]);
+chips($('h-proto'), Object.entries(PROTO).map(([k, p]) => [k, p ? p[5] : 'Custom']), () => proto, v => { proto = v; const p = PROTO[v]; if (p) [H.on, H.off, H.reps, H.sets, H.setRest] = p; showH(); resetTm(); });
+$('h-steps').addEventListener('click', () => { proto = 'cus'; document.querySelectorAll('#h-proto button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'cus')); resetTm(); });
+let ac = null, tick = null, wake = null;
+function beep(f, d) { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.value = .25; o.start(); o.stop(ac.currentTime + d); } catch { } }
+function resetTm() { clearInterval(tick); tick = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ph').textContent = 'Ready'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.sets} sets × ${H.reps} reps`; $('tm-go').textContent = 'Start'; }
+$('tm-stop').onclick = resetTm;
+$('tm-go').onclick = async () => {
+  if (tick) { resetTm(); return; }
+  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch { }
+  try { wake = await navigator.wakeLock?.request('screen'); } catch { }
+  const steps = [['Get ready', 5, 0, 0]];
+  for (let s = 1; s <= H.sets; s++) for (let r = 1; r <= H.reps; r++) { steps.push(['Hang', H.on, s, r]); const last = r === H.reps; if (!(last && s === H.sets)) steps.push([last ? 'Rest between sets' : 'Rest', last ? H.setRest : H.off, s, r]); }
+  let i = 0, end = Date.now() + steps[0][1] * 1000, lastShown = -1;
+  $('tm-go').textContent = 'Pause';
+  const frame = () => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (left <= 0) {
+      i++; if (i >= steps.length) { resetTm(); $('tm-ph').textContent = 'Done'; $('tm-n').textContent = '✓'; beep(880, .7); return; }
+      end = Date.now() + steps[i][1] * 1000; beep(steps[i][0] === 'Hang' ? 990 : 440, .35); lastShown = -1; return frame();
+    }
+    if (left !== lastShown) { if (left <= 3) beep(660, .08); lastShown = left; }
+    const [ph, , s, r] = steps[i];
+    $('tm').className = 'timer' + (ph === 'Hang' ? ' work' : ''); $('tm-ph').textContent = ph; $('tm-n').textContent = left;
+    $('tm-info').textContent = s ? `Set ${s} of ${H.sets} · rep ${r} of ${H.reps}` : 'Get on the board';
+  };
+  frame(); tick = setInterval(frame, 200);
+};
+resetTm();
+
+/* ================= HANG test ================= */
+const G = { edge: 20, grip: 'Half crimp', hand: 'Two hands', time: 10, add: 0 };
+chips($('g-edge'), [10, 15, 18, 20, 25].map(x => [x, x + ' mm']), () => G.edge, v => G.edge = +v);
+chips($('g-grip'), ['Half crimp', 'Open hand', 'Full crimp', 'Front 3'].map(x => [x, x]), () => G.grip, v => G.grip = v);
+chips($('g-hand'), ['Two hands', 'Left', 'Right'].map(x => [x, x]), () => G.hand, v => G.hand = v);
+const bw = () => +db.me.bw || 0;
+const showG = steppers($('g-steps'), [
+  { id: 'gt', label: 'Hang time (s)', get: () => G.time, set: v => G.time = v, step: 1, min: 3 },
+  { id: 'ga', label: 'Added weight (kg)', get: () => G.add, set: v => G.add = v, step: 2.5, fmt: v => (v > 0 ? '+' : '') + v },
+  { id: 'gb', label: 'Bodyweight (kg)', get: () => bw() || 0, set: v => { db.me.bw = v; }, step: 0.5, min: 0 },
+]);
+const pct = x => x.bw ? (x.bw + x.add) / x.bw * 100 : 0;
+function showPct() { $('g-pct').textContent = bw() ? `${round((bw() + G.add) / bw() * 100)}% of bodyweight` : 'Set your bodyweight to see %'; }
+$('g-steps').addEventListener('click', showPct);
+$('g-save').onclick = () => {
+  if (!bw()) { toast('Set your bodyweight first'); return; }
+  setMe({ bw: bw() });
+  put({ kind: 'hang', day: today(), edge: G.edge, grip: G.grip, hand: G.hand, time: G.time, add: G.add, bw: bw() }); toast('Test saved');
+};
+function drawHang() {
+  const svg = $('g-chart'), W = svg.clientWidth || 340, H2 = 190, p = 40;
+  const all = live('hang');
+  let pts = all.filter(x => x.edge === G.edge && x.grip === G.grip && x.hand === G.hand), cap = `${G.edge} mm, ${G.grip.toLowerCase()}, ${G.hand.toLowerCase()}.`;
+  pts = pts.sort((a, b) => a.day.localeCompare(b.day));
+  if (!pts.length) { svg.innerHTML = `<text x="${W / 2}" y="95" text-anchor="middle" fill="currentColor" opacity=".55" font-size="14">No tests yet for ${esc(cap)}</text>`; $('g-cap').textContent = 'The chart follows the edge, grip and hands picked above.'; return; }
+  const ys = pts.map(pct), lo = Math.floor(Math.min(...ys) / 10) * 10 - 10, hi = Math.ceil(Math.max(...ys) / 10) * 10 + 10;
+  const X = i => pts.length === 1 ? W / 2 : p + i * (W - p - 16) / (pts.length - 1), Y = v => H2 - 26 - (v - lo) / (hi - lo) * (H2 - 44);
+  let g = ''; for (let v = lo; v <= hi; v += 10) g += `<line x1="${p}" x2="${W - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".1"/><text x="0" y="${Y(v) + 4}" font-size="12" fill="currentColor" opacity=".6">${v}%</text>`;
+  g += `<polyline fill="none" stroke="#c8452e" stroke-width="3" stroke-linejoin="round" points="${pts.map((x, i) => X(i) + ',' + Y(ys[i])).join(' ')}"/>` + pts.map((x, i) => `<circle cx="${X(i)}" cy="${Y(ys[i])}" r="5" fill="#c8452e"/>`).join('');
+  g += `<text x="${p}" y="${H2 - 6}" font-size="12" fill="currentColor" opacity=".6">${esc(fmtD(pts[0].day))}</text><text x="${W - 8}" y="${H2 - 6}" font-size="12" text-anchor="end" fill="currentColor" opacity=".6">${esc(fmtD(pts.at(-1).day))}</text>`;
+  svg.innerHTML = g; $('g-cap').textContent = `${cap} Latest ${round(ys.at(-1))}%, best ${round(Math.max(...ys))}%.`;
+}
+const ro = new ResizeObserver(drawHang); ro.observe($('g-chart'));
+document.querySelectorAll('#g-edge,#g-grip,#g-hand').forEach(el => el.addEventListener('click', drawHang));
+
+/* ================= TRAIN ================= */
+const O = { day: today(), focus: '', min: 60, rpe: 6, rows: [] };
+const TPL = {
+  'Pulling': [['Weighted pull-up', 4, 4, ''], ['Lock-off 90° (s)', 3, 5, ''], ['Inverted row', 3, 8, ''], ['Front lever tuck (s)', 4, 8, '']],
+  'Push / antagonist': [['Push-up', 3, 12, ''], ['Overhead press', 3, 8, ''], ['Dips', 3, 8, ''], ['Reverse wrist curl', 2, 15, '']],
+  'Core': [['Hanging leg raise', 3, 8, ''], ['Hollow hold (s)', 3, 30, ''], ['Side plank (s)', 3, 30, ''], ['Ab wheel', 3, 8, '']],
+  'Legs & mobility': [['Goblet squat', 3, 8, ''], ['Frog stretch (s)', 2, 60, ''], ['Pancake stretch (s)', 2, 60, ''], ['Pistol squat progression', 3, 5, '']],
+  'Shoulders': [['Band external rotation', 3, 15, ''], ['Scapular pull-up', 3, 8, ''], ['Y-T-W raise', 2, 10, ''], ['Face pull', 3, 12, '']],
+  'Cardio': [['Easy run or cycle (min)', 1, 30, '']],
+};
+const oWhen = chips($('o-when'), whenOpts(), () => O.day, v => O.day = v);
+chips($('o-tpl'), Object.keys(TPL).map(k => [k, k]), () => O.focus, v => { O.focus = v; O.rows = TPL[v].map(r => [...r]); drawRows(); });
+chips($('o-min'), minOpts.slice(0, 5), () => O.min, v => O.min = +v);
+effort('o-rpe', 'o-rpe-v', 'o-rpe-w', O);
+function drawRows() {
+  $('o-rows').innerHTML = O.rows.length ? `<div class="exhead"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+kg</span><span></span></div>` + O.rows.map((r, i) => `<div class="ex"><input data-r="${i}" data-c="0" value="${esc(r[0])}" aria-label="Exercise"><input data-r="${i}" data-c="1" value="${esc(r[1])}" inputmode="numeric" aria-label="Sets"><input data-r="${i}" data-c="2" value="${esc(r[2])}" inputmode="numeric" aria-label="Reps"><input data-r="${i}" data-c="3" value="${esc(r[3])}" inputmode="decimal" aria-label="Added kg"><button type="button" data-del="${i}" aria-label="Remove">✕</button></div>`).join('') : '<p class="hint">Pick a session above or add exercises.</p>';
+}
+$('o-rows').oninput = e => { const t = e.target; if (t.dataset.r != null) O.rows[t.dataset.r][t.dataset.c] = t.value; };
+$('o-rows').onclick = e => { const b = e.target.closest('[data-del]'); if (b) { O.rows.splice(+b.dataset.del, 1); drawRows(); } };
+$('o-add').onclick = () => { O.rows.push(['', 3, 8, '']); drawRows(); $('o-rows').querySelector('.ex:last-child input')?.focus(); };
+drawRows();
+$('o-save').onclick = () => {
+  const rows = O.rows.filter(r => String(r[0]).trim());
+  if (!rows.length) { toast('Add at least one exercise'); return; }
+  put({ kind: 'train', day: O.day, focus: O.focus || 'Other', min: O.min, rpe: O.rpe, rows }); O.rows = []; O.focus = ''; drawRows(); toast('Session saved'); location.hash = 'home';
+};
+
+/* ================= FOOD ================= */
+let FOODS = [];
+const ALIAS = { bhat: 'rice boiled', rice: 'rice', doi: 'curd doi', dim: 'egg', murgi: 'chicken', gorur: 'beef', ilish: 'hilsha', dal: 'lentil dal', ruti: 'ruti', dudh: 'milk' };
+fetch('data/fctb.json').then(r => r.json()).then(d => { FOODS = d.map(f => ({ ...f, src: 'FCTB 2013 ' + f.code, key: (f.en + ' ' + f.bn).toLowerCase() })); }).catch(() => toast('Food table failed to load'));
+const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ');
+function searchFoods(q) {
+  q = norm(q).trim(); if (q.length < 2) return [];
+  const words = q.split(/\s+/);
+  const dishes = live('dish').map(d => ({ ...d, en: d.name, bn: 'my dish', key: d.name.toLowerCase(), per100: false }));
+  const pool = [...dishes, ...FOODS];
+  const score = f => { let s = 0; for (const w of words) { const k = f.key; if (!k.includes(w)) { const a = ALIAS[w]; if (!(a && a.split(' ').some(x => k.includes(x)))) return -1; s += 1; } else s += k.startsWith(w) ? 4 : 2; } if (/boiled|cooked/.test(f.key)) s += 1; if (f.bn === 'my dish') s += 3; return s - f.en.length / 200; };
+  return pool.map(f => [score(f), f]).filter(x => x[0] >= 0).sort((a, b) => b[0] - a[0]).slice(0, 12).map(x => x[1]);
+}
+const kcalTxt = f => `${round(f.kcal)} kcal · P ${round(f.protein, 1)} · C ${round(f.carb, 1)} · F ${round(f.fat, 1)}`;
+function resultsHtml(list) { return list.map((f, i) => `<li data-i="${i}"><div><b>${esc(f.en)}</b><small>${esc(f.bn)}${f.bn ? ' · ' : ''}${f.per100 === false ? 'per plate' : 'per 100 g'}: ${esc(kcalTxt(f))}</small></div></li>`).join(''); }
+let fRes = [], pick = null;
+const F = { g: 100, meal: 'Lunch' };
+$('f-q').oninput = () => { fRes = searchFoods($('f-q').value); $('f-res').innerHTML = resultsHtml(fRes) || ($('f-q').value.length > 1 ? '<li class="hint">Nothing found. Try the English name, or build it under My dishes.</li>' : ''); };
+$('f-res').onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; pick = fRes[li.dataset.i]; openPick(); };
+const gOpts = () => pick?.per100 === false ? [[0.5, '½ plate'], [1, '1 plate'], [1.5, '1½'], [2, '2 plates']] : [[30, '30 g'], [50, '50 g'], [100, '100 g'], [150, '150 g'], [200, '200 g'], [250, '250 g'], [300, '300 g'], [400, '400 g']];
+let drawG;
+function openPick() {
+  F.g = pick.per100 === false ? 1 : 100;
+  $('f-name').textContent = pick.en; $('f-per').textContent = (pick.per100 === false ? 'One plate: ' : 'Per 100 g: ') + kcalTxt(pick) + (pick.src ? ' · ' + pick.src : '');
+  drawG = chips($('f-g'), gOpts(), () => F.g, v => { F.g = +v; calcPick(); });
+  $('f-pick').hidden = false; $('f-res').innerHTML = ''; calcPick(); $('f-pick').scrollIntoView({ block: 'nearest' });
+}
+const scaleOf = () => pick.per100 === false ? F.g : F.g / 100;
+function calcPick() { const s = scaleOf(); $('f-calc').textContent = `${round(pick.kcal * s)} kcal · ${round(pick.protein * s, 1)} g protein`; }
+chips($('f-meal'), ['Breakfast', 'Lunch', 'Snack', 'Dinner'].map(x => [x, x]), () => F.meal, v => F.meal = v);
+$('f-add').onclick = () => {
+  const s = scaleOf();
+  put({ kind: 'food', day: today(), meal: F.meal, name: pick.en, amount: pick.per100 === false ? F.g + ' plate' : F.g + ' g', kcal: pick.kcal * s, protein: pick.protein * s, carb: pick.carb * s, fat: pick.fat * s, src: pick.src || 'my dish' });
+  $('f-pick').hidden = true; $('f-q').value = ''; pick = null; toast('Added');
+};
+$('f-x').onclick = () => { $('f-pick').hidden = true; pick = null; };
+// dishes
+let dish = null, dRes = [];
+$('d-new').onclick = () => { dish = { name: '', ing: [] }; $('d-name').value = ''; $('d-ed').hidden = false; drawDish(); };
+$('d-x').onclick = () => { dish = null; $('d-ed').hidden = true; };
+$('d-q').oninput = () => { dRes = searchFoods($('d-q').value).filter(f => f.per100 !== false); $('d-res').innerHTML = resultsHtml(dRes); };
+$('d-res').onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; const f = dRes[li.dataset.i]; dish.ing.push({ code: f.code, en: f.en, g: 100, kcal: f.kcal, protein: f.protein, carb: f.carb, fat: f.fat }); $('d-q').value = ''; $('d-res').innerHTML = ''; drawDish(); };
+function dishTot(d) { return d.ing.reduce((a, x) => { const s = (+x.g || 0) / 100; a.kcal += x.kcal * s; a.protein += x.protein * s; a.carb += x.carb * s; a.fat += x.fat * s; return a; }, { kcal: 0, protein: 0, carb: 0, fat: 0 }); }
+function drawDish() {
+  $('d-ing').innerHTML = dish.ing.map((x, i) => `<li><div><b>${esc(x.en)}</b></div><input data-dg="${i}" value="${esc(x.g)}" inputmode="decimal" style="width:5.5em" aria-label="Grams of ${esc(x.en)}"> g<button class="x" data-dx="${i}" aria-label="Remove">✕</button></li>`).join('');
+  const t = dishTot(dish); $('d-tot').textContent = dish.ing.length ? `One plate: ${round(t.kcal)} kcal · P ${round(t.protein, 1)} · C ${round(t.carb, 1)} · F ${round(t.fat, 1)}` : '';
+}
+$('d-ing').oninput = e => { const i = e.target.dataset.dg; if (i == null) return; dish.ing[i].g = +e.target.value || 0; const t = dishTot(dish); $('d-tot').textContent = `One plate: ${round(t.kcal)} kcal · P ${round(t.protein, 1)} · C ${round(t.carb, 1)} · F ${round(t.fat, 1)}`; };
+$('d-ing').onclick = e => { const b = e.target.closest('[data-dx]'); if (b) { dish.ing.splice(+b.dataset.dx, 1); drawDish(); } };
+$('d-save').onclick = () => {
+  const name = $('d-name').value.trim(); if (!name || !dish.ing.length) { toast('Give it a name and at least one ingredient'); return; }
+  put({ kind: 'dish', day: null, name, ing: dish.ing, ...dishTot(dish), src: 'my dish (FCTB ingredients)' }); dish = null; $('d-ed').hidden = true; toast('Dish saved');
+};
+
+/* ================= MOVE ================= */
+$('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
+$('m-file').onchange = e => { const f = e.target.files[0]; if (f) import('./pose.js').then(m => m.runVideo(f)).catch(er => $('m-st').textContent = 'Could not start tracking: ' + er.message); e.target.value = ''; };
+$('m-stop').onclick = () => import('./pose.js').then(m => m.finish());
+$('m-save').onclick = () => { const s = window.__poseSummary; if (!s) return; put({ kind: 'move', day: today(), what: $('m-what').value.trim(), ...s }); $('m-res').hidden = true; $('m-what').value = ''; toast('Saved'); };
+
+/* ================= SETTINGS ================= */
+const showS = steppers($('s-steps'), [
+  { id: 'sbw', label: 'Bodyweight (kg)', get: () => +db.me.bw || 0, set: v => setMe({ bw: v }), step: 0.5, min: 0 },
+  { id: 'spk', label: 'Protein target (g per kg)', get: () => +db.me.pk || 0, set: v => setMe({ pk: v }), step: 0.1, min: 0 },
+  { id: 'skc', label: 'Calories target (kcal)', get: () => +db.me.kcal || 0, set: v => setMe({ kcal: v }), step: 50, min: 0 },
+]);
+chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }));
+$('sy-url').value = localStorage.getItem('send.sb.url') || ''; $('sy-key').value = localStorage.getItem('send.sb.key') || '';
+function cfg() { const u = $('sy-url').value.trim(), k = $('sy-key').value.trim(); try { localStorage.setItem('send.sb.url', u); localStorage.setItem('send.sb.key', k); } catch { } return { url: u, key: k }; }
+$('sy-in').onclick = () => signIn(cfg(), $('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(e => toast(e.message));
+$('sy-up').onclick = () => signUp(cfg(), $('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(e => toast(e.message));
+$('sy-out').onclick = () => signOut().then(() => { toast('Signed out'); drawSync(); });
+export function drawSync() { const s = syncState(); $('sy-st').textContent = s.text; $('sy-cfg').hidden = s.signedIn; $('sy-auth').hidden = s.signedIn; $('sy-out').hidden = !s.signedIn; }
+$('b-exp').onclick = () => { const b = new Blob([JSON.stringify({ app: 'send', v: 2, exported: new Date().toISOString(), items: db.items.filter(x => !x.deleted), me: db.me }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'send-backup-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$('b-imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (d.app !== 'send') throw new Error('not a Send backup'); let n = 0; for (const it of d.items || []) { if (!db.items.some(x => x.id === it.id)) { db.items.push({ ...it, dirty: true }); n++; } } Object.assign(db.me, d.me || {}); saveLocal(); pushSoon(); render(); $('b-st').textContent = `Restored ${n} entries.`; } catch (er) { $('b-st').textContent = 'Could not restore: ' + er.message; } e.target.value = ''; };
+
+/* ================= RENDER ================= */
+const loadOf = x => (+x.min || 0) * (+x.rpe || 0);
+function li(x, main, sub) { return `<li><div><b>${main}</b><small>${sub}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">Delete</button></li>`; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-rm-id]'); if (b) { remove(b.dataset.rmId); toast('Deleted'); } });
+export function render() {
+  const t = today(), climbs = live('climb'), trains = live('train'), all = [...climbs, ...trains];
+  $('h-date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const sum = (a, b) => all.filter(x => x.day > dayAdd(t, -b) && x.day <= dayAdd(t, -a)).reduce((s, x) => s + loadOf(x), 0);
+  const wk = sum(0, 7), prev = sum(7, 14);
+  $('h-load').textContent = wk; $('h-load2').textContent = prev ? `${wk >= prev ? '+' : ''}${round((wk - prev) / prev * 100)}% vs week before` : 'minutes × effort';
+  const hi = climbs.filter(x => x.day > dayAdd(t, -30) && x.hard != null).reduce((a, x) => Math.max(a, x.hard), -1);
+  $('h-hard').textContent = hi < 0 ? '–' : GR[hi]; $('h-hard2').textContent = hi < 0 ? 'Log a session' : FONT[hi] + ' Font' + (db.me.goal != null ? ' · goal ' + GR[db.me.goal] : '');
+  const best = live('hang').reduce((a, x) => Math.max(a, pct(x)), 0); $('h-max').textContent = best ? round(best) + '%' : '–';
+  const foods = live('food').filter(x => x.day === t), tot = foods.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.protein, c: a.c + x.carb, f: a.f + x.fat }), { k: 0, p: 0, c: 0, f: 0 });
+  const pt = db.me.bw && db.me.pk ? round(db.me.bw * db.me.pk) : 0, kt = +db.me.kcal || 0;
+  $('h-pro').textContent = round(tot.p) + ' g'; $('h-pro2').textContent = pt ? `of ${pt} g` : 'set a target in settings';
+  const days = []; for (let i = 13; i >= 0; i--) { const d = dayAdd(t, -i); days.push([d, all.filter(x => x.day === d).reduce((a, x) => a + loadOf(x), 0)]); }
+  const mx = Math.max(1, ...days.map(x => x[1]));
+  const hot = (i, v) => { const prior = days.slice(Math.max(0, i - 7), i).map(x => x[1]).filter(Boolean); const a = prior.reduce((s, x) => s + x, 0) / (prior.length || 1); return prior.length >= 2 && v > 1.5 * a; };
+  $('h-bars').innerHTML = days.map(([d, v], i) => `<div class="b"><span>${new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}</span><div class="t"><i class="${hot(i, v) ? 'hot' : ''}" style="width:${v / mx * 100}%"></i></div><span>${v || ''}</span></div>`).join('');
+  $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${esc(x.type)}`, `${x.min} min · effort ${x.rpe}${x.sends?.length ? ' · ' + x.sends.length + ' sends, best ' + GR[x.hard] : ''}${x.notes ? ' · ' + esc(x.notes) : ''}`)).join('') || '<li class="hint">No sessions yet.</li>';
+  $('l-hang').innerHTML = live('hang').sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${round(pct(x))}%`, `${x.edge} mm ${esc(x.grip.toLowerCase())} · ${esc(x.hand.toLowerCase())} · ${x.time} s · ${x.add > 0 ? '+' : ''}${x.add} kg at ${x.bw} kg`)).join('') || '<li class="hint">No tests yet.</li>';
+  $('l-train').innerHTML = trains.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${esc(x.focus)}`, `${x.min} min · effort ${x.rpe} · ${x.rows.map(r => esc(r[0]) + ' ' + esc(r[1]) + '×' + esc(r[2]) + (r[3] ? ' +' + esc(r[3]) + ' kg' : '')).join(', ')}`)).join('') || '<li class="hint">No sessions yet.</li>';
+  const M = [['Protein', tot.p, pt, 'g'], ['kcal', tot.k, kt, ''], ['Carbs', tot.c, 0, 'g'], ['Fat', tot.f, 0, 'g']];
+  $('f-macros').innerHTML = M.map(([n, v, tg, u]) => `<div class="macro"><b>${round(v)}${u}</b><span>${n}${tg ? ' / ' + tg : ''}</span>${tg ? `<div class="ring"><i style="width:${Math.min(100, v / tg * 100)}%"></i></div>` : ''}</div>`).join('');
+  $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => li(x, `${esc(x.meal)} · ${esc(x.name)}`, `${esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}`)).join('') || '<li class="hint">Nothing yet today.</li>';
+  $('l-dish').innerHTML = live('dish').map(x => li(x, esc(x.name), `${x.ing.map(i => esc(i.en.split(',')[0]) + ' ' + i.g + ' g').join(', ')} · ${round(x.kcal)} kcal, P ${round(x.protein, 1)}`)).join('');
+  $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}`, `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
+  showS?.(); showG?.(); showPct(); drawHang(); drawSync();
+}
+
+loadLocal(); route(); render();
+initSync({ db, saveLocal, afterSync, drawSync });

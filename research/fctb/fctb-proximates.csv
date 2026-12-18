@@ -1,0 +1,381 @@
+code,en,bn,kcal,protein,fat,carb,fibre,check
+01_0001,"Barley, whole-grain, raw","Jaab, gota",324.0,10.9,2.2,56.4,17.3,ok
+01_0034,"Biscuit, sweet*",Misti biscuit,344.0,5.8,10.0,56.7,2.4,ok
+01_0002,"Bread, bun/roll","Bonruti, bun/roll",270.0,8.8,2.8,50.9,2.8,ok
+01_0003,"Bread, white, for toasting",Pawruti,272.0,8.0,1.4,55.6,2.5,ok
+01_0004,"Maize/corn flour, whole, white","Bhutta, atta",355.0,6.9,3.9,69.6,7.3,ok
+01_0005,"Maize/corn, yellow, dried, raw","Bhutta, shukna",344.0,9.9,3.4,64.7,7.3,ok
+01_0006,"Millet, Foxtail, raw",Kaon,344.0,10.4,4.3,61.7,8.5,ok
+01_0007,"Millet, Proso, whole-grain, raw","Cheena, gota-dana",341.0,11.2,4.2,60.3,8.5,ok
+01_0008,"Pear millet, whole-grain, raw","Bajra, gota-dana",349.0,10.1,5.0,61.4,8.8,ok
+01_0035,Plain Khichuri*,Khichuri,163.0,5.1,7.4,17.7,2.5,ok
+01_0036,Plain pulao*,Plain pulao,128.0,2.2,2.3,24.1,1.1,ok
+01_0009,"Popcorn, maize (salt added)","Popcorn, Bhutta",328.0,10.0,3.1,58.6,12.9,ok
+01_0010,Rice flaked,Chira,356.0,6.5,1.1,79.2,1.3,ok
+01_0011,"Rice flakes, white grain, water- soaked Chira, veja",,105.0,2.0,0.3,23.0,0.9,ok
+01_0012,"Rice, BR-28, parboiled, milled, raw","Chal, BR-28, majhari dana, siddha, kolechata",344.0,6.5,0.4,76.8,3.4,ok
+01_0037,"Rice, BR-28, boiled* (without salt)","Bhat, BR-28, bosa bhat",109.0,2.1,0.1,24.3,1.1,ok
+01_0013,"Rice, BR-11, parboiled, milled, raw","Chal, BR-11, siddha, kolechata",345.0,7.9,0.3,76.1,3.4,ok
+01_0014,"Rice, BR-16, parboiled, milled, raw","Chal, BR-16, siddha, kolechata",346.0,6.2,0.3,77.9,3.4,ok
+01_0015,"Rice, BR-26, parboiled, milled, raw","Chal, BR-26, siddha, kolechata",346.0,8.4,0.4,75.5,3.4,ok
+01_0016,"Rice, BR-3, parboiled, milled, raw","Chal, BR-3, siddha, kolechata",344.0,7.1,0.2,76.8,3.4,ok
+01_0017,"Rice, BRRI Dhan-30, parboiled, milled, raw","Chal, BRRI Dhan-30, siddha, kole chata",349.0,6.9,0.3,77.9,3.4,ok
+01_0018,"Rice, BRRI Dhan-40, parboiled, milled, raw","Chal, BRRI Dhan-40, siddha, kolechata",349.0,7.0,0.3,77.9,3.4,ok
+01_0019,"Rice, bran, raw",Chaler kura,398.0,13.4,20.9,28.6,21.0,ok
+01_0020,"Rice, brown, parboiled, home- pounded, raw","Chal, siddha, dhekichata",348.0,7.6,2.3,72.4,3.8,ok
+01_0038,"Rice, brown, home-pounded, boiled* (without salt)","Bhat, siddha, dhekichata",112.0,2.4,0.7,23.2,1.2,ok
+01_0021,"Rice, brown, parboiled, milled, raw","Chal, lal, siddha, kolechata",350.0,7.8,2.4,72.3,3.8,ok
+01_0039,"Rice, brown, parboiled, milled, boiled* (without salt)","Bhat, lal, siddha, kolechata",112.0,2.5,0.8,23.2,1.2,ok
+01_0022,"Rice, popped",Khoi,380.0,7.1,0.1,87.0,1.4,ok
+01_0023,"Rice, puffed, salted",Muri,361.0,6.7,0.1,82.7,1.4,ok
+01_0024,"Rice, white, sunned, aromatic, raw","Chal, atop, sugondhi, chikon dana, dhekichata",343.0,6.7,0.7,76.1,3.1,ok
+01_0040,"Rice, white, sunned, aromatic, boiled* (without salt)","Bhat, Sugondhi, bosa bhat",110.0,2.2,0.2,24.4,1.0,ok
+01_0025,"Rice, white, sunned, polished, milled, raw","Chal, atop, HYV, kolechata, raw",345.0,6.6,0.3,77.4,3.1,ok
+01_0041,"Rice, white, sunned, polished, milled, boiled* (without salt)","Bhat, Atop, bosa bhat",111.0,2.1,0.1,24.8,1.0,ok
+01_0042,Ruti*,Ruti,246.0,7.5,1.2,49.7,3.1,ok
+01_0026,"Semolina, wheat, raw","Sooji, gom",346.0,10.9,1.4,70.6,3.9,ok
+01_0027,"Sorghum, raw",Jowar,350.0,10.1,3.3,66.9,6.3,ok
+01_0028,"Sweet corn, yellow, on the cob, raw","Bhutta, kancha",147.0,3.5,1.4,28.7,2.8,ok
+01_0029,"Vermicelli, wheat, raw",Semai,347.0,8.9,0.6,74.9,3.2,ok
+01_0043,"Vermicelli, boiled* (without salt)",Semai siddha,151.0,3.9,0.3,32.6,1.4,ok
+01_0030,"Wheat flour, brown, whole grain, raw","Ata, sada",334.0,11.3,2.1,62.2,10.7,ok
+01_0031,"Wheat, flour, white","Ata, sada, packet",347.0,10.6,1.6,70.3,4.4,ok
+01_0032,"Wheat flour, white, refined",Maida,346.0,9.8,1.0,73.1,2.7,ok
+01_0033,"Wheat, whole, raw",Gom,344.0,11.2,2.9,62.0,12.2,ok
+02_0001,"Bengal gram, dehulled, split, dried, raw","Cholar dal, vanga",375.0,20.2,6.0,59.2,1.2,ok
+02_0002,"Bengal gram, whole, dried, raw","Chola, shukna",350.0,20.4,6.0,44.8,17.4,ok
+02_0012,"Bengal gram, whole, boiled* (without salt)","Chola siddha, lobon chara",182.0,10.6,3.1,23.3,9.1,ok
+02_0003,"Black gram, dehulled, dried, raw","Mashkalai dal, asto",317.0,22.3,1.7,45.1,16.3,ok
+02_0004,"Black gram, split, dried, raw","Maskalai dal, vanga",350.0,22.6,1.2,61.8,0.9,ok
+02_0005,"Green gram, split, dried, raw","Mung dal, vanga",351.0,23.7,1.2,60.9,0.7,ok
+02_0013,"Green gram, split, boiled* (without salt)","Mung dal siddha, lobon chara",161.0,10.9,0.5,28.1,0.3,ok
+02_0006,"Green gram, whole, dried, raw",Mungkalai,318.0,23.7,1.3,44.8,16.3,ok
+02_0007,"Grass pea, split, dried, raw","Khesari dal, vanga",352.0,28.4,0.9,56.5,2.2,ok
+02_0014,"Grass pea, split, boiled* (without salt)","Khesari dal siddha, lobon chara",142.0,11.4,0.4,22.8,0.9,ok
+02_0008,"Lentil, dried, raw",Mosur dal,317.0,27.7,0.8,43.2,13.2,ok
+02_0015,"Lentil, boiled* (without salt)","Mosur dal siddha, lobon chara",155.0,13.6,0.4,21.2,6.5,ok
+02_0009,"Pea, dried, raw",Motor,327.0,22.1,2.1,48.3,13.0,ok
+02_0016,"Pea, boiled* (without salt)","Motor siddha, lobon chara",170.0,11.5,1.1,25.2,6.8,ok
+02_0010,"Red gram, split, dried, raw",Arhar dal,347.0,22.3,1.5,60.4,1.5,ok
+02_0011,"Soybean, dried, raw",Gari kalai/Soyabean,424.0,32.9,19.9,23.6,9.3,ok
+03_0001,"Amaranth, stem, raw",Data,21.0,0.9,0.1,3.7,1.2,ok
+03_0002,"Bean, scarlet runner, raw",Shim,54.0,3.9,0.1,8.3,2.0,ok
+03_0003,"Bean, seeds and pods, raw",Shim,29.0,2.4,0.1,2.5,4.3,ok
+03_0004,"Beet root, red, raw",Beet,46.0,2.0,0.1,7.9,2.8,ok
+03_0005,"Brinjal, purple, long, raw","Begun, kalo, lomba",24.0,1.9,0.1,2.0,4.1,ok
+03_0033,"Brinjal, purple, long, boiled* (without salt)","Begun siddha, lobon chara",26.0,2.1,0.1,2.1,4.4,ok
+03_0006,"Broad beans, raw",Makhon shim,50.0,4.5,0.6,4.5,4.2,ok
+03_0007,"Cabbage, raw",Badhakopi,24.0,1.5,0.3,2.6,2.5,ok
+03_0034,"Cabbage, boiled* (without salt)","Badhakopi siddha, lobon chara",27.0,1.7,0.4,2.9,2.8,ok
+03_0008,"Carrot, raw",Gajor,34.0,0.9,0.3,6.0,2.6,ok
+03_0035,"Carrot, boiled* (without salt)","Gajor siddha, lobon chara",43.0,1.1,0.3,7.3,3.1,ok
+03_0009,"Cauliflower, raw",Fulkopi,27.0,2.6,0.3,2.5,2.0,ok
+03_0036,"Cauliflower, boiled* (without salt)","Fulkopi siddha, lobon chara",28.0,2.7,0.3,2.7,2.1,ok
+03_0010,"Chilli, green, with seeds, raw",Kancha morich,45.0,2.8,0.1,5.9,4.7,ok
+03_0011,"Cowpea, pods and seeds, raw",Borboti,39.0,3.0,0.4,2.8,6.0,ok
+03_0037,"Cowpea, boiled* (without salt)","Borboti siddha, lobon chara",40.0,3.1,0.4,3.0,6.3,ok
+03_0012,"Cucumber, peeled, raw",Shosa,17.0,0.8,0.1,2.9,0.7,ok
+03_0013,"Drumstick, pods, raw",Sajna data,43.0,2.9,0.2,5.1,4.8,ok
+03_0014,"Garlic, raw",Rosun,147.0,6.9,0.6,27.6,2.1,ok
+03_0015,"Gourd, ash, raw",Chalkumra,10.0,0.4,0.1,1.0,1.7,ok
+03_0016,"Gourd, bitter, raw",Korola,31.0,2.1,0.3,3.6,2.6,ok
+03_0047,"Gourd, bitter, boiled* (without salt)","Korola siddha, lobon chara",35.0,2.3,0.4,4.1,3.0,ok
+03_0048,"Gourd, bitter, fry*",,130.0,3.1,9.1,7.1,4.1,ok
+03_0017,"Gourd, bottle, raw",Lau,34.0,1.1,0.1,6.8,0.6,ok
+03_0018,"Gourd, pointed, raw",Potol,24.0,2.0,0.3,2.2,2.2,ok
+03_0038,"Gourd, pointed, boiled* (without salt)","Potol siddha, lobon chara",28.0,2.3,0.4,2.5,2.5,ok
+03_0019,"Gourd, ridge, raw",Jhinga,29.0,1.3,0.4,4.6,1.1,ok
+03_0020,"Gourd, snake, raw",Chichinga,24.0,0.5,0.3,4.5,0.8,ok
+03_0021,"Gourd, sponge, raw",Dhundul,24.0,0.9,0.2,4.3,1.1,ok
+03_0022,"Gourd, teasle, raw",Kakrol,61.0,1.9,0.5,11.8,1.1,ok
+03_0039,"Gourd, teasle, boiled* (without salt)","Kakrol siddha, lobon chara",69.0,2.2,0.5,13.4,1.3,ok
+03_0023,"Okra/ladies finger, raw",Dheros,39.0,2.1,0.2,5.7,3.1,ok
+03_0040,"Okra/ladies finger, boiled* (without salt)","Dheros siddha, lobon chara",32.0,1.7,0.1,4.7,2.5,ok
+03_0046,Lady's finger-tomato bhuna *,Dheros-tomato bhuna,127.0,3.4,7.4,9.0,5.0,ok
+03_0024,"Onion, raw",Piaj,59.0,1.4,0.1,12.2,1.9,ok
+03_0025,"Papaya, unripe, raw",Kancha pepe,30.0,0.8,0.1,5.7,1.5,ok
+03_0041,"Papaya, unripe, boiled* (without salt)","Kancha pepe siddha, lobon chara",32.0,0.8,0.1,6.1,1.6,ok
+03_0026,"Peas, raw",Motorshuti,91.0,7.0,0.4,12.5,5.1,ok
+03_0027,"Plantain, raw",Kancha kola,77.0,2.0,0.3,15.5,2.3,ok
+03_0042,"Plantain, boiled* (without salt)","Kancha kola siddha, lobon chara",76.0,1.9,0.3,15.2,2.3,ok
+03_0028,"Pumpkin, raw",Mistikumra,18.0,1.4,0.3,1.3,2.4,ok
+03_0043,"Pumpkin, boiled* (without salt)","Mistikumra siddha, lobon chara",29.0,2.2,0.5,2.1,3.8,ok
+03_0029,"Radish, raw",Mula,18.0,0.9,0.1,2.5,1.6,ok
+03_0044,"Radish, boiled* (without salt)","Mula siddha, lobon chara",24.0,1.2,0.1,3.3,2.1,ok
+03_0030,"Tomato, green, raw",Kancha tomato,23.0,1.9,0.2,2.5,1.7,ok
+03_0031,"Tomato, red, ripe, raw",Paka tomato,16.0,1.1,0.2,1.4,1.7,ok
+03_0045,"Tomato, red, ripe, boiled* (without salt)","Paka tomato siddha, lobon chara",30.0,2.1,0.5,2.7,3.1,ok
+03_0032,"Turnip, raw",Shalgom,26.0,1.1,0.2,4.1,1.8,ok
+04_0001,"Agathi, raw",Bok ful shak,88.0,8.4,1.8,5.7,7.9,ok
+04_0002,"Alligator weed, raw",Malancha shak,57.0,4.9,1.2,6.6,2.6,ok
+04_0003,"Amaranth, leaves, spiney, raw",Kanta notay shak,51.0,4.8,0.3,5.2,4.4,ok
+04_0004,"Amaranth, leaves, red, raw",Lal shak,32.0,4.5,0.3,0.5,4.2,ok
+04_0032,"Amaranth, leaves, red, boiled* (without salt)","Lal shak siddha, lobon chara",37.0,5.3,0.4,0.6,5.0,ok
+04_0005,"Amaranth, leaves, green, raw",Sobuj data shak,25.0,2.0,0.3,1.5,4.4,ok
+04_0033,"Amaranth, leaves, green, boiled* (without salt)","Sobuj data shak siddha, lobon chara",30.0,2.3,0.3,1.7,5.1,ok
+04_0006,"Dock leaves, raw","Chukai shak, bivinno projati",46.0,3.1,0.7,5.9,1.8,ok
+04_0007,Beet greens leaves,Beet shak,31.0,2.8,0.5,2.1,3.7,ok
+04_0008,"Bengal dayflower, leaves, raw",Bat baitta shak,22.0,2.0,0.3,2.2,1.4,ok
+04_0009,"Bitter gourd leaves, green, raw",Korola shak,55.0,4.9,0.5,6.1,3.1,ok
+04_0010,"Bottle gourd leaves, raw",Lau shak,26.0,2.5,0.6,0.6,4.4,ok
+04_0011,"Bugleweed, raw",Sabarang,43.0,2.6,1.3,4.6,1.3,ok
+04_0012,"Cassava, leaves, raw",Simei alu shak,62.0,4.7,1.2,5.7,4.8,ok
+04_0013,"Colocasia leaves, black, raw",Kalo kochu shak,62.0,5.6,1.2,5.3,3.7,ok
+04_0014,"Colocasia leaves, green, raw",Shobuj kochu shak,51.0,4.0,1.1,4.4,3.7,ok
+04_0015,"Cowpea, leaves, raw",Borboti pata,34.0,3.4,0.7,1.7,3.6,ok
+04_0016,"Dima leaves, raw",Dima shak,33.0,1.7,1.0,3.6,1.0,ok
+04_0017,"Drumstick, leaves, raw",Sajna pata,72.0,6.7,1.8,4.6,5.2,ok
+04_0018,"Fern, leaves, raw",Dheki shak,68.0,1.3,0.6,13.7,1.0,ok
+04_0019,"Fenugreek, leaves, raw",Methi shak,50.0,4.4,0.9,5.0,2.1,ok
+04_0020,"Indian spinach, raw",Pui shak,25.0,2.4,0.3,2.1,2.2,ok
+04_0036,"Indian spinach, boiled* (without salt)","Pui shak siddha, lobon chara",33.0,3.1,0.4,2.8,2.9,ok
+04_0021,"Jute leaves, raw",Pat shak,32.0,2.9,0.3,1.7,5.8,ok
+04_0022,"Pumpkin leaves, raw",Misti kumra shak,29.0,2.4,0.4,2.8,2.1,ok
+04_0023,"Radish leaves, raw",Mula shak,32.0,1.8,0.7,3.4,2.6,ok
+04_0024,"Slender amaranth leaves, raw",Notay shak,47.0,4.1,0.5,4.3,4.4,ok
+04_0034,"Slender amaranth leaves, boiled* (without salt)","Notay shak siddha, lobon chara",55.0,4.8,0.6,5.1,5.1,ok
+04_0025,"Spinach, raw",Palong shak,26.0,3.0,0.5,0.9,2.9,ok
+04_0035,"Spinach, boiled* (without salt)","Palong shak siddha, lobon chara",47.0,5.4,0.9,1.6,5.3,ok
+04_0026,"Sweet potato leaves, raw",Misti alu shak,45.0,4.0,0.8,1.8,7.3,ok
+04_0027,"Sweet potato leaves, SP4, dark green, mature, raw",Misti alu shak (SP4),45.0,3.9,0.4,2.8,7.7,ok
+04_0028,"Sweet potato leaves, SP7, dark green, mature, raw",Misti alu shak (SP7),45.0,4.9,0.3,1.2,8.5,ok
+04_0029,"Sweet potato leaves, SP8, light green, mature, raw",Misti alu shak (SP8),50.0,3.6,0.4,3.9,8.0,ok
+04_0030,"Water spinach, raw",Kolmee shak,43.0,1.9,0.4,6.0,3.7,ok
+04_0031,"Watercress, raw",Helencha shak,49.0,2.0,0.5,8.8,0.5,ok
+05_0001,"Colocasia/Taro, corm, raw",Kochur mukhi,103.0,2.2,0.2,21.0,4.1,ok
+05_0011,"Colocasia/Taro, boiled* (without salt)","Kochur mukhi siddha, lobon chara",115.0,2.5,0.2,23.6,4.6,ok
+05_0002,"Colocasia/Taro/Tannia, cormel, raw",Dudh kochu,101.0,2.2,0.2,20.6,4.1,ok
+05_0017,"Colocasia/Taro/Tannia, cormel, boiled* (without salt)","Dudh kochu siddha, lobon chara",113.0,2.4,0.2,23.1,4.6,ok
+05_0003,"Elephant foot, corm, raw",Ole kochu,74.0,1.2,0.1,15.1,4.1,ok
+05_0018,"Elephant foot, corm, boiled* (without salt)","Ole kochu siddha, lobon chara",83.0,1.3,0.1,16.9,4.6,ok
+05_0004,"Giant taro, corm, raw",Mann kochu,82.0,1.5,0.2,16.6,4.1,ok
+05_0019,"Giant taro, corm, boiled* (without salt)","Mann kochu siddha, lobon chara",92.0,1.6,0.2,18.6,4.6,ok
+05_0005,"Potato, Diamond, raw","Gol alu, Diamond jat, khosa chara",66.0,1.2,0.2,14.0,2.1,ok
+05_0012,"Potato, Diamond, boiled* (without salt)","Gol alu siddha, lobon chara",67.0,1.2,0.2,14.2,2.1,ok
+05_0021,Potato Mash*,"Alu siddha, lobon soho",84.0,1.4,0.8,16.6,2.5,ok
+05_0006,"Sweet potato, Komola Sundori, orange flesh, raw","Misti alu, Komola Sundori",97.0,0.9,0.3,21.1,3.0,ok
+05_0016,"Sweet potato, Komola Sundori, orange flesh, boiled* (without salt)","Misti alu, Komola Sundori, siddha, lobon chara",98.0,0.9,0.3,21.4,3.0,ok
+05_0007,"Sweet potato, pale-yellow flesh, raw","Misti alu, holdey",105.0,0.9,0.3,23.1,3.0,ok
+05_0013,"Sweet potato, pale-yellow flesh, boiled* (without salt)","Misti alu, holdey, siddha, lobon chara",106.0,0.9,0.3,23.4,3.0,ok
+05_0008,"Sweet potato, skin purple, flesh pale- yellow, raw","(without skin) Misti alu, lal khosa",104.0,0.6,0.3,23.4,3.0,ok
+05_0015,"Sweet potato, skin purple, flesh pale- yellow, boiled* (without salt)","Misti alu, lal khosa, siddha, lobon chara",106.0,0.6,0.3,23.6,3.0,ok
+05_0009,"Sweet potato, white flesh, raw","Misti alu, sada",98.0,0.6,0.3,21.8,3.0,ok
+05_0014,"Sweet potato, white flesh, boiled* (without salt)","Misti alu, sada, siddha, lobon chara",99.0,0.6,0.3,22.1,3.0,ok
+05_0010,"Yam, tuber, raw","Bon alu, bivinno projati",97.0,1.5,0.2,20.3,4.1,ok
+05_0020,"Yam, tuber, boiled* (without salt)","Bon alu siddha, lobon chara",109.0,1.7,0.2,22.8,4.6,ok
+06_0001,"Sunflower seeds, dried",Surjomukhi bij,552.0,17.1,40.1,26.4,8.6,ok
+06_0002,"Cashew nuts, raw",Hizlee badam,595.0,18.0,46.9,23.5,3.3,ok
+06_0003,"Chilgoza pine, dried",Chilgoza,712.0,13.7,68.4,8.7,3.7,ok
+06_0004,Coconut milk,Narikel dudh,213.0,2.1,21.7,1.2,2.2,ok
+06_0005,"Coconut, desiccated","Narikel, shukna",652.0,5.6,62.2,8.5,17.8,ok
+06_0006,"Coconut, mature kernel",Narikel,389.0,3.3,36.7,6.9,9.2,ok
+06_0007,"Groundnuts/Peanut, raw",China badam,585.0,22.5,46.6,14.8,8.5,ok
+06_0008,"Jackfruit seeds, raw",Kathal er bichi,151.0,5.6,0.4,30.4,1.5,ok
+06_0009,"Linseed, raw",Tisi,500.0,17.2,39.1,6.1,27.3,ok
+06_0010,"Lotus seeds, dried","Poddo gota, shukna",339.0,16.3,2.2,61.6,4.1,ok
+06_0011,"Lotus seeds, green","Poddo gota, kancha",74.0,4.1,0.6,12.5,0.9,ok
+06_0012,"Mustard seeds, dried",Sarisha,501.0,22.0,35.0,18.5,11.8,ok
+06_0013,"Pistachio nuts, dried",Pesta,574.0,19.2,44.9,18.2,10.3,ok
+06_0014,"Pumpkin seeds, dried",Mistikumrar bichi,580.0,25.1,47.3,10.6,6.0,ok
+06_0015,"Sesame seeds, whole, dried",Til,563.0,17.7,45.8,14.3,11.7,ok
+06_0016,Walnuts,Akhrot,684.0,15.2,64.5,7.3,6.7,ok
+07_0001,"Bay leaf, dried",Tejpata,353.0,7.6,8.4,48.7,26.3,ok
+07_0002,Cardamom,Elach,261.0,10.2,2.2,37.8,24.4,ok
+07_0003,"Chilli, red, dry",Shukna morich,313.0,15.9,6.2,35.2,26.6,ok
+07_0004,"Cinnamon, ground",Darchini gura,243.0,4.0,1.2,27.5,53.1,ok
+07_0005,"Cloves, dried",Labongo,267.0,5.2,8.9,27.4,28.1,ok
+07_0006,"Coriander leaves, raw",Dhone pata,30.0,3.3,0.5,0.1,5.9,ok
+07_0007,"Coriander seed, dry",Dhonia,336.0,14.1,16.1,13.4,40.8,ok
+07_0008,Cumin seeds,Jira,402.0,18.3,17.6,37.2,10.5,ok
+07_0009,Fennel seeds,Mauri,329.0,15.8,14.9,13.0,39.8,ok
+07_0010,Fenugreek seeds,Methi,330.0,21.8,6.9,32.8,24.6,ok
+07_0011,"Ginger root, raw",Ada,72.0,1.9,0.8,13.3,2.0,ok
+07_0012,"Indian penny wort, raw",,37.0,2.3,0.5,1.6,8.7,ok
+07_0013,"Lemon grass, raw",Lemon ghas,116.0,1.4,0.9,25.5,2.0,ok
+07_0014,"Lemon peel, raw",Lebur khosa,65.0,1.6,0.4,8.7,10.6,ok
+07_0015,"Mace, ground","Jayitri, gura",415.0,6.5,24.4,33.1,18.5,ok
+07_0016,"Nutmeg, dried",Jayfol,480.0,7.5,36.4,21.1,19.0,ok
+07_0017,"Pepper, black",Golmorich,302.0,11.8,3.3,43.5,25.3,ok
+07_0018,Poppy seeds,Posto dana,523.0,17.2,43.1,6.8,19.5,ok
+07_0019,"Spearmint leaves, fresh",Pudina pata,35.0,3.0,0.7,0.6,6.9,ok
+07_0020,"Turmeric, dried",Holud,335.0,6.9,8.4,47.3,21.1,ok
+08_0001,"Apple, without skin, raw","Apel, khosa chara",51.0,0.3,0.1,11.5,1.3,ok
+08_0002,"Apple, with skin, raw","Apel, khosa soho",62.0,0.3,0.2,13.5,2.4,ok
+08_0003,"Asian pears, raw",Nashpati,62.0,0.6,0.3,12.3,3.6,ok
+08_0004,"Banana, Sagar, ripe, raw","Kola, Sagar, paka",95.0,1.3,0.8,19.2,2.6,ok
+08_0005,"Breadfruit, raw",Madar,70.0,1.5,0.2,13.0,4.9,ok
+08_0006,"Bullocks Heart, ripe, raw",Nona ata,81.0,1.4,0.2,15.7,5.2,ok
+08_0007,"Carambola, raw",Kamranga,41.0,0.5,0.7,6.7,2.8,ok
+08_0008,"Custard apple, raw",Atafol,85.0,1.8,0.3,16.6,4.4,ok
+08_0009,"Dates, dried",Khorma,301.0,2.2,0.6,67.5,8.3,ok
+08_0010,"Dates, raw","Khejur, paka, taza",150.0,1.2,0.4,33.4,4.1,ok
+08_0011,"Elephant apple, ripe, raw",Kodbel,64.0,3.1,0.4,10.3,3.5,ok
+08_0012,"Emblic, raw",Amloki,44.0,0.8,0.1,8.3,3.4,ok
+08_0013,"Fig, ripe, raw","Dumur, paka",40.0,1.3,0.2,6.7,3.1,ok
+08_0014,"Grapes, green, raw","Angur, halka sobuj",94.0,0.5,0.6,20.2,2.9,ok
+08_0015,"Guava, green, raw","Peyara, bivinno projati, kancha",63.0,1.0,0.5,10.9,5.4,ok
+08_0016,"Hog plum, raw",Amra,51.0,1.1,0.8,8.9,1.6,ok
+08_0017,"Jackfruit, ripe, raw","Kathal, paka",74.0,1.2,0.2,13.3,7.2,ok
+08_0018,"Jambolan, raw",Kalojam,39.0,0.9,0.5,6.1,3.5,ok
+08_0019,"Jambos, raw",Jamrul,40.0,0.7,0.3,8.0,1.2,ok
+08_0020,"Java apple, raw",Golapjam,35.0,0.7,0.2,6.9,1.6,ok
+08_0021,"Jujube, raw",Boroi,60.0,1.9,0.2,12.6,1.0,ok
+08_0022,"Lemon, Kagoji, raw","Lebu, Kagoji",56.0,0.8,1.0,10.2,1.3,ok
+08_0023,"Lime, sweet, raw",Mushambee,42.0,0.7,0.5,8.5,0.5,ok
+08_0024,"Lychee, raw",Lichu,62.0,1.4,0.5,10.2,5.5,ok
+08_0025,"Mango, Fazli, orange flesh, ripe, raw","Aam, Fazli, paka",70.0,0.9,0.5,14.7,1.6,ok
+08_0026,"Mango, Langra, yellow flesh, ripe, raw","Aam, Langra, paka",82.0,0.8,0.4,18.0,1.6,ok
+08_0027,"Melon, Futi, orange flesh, ripe, raw","Futi, paka",17.0,0.3,0.2,3.1,1.0,ok
+08_0028,"Monkey-jack, yellowish-orange flesh, raw",Dewa,103.0,1.2,0.7,21.1,3.6,ok
+08_0029,"Muskmelon, Bangee, light orange flesh, ripe, raw","Bangee, paka",16.0,0.3,0.2,2.8,0.8,ok
+08_0030,"Orange juice, raw (unsweetened)",Komolar ross,9.0,0.2,0.1,1.7,0.2,ok
+08_0031,"Orange, raw",Komola,44.0,0.7,0.2,8.7,2.4,ok
+08_0032,"Orange, sweet, ripe, raw","Malta, paka",49.0,0.2,0.1,10.7,2.4,ok
+08_0033,"Palmyra palm, cotyledon, raw",Kochi taal er shas,31.0,0.6,0.1,6.9,0.3,ok
+08_0034,"Palmyra palm, pulp, orange flesh, ripe, raw","Taal, paka",78.0,0.5,0.4,17.8,0.7,ok
+08_0035,"Papaya, ripe, raw","Pepe, paka",33.0,0.6,0.1,6.5,1.7,ok
+08_0036,"Persimmon, ripe, raw","Gab, Bilati, paka",67.0,0.7,0.2,13.9,3.6,ok
+08_0037,"Pineapple, Joldugee, ripe, raw","Anaros, Joldugee, paka",43.0,0.8,0.4,8.3,1.4,ok
+08_0038,"Pineapple, ripe, raw","Anaros, paka",47.0,1.0,0.1,9.7,1.4,ok
+08_0039,"Pomegranate, ripe, with seed, raw","Bedana, paka, bichi soho",67.0,1.6,0.2,12.7,4.0,ok
+08_0040,"Pomelo, raw",Zambura,38.0,0.4,0.3,7.7,1.0,ok
+08_0041,"Tamarind, pulp, ripe, raw","Tetul, paka",270.0,3.2,0.4,60.8,5.1,ok
+08_0042,"Watermelon, ripe, raw","Tarmuz, lal, paka",22.0,0.5,0.2,4.4,0.4,ok
+08_0043,"Wood apple, ripe, raw","Bel, paka",111.0,2.9,0.3,20.9,7.0,ok
+09_0001,"Anchovy, Gangetic hairfin, dried","Fesha, shutki",328.0,70.9,4.9,0.0,0.0,ok
+09_0002,"Anchovy, Gangetic hairfin, raw",Fesha,105.0,17.7,3.8,0.0,0.0,ok
+09_0003,"Anchovy, Gold spotted grebadier, raw",Olua,71.0,13.2,2.1,0.0,0.0,ok
+09_0004,"Anchovy, Scaly hairfin, raw","Fesha, Teli",101.0,19.3,2.7,0.0,0.0,ok
+09_0005,"Barb, Olive, raw",Sorpunti,175.0,17.4,11.7,0.0,0.0,ok
+09_0006,"Barb, Olive, without bones, raw","Sorpunti, kata chara",175.0,17.4,11.7,0.0,0.0,ok
+09_0007,"Barb, Pool barb, eyes included, raw","Punti, Vadi punti, chokh soho",139.0,17.6,7.6,0.0,0.0,ok
+09_0008,"Barb, Pool barb, without bones, eyes included, raw","Punti, Vadi punti, chokh soho, kata chara",94.0,17.6,2.6,0.0,0.0,ok
+09_0009,"Bata, raw",Bata,106.0,15.9,4.7,0.0,0.0,ok
+09_0010,"Boal, without bones, raw","Boal, kata chara",80.0,15.4,2.1,0.0,0.0,ok
+09_0011,"Bronze feather back, raw",Foli,80.0,17.8,1.0,0.0,0.0,ok
+09_0012,"Calbasu, without bones, raw",Kalbaush,95.0,17.0,3.0,0.0,0.0,ok
+09_0013,"Catfish, Bacha, raw",Bacha,122.0,16.1,6.4,0.0,0.0,ok
+09_0014,"Catfish, Pabda, raw",Pabda,95.0,17.3,2.8,0.0,0.0,ok
+09_0015,"Catla, raw",Katla,103.0,19.9,2.6,0.0,0.0,ok
+09_0016,"Chanda, Indian glaasy fish, eyes included, raw","Chanda, ranga, chokh soho",115.0,15.5,5.9,0.0,0.0,ok
+09_0017,"Climbing perch, indigenous, eyes included, raw","Koi, deshi, chokh soho",130.0,17.5,6.6,0.0,0.0,ok
+09_0018,"Climbing perch, Thai, without bones, eyes included, raw","Koi, Thai, chokh soho",139.0,17.5,7.7,0.0,0.0,ok
+09_0019,"Clown knife fish, without bones, raw","Chital, kata chara",96.0,17.8,2.8,0.0,0.0,ok
+09_0020,"Common carp, without bones, raw","Common carp, kata chara",88.0,18.7,1.5,0.0,0.0,ok
+09_0021,"Croaker, Black spotted, without bones, raw","Poa, kata chara",100.0,18.6,2.9,0.0,0.0,ok
+09_0022,"Day's mystus, combined species, eyes included, raw","Tengra, bivinno projati, chokh soho",114.0,18.2,4.6,0.0,0.0,ok
+09_0072,Fish ball*,Macher kopta,220.0,15.7,6.7,21.7,5.0,ok
+09_0023,"Fish (Catla, Mrigal, Rohu), dorsal with skin, raw",,104.0,19.7,2.8,0.0,0.0,ok
+09_0024,"Fish (Catla, Mrigal, Rohu), ventral with skin, raw",,130.0,21.4,4.9,0.0,0.0,ok
+09_0071,Small fish fry*,Kachki mach vaja,107.0,7.4,6.1,5.3,0.9,ok
+09_0025,"Ganges river sprat, combined species, raw","Kachki, bivinno projati",93.0,16.1,3.2,0.0,0.0,ok
+09_0026,"Gangetic ailia, raw",Kajuli,117.0,15.3,6.2,0.0,0.0,ok
+09_0027,"Gangetic mystus, raw",Gulsha,86.0,15.4,2.7,0.0,0.0,ok
+09_0028,"Giant river-catfish, raw",Guizza,75.0,15.9,1.3,0.0,0.0,ok
+09_0029,"Giant sea perch, whole, dried","Vetkee, shutki",318.0,60.2,8.6,0.0,0.0,ok
+09_0030,"Giant sea perch, without bones, raw","Vetkee, kata chara",96.0,18.6,2.5,0.0,0.0,ok
+09_0031,"Goby, Tank goby, raw",Bele,81.0,14.7,2.5,0.0,0.0,ok
+09_0032,"Gourami, Banded gourami, eyes included, raw","Khailsa, kata chara, chokh soho",105.0,15.8,4.6,0.0,0.0,ok
+09_0033,"Hilsha, without bones, raw","Ilish, kata chara",223.0,18.0,16.8,0.0,0.0,ok
+09_0034,"Indian river shad, raw",Chapila,106.0,15.4,4.9,0.0,0.0,ok
+09_0035,"Indian threadfin, without bones, raw","Lakkha, gada, kata chara",100.0,20.3,2.1,0.0,0.0,ok
+09_0036,"Indo-pacific king mackerel, without bones, raw","Surma/ Bijoram, kata chara",102.0,20.9,2.0,0.0,0.0,ok
+09_0037,"Kuria labeo, without bones, raw","Gonia, kata chara",109.0,17.6,4.3,0.0,0.0,ok
+09_0038,"Long-whiskered catfish, without bones, raw","Ayre, kata chara",89.0,17.0,2.3,0.0,0.0,ok
+09_0039,"Mackerel, narrow-barred Spanish, raw",Chompa,112.0,19.8,3.6,0.0,0.0,ok
+09_0040,"Minnow, Finescale razorbelly, raw","Chela, Fulchela",95.0,15.3,3.7,0.0,0.0,ok
+09_0041,"Minnow, Finescale razorbelly, dried","Chela, Fulchela, shukna",412.0,64.8,17.0,0.0,0.0,ok
+09_0042,"Minnow, Large scale razorbelly, raw","Chela, narkeli",119.0,18.1,5.2,0.0,0.0,ok
+09_0043,"Mola carplet, whole, eyes included, raw","Mola, chokh soho",108.0,17.1,4.4,0.0,0.0,ok
+09_0044,"Mrigal carp, eyes included, raw","Mrigal, chokh soho",102.0,18.6,3.0,0.0,0.0,ok
+09_0045,"Mullet, Gold spot, raw",Parshe,120.0,18.7,5.0,0.0,0.0,ok
+09_0046,"Mussel/Clam, mixed species, raw",Jhinuk,60.0,11.6,1.5,0.0,0.0,ok
+09_0047,"Pangas, without bones, raw","Pangas, kata chara",162.0,15.9,11.0,0.0,0.0,ok
+09_0048,"Perch, Mud, raw",Meni,99.0,15.8,4.0,0.0,0.0,ok
+09_0049,"Pomfret, Black, raw","Rupchanda, kalo, bivinno projati",112.0,19.6,3.7,0.0,0.0,ok
+09_0050,"Pomfret, Chinese Silver, raw","Rupchanda, China sada",103.0,15.9,4.4,0.0,0.0,ok
+09_0051,"Pomfret, Silver, dried","Rupchanda, sada, shutki",349.0,62.1,11.2,0.0,0.0,ok
+09_0052,"Pomfret, Silver, without bones, raw","Rupchanda, sada",108.0,17.9,4.0,0.0,0.0,ok
+09_0053,"Prawn, Birma river prawn, raw","Chingri, Birma nodir",86.0,18.8,1.3,0.0,0.0,ok
+09_0054,"Prawn, Giant river prawn, raw","Chingri, Golda",102.0,20.9,2.0,0.0,0.0,ok
+09_0055,"Prawn, Giant tiger prawn, raw","Chingri, Bagda",92.0,16.5,2.9,0.0,0.0,ok
+09_0056,"Prawn, Hairy river prawn, raw",Chingri,75.0,17.6,0.6,0.0,0.0,ok
+09_0057,"Prawn, Indian white prawn, raw","Chingri sada, nodir",95.0,16.4,3.3,0.0,0.0,ok
+09_0058,"Prawn, Monsoon river prawn, raw","Chingri, nodir",79.0,18.2,0.7,0.0,0.0,ok
+09_0059,"Rohu, river, raw","Rui, nodir",90.0,16.6,2.7,0.0,0.0,ok
+09_0060,"Rohu, without bones, raw","Rui, kata chara",105.0,20.6,2.6,0.0,0.0,ok
+09_0061,"Shrimp, Speckled, raw","Chingri, Horina",81.0,17.0,1.4,0.0,0.0,ok
+09_0062,"Silver carp, without bones, raw","Silver carp, kata chara",123.0,17.5,6.0,0.0,0.0,ok
+09_0063,"Silver needle fish, eyes included, raw","Kakila, chokh soho",94.0,16.6,3.1,0.0,0.0,ok
+09_0064,"Spotted snakehead, raw","Taki, kata chara",91.0,17.3,2.4,0.0,0.0,ok
+09_0065,"Stinging catfish, raw","Shing mach, kata chara",101.0,17.2,3.5,0.0,0.0,ok
+09_0066,"Stone roller, raw",Tatkini,97.0,15.3,3.9,0.0,0.0,ok
+09_0067,"Striped snake-head, raw","Shol, kata chara",101.0,17.7,3.3,0.0,0.0,ok
+09_0068,"Tilapia, without bones, raw","Telapia, kata chara",110.0,20.8,3.0,0.0,0.0,ok
+09_0069,"Tuna, without bones, raw","Tuna, kata chara",118.0,25.0,2.0,0.0,0.0,ok
+09_0070,"Walking catfish, without bones, raw","Magur, kata chara",103.0,15.6,4.6,0.0,0.0,ok
+10_0016,Beef handi kabab*,Haaree kabab (goru),233.0,12.7,16.9,6.6,1.8,ok
+10_0001,"Beef liver, raw",Gorur koliza,130.0,20.4,3.6,3.9,0.0,ok
+10_0002,"Beef, meat, lean, boneless, raw","Gorur mangsaw, harh o chorbi chara",103.0,20.7,2.3,0.0,0.0,ok
+10_0003,"Beef, meat, 15-20% fat, boneless, raw","Gorur mangsaw, harh chara",207.0,19.7,14.2,0.0,0.0,ok
+10_0004,"Beef, mince, lean, raw","Gorur mangsaw, kima",126.0,20.3,5.0,0.0,0.0,ok
+10_0005,"Buffalo meat, raw",Mohisher mangsaw,95.0,19.4,1.9,0.0,0.0,ok
+10_0006,"Chicken breast, without skin, raw","Murgi, buker mangsaw, chamra charano",106.0,22.3,1.8,0.0,0.0,ok
+10_0007,"Chicken leg, without skin, raw","Murgi, ranner mangsaw, chamra charano",128.0,19.2,5.7,0.0,0.0,ok
+10_0008,"Chicken liver, raw",Murgir koliza,114.0,16.9,4.8,0.7,0.0,ok
+10_0009,"Duck, meat, raw",Hasher mangshaw,130.0,21.6,4.8,0.0,0.0,ok
+10_0010,"Frog, legs, raw",Bang,68.0,16.4,0.3,0.0,0.0,ok
+10_0011,"Goat meat, lean, raw",Khaseer mangsaw,118.0,21.4,3.6,0.0,0.0,ok
+10_0012,"Lamb/mutton, meat moderately fat, raw",,196.0,18.5,13.5,0.0,0.0,ok
+10_0013,"Lamb/Mutton, liver, raw",Verar koliza,150.0,19.3,7.5,1.3,0.0,ok
+10_0014,"Pigeon meat, raw",Kobutorer mangsaw,137.0,23.3,4.9,0.0,0.0,ok
+10_0015,"Pork, meat, <5 % fat, raw",Shukorer mangsaw,114.0,18.7,4.4,0.0,0.0,ok
+11_0001,"Egg, chicken, farmed, raw","Murgir dim, farm er",139.0,14.5,9.0,0.0,0.0,ok
+11_0005,"Egg, chicken, farmed, boiled* (without salt)","Murgir dim siddha, lobon chara",158.0,16.5,10.2,0.0,0.0,ok
+11_0002,"Egg, chicken, native, raw","Murgir dim, deshi",158.0,13.3,11.6,0.0,0.0,ok
+11_0006,"Egg, chicken, native, boiled* (without salt)","Deshi murgir dim siddha, lobon chara",179.0,15.1,13.2,0.0,0.0,ok
+11_0003,"Egg, chicken, native, yolk, raw","Murgir dim er kusum, deshi",325.0,16.0,27.8,2.6,0.0,ok
+11_0004,"Egg, duck, whole, raw",Hasher dim,188.0,13.5,14.3,1.4,0.0,ok
+11_0007,"Egg, duck, whole, boiled* (without salt)","Hasher dim siddha, lobon chara",214.0,15.3,16.2,1.6,0.0,ok
+12_0001,"Buttermilk, fluid, low fat",Ghol,33.0,3.4,0.7,3.1,0.0,ok
+12_0002,"Cheese, cottage, 25% fat",Poneer,346.0,24.6,25.1,5.4,0.0,ok
+12_0003,"Curd, sweetened, whole milk","Doi, misti",94.0,3.2,4.0,11.4,0.0,ok
+12_0004,"Milk, buffalo, whole fat",Mohiser dudh,101.0,3.8,7.5,4.7,0.0,ok
+12_0005,"Milk, cow, powder, skimmed","Gura dudh, Goru, makhon tola/noniheen",358.0,37.6,1.0,49.8,0.0,ok
+12_0006,"Milk, cow, powder, whole","Gura dudh, Goru, noni soho",497.0,26.6,26.7,37.5,0.0,ok
+12_0007,"Milk, cow, skimmed","Gorur dudh, makhon tola/noniheen",30.0,3.1,0.1,4.1,0.0,ok
+12_0008,"Milk, cow, whole fat (pasteurized, UTH)","Gorur dudh, purno noni soho",63.0,3.1,3.7,4.3,0.0,ok
+12_0009,"Milk, cow, whole, condensed, sweetened","Kondense milk, Goru, chini soho",334.0,8.2,9.4,54.0,0.0,ok
+12_0010,"Milk, goat, combined breeds",Chagoler dudh,68.0,3.5,4.1,4.3,0.0,ok
+12_0011,"Milk, human, colostrum, raw",Shaldudh,58.0,2.0,2.6,6.6,0.0,ok
+12_0012,"Milk, human, mature, raw",Mayer dudh,69.0,1.2,4.0,7.2,0.0,ok
+12_0013,Payesh*,Payesh,205.0,4.3,4.7,36.2,0.2,ok
+13_0001,"Butter, salted","Makhon, nonta",733.0,0.9,81.0,0.2,0.0,ok
+13_0002,Cottonseed oil,Tular bij er tel,900.0,0.0,100.0,0.0,0.0,ok
+13_0003,"Fish oil, cod liver",Kod liver tel,900.0,0.0,100.0,0.0,0.0,ok
+13_0004,"Ghee, cow","Ghee, gorur",898.0,0.0,99.8,0.0,0.0,ok
+13_0005,"Ghee, vegetable",Dalda/Bonoshpati,900.0,0.0,100.0,0.0,0.0,ok
+13_0006,Margarine,Margarine,750.0,0.3,83.3,0.0,0.0,ok
+13_0007,"Mayonnaise, salted","Mayonnaise, nonta",732.0,1.5,80.6,0.0,0.0,ok
+13_0008,Mustard oil,Sorishar tel,900.0,0.0,100.0,0.0,0.0,ok
+13_0009,Palm oil,Palm tel,900.0,0.0,100.0,0.0,0.0,ok
+13_0010,Peanut oil 0 0 0,,900.0,0.0,100.0,0.0,0.0,ok
+13_0011,Sesame oil,Tiler tel,900.0,0.0,100.0,0.0,0.0,ok
+13_0012,Soybean oil,Soybean tel,900.0,0.0,100.0,0.0,0.0,ok
+14_0001,Coconut water,Daber pani,20.0,0.6,0.3,3.2,1.1,ok
+14_0002,"Coffee infusion (instant with sugar and milk powder, whole fat)","Coffee, dudh o chini soho",38.0,0.9,0.8,6.8,0.0,ok
+14_0003,"Coffee, powder",Coffee,355.0,12.2,0.5,75.4,0.0,ok
+14_0004,"Soft drinks, carbonated",Komol paniyo,41.0,0.0,0.0,10.3,0.0,ok
+14_0005,Soya milk (not sweetened),Soybean dudh,54.0,2.8,2.4,4.9,0.5,ok
+14_0006,Sugar cane Juice,Akher ross,33.0,0.7,0.0,7.5,0.0,ok
+14_0007,"Tea infusion (with sugar and milk powder, whole fat)",Dudh cha,41.0,0.73,0.8,7.6,0.2,ok
+14_0008,"Tea, infusion (with sugar)",Likar cha,29.0,0.21,0.0,7.1,0.1,ok
+14_0009,"Tea, powder",Cha pata,296.0,20.2,0.0,49.5,8.5,ok
+14_0010,"Water, drinking",Khabar pani,0.0,0.0,0.0,0.0,0.0,calc 0
+15_0002,"Betel leaves, raw",Pan pata,42.0,3.1,0.4,4.1,4.7,ok
+15_0003,Honey,Modhu,326.0,0.3,0.0,81.1,0.2,ok
+15_0004,"Jaggery, sugarcane, solid","Gur, Akh",385.0,0.5,0.1,95.4,0.0,ok
+15_0005,"Jaggery/Panela, date palm Gur, Khejur",,352.0,1.5,0.3,85.7,0.3,ok
+15_0006,"Jagggery liquid, date palm Nolen gur",,86.0,0.3,0.1,20.9,0.1,ok
+15_0007,Salt,Lobon,0.0,0.0,0.0,0.0,0.0,calc 0
+15_0008,"Sugar, white","Chini, sada",398.0,0.0,0.0,99.5,0.0,ok

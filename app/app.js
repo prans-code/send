@@ -55,6 +55,8 @@ function route() {
   VIEWS.forEach(x => $('v-' + x).hidden = x !== v);
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === v));
   $('title').textContent = TITLES[v]; window.scrollTo(0, 0);
+  $('h-date').hidden = v !== 'home'; $('hd-art').style.visibility = v === 'home' ? 'hidden' : '';
+  $('hd-art').firstElementChild.setAttribute('href', '#art-' + v);
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -72,7 +74,7 @@ $('c-grades').innerHTML = GR.map((g, i) => `<button type="button" data-g="${i}">
 $('c-grades').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; C.sends.push(+b.dataset.g); drawSends(); };
 function drawSends() {
   const cnt = {}; C.sends.forEach(g => cnt[g] = (cnt[g] || 0) + 1);
-  $('c-sends').innerHTML = Object.keys(cnt).sort((a, b) => b - a).map(g => `<button type="button" data-rm="${g}" aria-label="Remove one ${GR[g]}">${GR[g]} × ${cnt[g]}</button>`).join('') || '<span class="hint">No sends yet. Tap a grade above, once per problem.</span>';
+  $('c-sends').innerHTML = Object.keys(cnt).sort((a, b) => b - a).map(g => `<button type="button" data-rm="${g}" aria-label="Remove one ${GR[g]}">${GR[g]} × ${cnt[g]}</button>`).join('') || '<span class="hint">No sends yet.</span>';
 }
 $('c-sends').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const i = C.sends.indexOf(+b.dataset.rm); if (i >= 0) C.sends.splice(i, 1); drawSends(); };
 drawSends();
@@ -96,7 +98,7 @@ chips($('h-proto'), Object.entries(PROTO).map(([k, p]) => [k, p ? p[5] : 'Custom
 $('h-steps').addEventListener('click', () => { proto = 'cus'; document.querySelectorAll('#h-proto button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'cus')); resetTm(); });
 let ac = null, tick = null, wake = null;
 function beep(f, d) { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.value = .25; o.start(); o.stop(ac.currentTime + d); } catch { } }
-function resetTm() { clearInterval(tick); tick = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ph').textContent = 'Ready'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.sets} sets × ${H.reps} reps`; $('tm-go').textContent = 'Start'; }
+function resetTm() { clearInterval(tick); tick = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ring').style.strokeDashoffset = 0; $('tm-ph').textContent = 'Ready'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.sets} sets × ${H.reps} reps`; $('tm-go').textContent = 'Start'; }
 $('tm-stop').onclick = resetTm;
 $('tm-go').onclick = async () => {
   if (tick) { resetTm(); return; }
@@ -109,15 +111,16 @@ $('tm-go').onclick = async () => {
   const frame = () => {
     const left = Math.ceil((end - Date.now()) / 1000);
     if (left <= 0) {
-      i++; if (i >= steps.length) { resetTm(); $('tm-ph').textContent = 'Done'; $('tm-n').textContent = '✓'; beep(880, .7); return; }
+      i++; if (i >= steps.length) { resetTm(); $('tm-ph').textContent = 'Done'; $('tm-n').textContent = '✓'; $('tm-ring').style.strokeDashoffset = 0; beep(880, .7); return; }
       end = Date.now() + steps[i][1] * 1000; beep(steps[i][0] === 'Hang' ? 990 : 440, .35); lastShown = -1; return frame();
     }
     if (left !== lastShown) { if (left <= 3) beep(660, .08); lastShown = left; }
     const [ph, , s, r] = steps[i];
     $('tm').className = 'timer' + (ph === 'Hang' ? ' work' : ''); $('tm-ph').textContent = ph; $('tm-n').textContent = left;
+    $('tm-ring').style.strokeDashoffset = 1 - Math.max(0, end - Date.now()) / (steps[i][1] * 1000);
     $('tm-info').textContent = s ? `Set ${s} of ${H.sets} · rep ${r} of ${H.reps}` : 'Get on the board';
   };
-  frame(); tick = setInterval(frame, 200);
+  frame(); tick = setInterval(frame, 100);
 };
 resetTm();
 
@@ -141,16 +144,16 @@ $('g-save').onclick = () => {
   put({ kind: 'hang', day: today(), edge: G.edge, grip: G.grip, hand: G.hand, time: G.time, add: G.add, bw: bw() }); toast('Test saved');
 };
 function drawHang() {
-  const svg = $('g-chart'), W = svg.clientWidth || 340, H2 = 190, p = 40;
+  const svg = $('g-chart'), W = svg.clientWidth || 340, H2 = 170, p = 40;
   const all = live('hang');
   let pts = all.filter(x => x.edge === G.edge && x.grip === G.grip && x.hand === G.hand), cap = `${G.edge} mm, ${G.grip.toLowerCase()}, ${G.hand.toLowerCase()}.`;
   pts = pts.sort((a, b) => a.day.localeCompare(b.day));
-  if (!pts.length) { svg.innerHTML = `<text x="${W / 2}" y="95" text-anchor="middle" fill="currentColor" opacity=".55" font-size="14">No tests yet for ${esc(cap)}</text>`; $('g-cap').textContent = 'The chart follows the edge, grip and hands picked above.'; return; }
+  if (!pts.length) { svg.innerHTML = `<text x="${W / 2}" y="85" text-anchor="middle">No tests yet for ${esc(cap)}</text>`; $('g-cap').textContent = 'The chart follows the edge, grip and hands picked above.'; return; }
   const ys = pts.map(pct), lo = Math.floor(Math.min(...ys) / 10) * 10 - 10, hi = Math.ceil(Math.max(...ys) / 10) * 10 + 10;
   const X = i => pts.length === 1 ? W / 2 : p + i * (W - p - 16) / (pts.length - 1), Y = v => H2 - 26 - (v - lo) / (hi - lo) * (H2 - 44);
-  let g = ''; for (let v = lo; v <= hi; v += 10) g += `<line x1="${p}" x2="${W - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".1"/><text x="0" y="${Y(v) + 4}" font-size="12" fill="currentColor" opacity=".6">${v}%</text>`;
-  g += `<polyline fill="none" stroke="#c8452e" stroke-width="3" stroke-linejoin="round" points="${pts.map((x, i) => X(i) + ',' + Y(ys[i])).join(' ')}"/>` + pts.map((x, i) => `<circle cx="${X(i)}" cy="${Y(ys[i])}" r="5" fill="#c8452e"/>`).join('');
-  g += `<text x="${p}" y="${H2 - 6}" font-size="12" fill="currentColor" opacity=".6">${esc(fmtD(pts[0].day))}</text><text x="${W - 8}" y="${H2 - 6}" font-size="12" text-anchor="end" fill="currentColor" opacity=".6">${esc(fmtD(pts.at(-1).day))}</text>`;
+  let g = ''; for (let v = lo; v <= hi; v += 10) g += `<line x1="${p}" x2="${W - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="0" y="${Y(v) + 4}">${v}%</text>`;
+  g += `<polyline fill="none" stroke="var(--ac)" stroke-width="1.8" stroke-linejoin="round" points="${pts.map((x, i) => X(i) + ',' + Y(ys[i])).join(' ')}"/>` + pts.map((x, i) => `<circle cx="${X(i)}" cy="${Y(ys[i])}" r="3.5" fill="var(--paper)" stroke="var(--ac)" stroke-width="1.5"/>`).join('');
+  g += `<text x="${p}" y="${H2 - 6}">${esc(fmtD(pts[0].day))}</text><text x="${W - 8}" y="${H2 - 6}" text-anchor="end">${esc(fmtD(pts.at(-1).day))}</text>`;
   svg.innerHTML = g; $('g-cap').textContent = `${cap} Latest ${round(ys.at(-1))}%, best ${round(Math.max(...ys))}%.`;
 }
 const ro = new ResizeObserver(drawHang); ro.observe($('g-chart'));
@@ -199,8 +202,9 @@ function searchFoods(q) {
 const kcalTxt = f => `${round(f.kcal)} kcal · P ${round(f.protein, 1)} · C ${round(f.carb, 1)} · F ${round(f.fat, 1)}`;
 function resultsHtml(list) { return list.map((f, i) => `<li data-i="${i}"><div><b>${esc(f.en)}</b><small>${esc(f.bn)}${f.bn ? ' · ' : ''}${f.per100 === false ? 'per plate' : 'per 100 g'}: ${esc(kcalTxt(f))}</small></div></li>`).join(''); }
 let fRes = [], pick = null;
-const F = { g: 100, meal: 'Lunch' };
-$('f-q').oninput = () => { fRes = searchFoods($('f-q').value); $('f-res').innerHTML = resultsHtml(fRes) || ($('f-q').value.length > 1 ? '<li class="hint">Nothing found. Try the English name, or build it under My dishes.</li>' : ''); };
+const hr = new Date().getHours();
+const F = { g: 100, meal: hr < 11 ? 'Breakfast' : hr < 16 ? 'Lunch' : hr < 19 ? 'Snack' : 'Dinner' };
+$('f-q').oninput = () => { fRes = searchFoods($('f-q').value); $('f-res').innerHTML = resultsHtml(fRes) || ($('f-q').value.length > 1 ? '<li class="hint">Nothing found. Try the English name, or take a photo.</li>' : ''); };
 $('f-res').onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; pick = fRes[li.dataset.i]; openPick(); };
 const gOpts = () => pick?.per100 === false ? [[0.5, '½ plate'], [1, '1 plate'], [1.5, '1½'], [2, '2 plates']] : [[30, '30 g'], [50, '50 g'], [100, '100 g'], [150, '150 g'], [200, '200 g'], [250, '250 g'], [300, '300 g'], [400, '400 g']];
 let drawG;
@@ -237,6 +241,57 @@ $('d-save').onclick = () => {
   put({ kind: 'dish', day: null, name, ing: dish.ing, ...dishTot(dish), src: 'my dish (FCTB ingredients)' }); dish = null; $('d-ed').hidden = true; toast('Dish saved');
 };
 
+/* ================= FOOD PHOTO ================= */
+// The photo goes to /api/food (a Vercel function that asks a vision AI). The AI only names dishes and picks
+// ingredients from the FCTB list with gram estimates; every number shown here is calculated from fctb.json.
+const byCode = c => FOODS.find(f => f.code === c);
+let scan = null;
+function shrink(file, max = 1024) {
+  return new Promise((ok, bad) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .82)); };
+    img.onerror = () => { URL.revokeObjectURL(u); bad(new Error('Could not read that photo')); }; img.src = u;
+  });
+}
+const partsTot = parts => parts.reduce((a, x) => { const f = byCode(x.code), s = (+x.g || 0) / 100; if (f) { a.kcal += f.kcal * s; a.protein += f.protein * s; a.carb += f.carb * s; a.fat += f.fat * s; a.g += +x.g || 0; } return a; }, { kcal: 0, protein: 0, carb: 0, fat: 0, g: 0 });
+const macroTxt = t => `${round(t.kcal)} kcal · P ${round(t.protein, 1)} · C ${round(t.carb, 1)} · F ${round(t.fat, 1)}`;
+function drawScan() {
+  if (!scan?.items) return;
+  $('f-items').innerHTML = scan.items.map((d, i) => `<div class="dish"><h3>${esc(d.name)}<small>${esc(d.bn || '')}${d.confidence && d.confidence !== 'high' ? ' · ' + esc(d.confidence) + ' confidence' : ''}</small></h3>
+    ${d.parts.map((x, j) => `<div class="part"><span>${esc(byCode(x.code)?.en || x.code)}</span><span class="g"><input data-si="${i}" data-sj="${j}" value="${round(x.g)}" inputmode="decimal" aria-label="Grams"></span><button class="x" data-sx="${i}-${j}" aria-label="Remove">${XI}</button></div>`).join('')}
+    <p class="sub" id="sd-${i}">${macroTxt(partsTot(d.parts))}</p></div>`).join('') || '<p class="hint">No food found in this photo.</p>';
+  scanTotal();
+}
+function scanTotal() {
+  scan.items.forEach((d, i) => { const el = $('sd-' + i); if (el) el.textContent = `${round(partsTot(d.parts).g)} g · ` + macroTxt(partsTot(d.parts)); });
+  const t = partsTot(scan.items.flatMap(d => d.parts)); $('f-scantot').innerHTML = scan.items.length ? `<b>${round(t.kcal)} kcal</b><small>P ${round(t.protein, 1)} · C ${round(t.carb, 1)} · F ${round(t.fat, 1)} g</small>` : ''; $('f-scanbtns').hidden = !scan.items.length;
+}
+$('f-items').oninput = e => { const t = e.target; if (t.dataset.si == null) return; scan.items[t.dataset.si].parts[t.dataset.sj].g = +t.value || 0; scanTotal(); };
+$('f-items').onclick = e => { const b = e.target.closest('[data-sx]'); if (!b) return; const [i, j] = b.dataset.sx.split('-').map(Number); scan.items[i].parts.splice(j, 1); if (!scan.items[i].parts.length) scan.items.splice(i, 1); drawScan(); };
+$('f-scanx').onclick = () => { scan = null; $('f-scan').hidden = true; };
+$('f-scanadd').onclick = () => {
+  for (const d of scan.items) { const t = partsTot(d.parts); if (!t.g) continue; put({ kind: 'food', day: today(), meal: F.meal, name: d.name, amount: round(t.g) + ' g (photo)', kcal: t.kcal, protein: t.protein, carb: t.carb, fat: t.fat, src: 'FCTB 2013, from photo', parts: d.parts }); }
+  scan = null; $('f-scan').hidden = true; toast('Added');
+};
+$('f-photo').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  $('f-pick').hidden = true; $('f-res').innerHTML = '';
+  scan = { items: null }; $('f-scan').hidden = false; $('f-items').innerHTML = ''; $('f-scantot').innerHTML = ''; $('f-scanbtns').hidden = true;
+  $('f-scanline').hidden = false; $('f-scanst').textContent = 'Looking at your plate…'; $('f-scan').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  try {
+    const img = await shrink(file); $('f-img').src = img;
+    if (!FOODS.length) await new Promise(r => setTimeout(r, 800));
+    const r = await fetch('/api/food', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image: img }) });
+    const j = await r.json().catch(() => ({ error: 'The food service did not answer.' }));
+    if (!r.ok) throw new Error(j.error || 'The food service failed.');
+    scan.items = (j.items || []).map(d => ({ ...d, parts: (d.parts || []).filter(x => byCode(x.code)) })).filter(d => d.parts.length);
+    $('f-scanst').textContent = scan.items.length ? 'Check the grams, then add.' + (j.note ? ' ' + j.note : '') : (j.note || 'No food found. Try a closer, brighter photo.');
+    drawScan();
+  } catch (er) { $('f-scanst').textContent = er.message; }
+  $('f-scanline').hidden = true;
+};
+$('q-photo').onclick = () => { location.hash = 'food'; $('f-photo').click(); };
+
 /* ================= MOVE ================= */
 $('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
 $('m-file').onchange = e => { const f = e.target.files[0]; if (f) import('./pose.js').then(m => m.runVideo(f)).catch(er => $('m-st').textContent = 'Could not start tracking: ' + er.message); e.target.value = ''; };
@@ -260,30 +315,45 @@ $('b-exp').onclick = () => { const b = new Blob([JSON.stringify({ app: 'send', v
 $('b-imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (d.app !== 'send') throw new Error('not a Send backup'); let n = 0; for (const it of d.items || []) { if (!db.items.some(x => x.id === it.id)) { db.items.push({ ...it, dirty: true }); n++; } } Object.assign(db.me, d.me || {}); saveLocal(); pushSoon(); render(); $('b-st').textContent = `Restored ${n} entries.`; } catch (er) { $('b-st').textContent = 'Could not restore: ' + er.message; } e.target.value = ''; };
 
 /* ================= RENDER ================= */
+function drawDays(days, mx, hot) {
+  const svg = $('h-chart'), W = svg.clientWidth || 340, H = 120, base = 96, cw = W / days.length;
+  let g = `<path d="M0 ${base + .5}H${W}" stroke="var(--line)"/>`;
+  days.forEach(([d, v], i) => {
+    const x = i * cw + cw / 2, h = v ? Math.max(3, v / mx * 80) : 0, wd = new Date(d + 'T12:00');
+    if (h) g += `<path d="M${x} ${base}V${base - h}" stroke="${hot(i, v) ? 'var(--hot)' : 'var(--sage)'}" stroke-width="${Math.min(10, cw * .42)}" stroke-linecap="round"/>`;
+    else g += `<circle cx="${x}" cy="${base}" r="1.6" fill="var(--line)"/>`;
+    if (i % 2 === 1 || i === days.length - 1) g += `<text x="${x}" y="${H - 6}" text-anchor="middle">${i === days.length - 1 ? 'today' : wd.toLocaleDateString('en-GB', { weekday: 'narrow' }) + wd.getDate()}</text>`;
+  });
+  if (!days.some(x => x[1])) g += `<text x="${W / 2}" y="52" text-anchor="middle">Your sessions will draw here</text>`;
+  svg.innerHTML = g; drawDays.last = [days, mx, hot];
+}
+new ResizeObserver(() => drawDays.last && drawDays(...drawDays.last)).observe($('h-chart'));
 const loadOf = x => (+x.min || 0) * (+x.rpe || 0);
-function li(x, main, sub) { return `<li><div><b>${main}</b><small>${sub}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">Delete</button></li>`; }
+const XI = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg>';
+function li(x, main, sub) { return `<li><div><b>${main}</b><small>${sub}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-rm-id]'); if (b) { remove(b.dataset.rmId); toast('Deleted'); } });
 export function render() {
   const t = today(), climbs = live('climb'), trains = live('train'), all = [...climbs, ...trains];
   $('h-date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const sum = (a, b) => all.filter(x => x.day > dayAdd(t, -b) && x.day <= dayAdd(t, -a)).reduce((s, x) => s + loadOf(x), 0);
   const wk = sum(0, 7), prev = sum(7, 14);
-  $('h-load').textContent = wk; $('h-load2').textContent = prev ? `${wk >= prev ? '+' : ''}${round((wk - prev) / prev * 100)}% vs week before` : 'minutes × effort';
+  $('h-load').textContent = wk; $('h-load2').textContent = prev ? `${wk >= prev ? '+' : ''}${round((wk - prev) / prev * 100)}% vs week before` : 'min × effort';
   const hi = climbs.filter(x => x.day > dayAdd(t, -30) && x.hard != null).reduce((a, x) => Math.max(a, x.hard), -1);
-  $('h-hard').textContent = hi < 0 ? '–' : GR[hi]; $('h-hard2').textContent = hi < 0 ? 'Log a session' : FONT[hi] + ' Font' + (db.me.goal != null ? ' · goal ' + GR[db.me.goal] : '');
+  $('h-hard').textContent = hi < 0 ? '–' : GR[hi]; $('h-hard2').textContent = hi < 0 ? 'log a session' : FONT[hi] + ' Font' + (db.me.goal != null ? ' · goal ' + GR[db.me.goal] : '');
   const best = live('hang').reduce((a, x) => Math.max(a, pct(x)), 0); $('h-max').textContent = best ? round(best) + '%' : '–';
   const foods = live('food').filter(x => x.day === t), tot = foods.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.protein, c: a.c + x.carb, f: a.f + x.fat }), { k: 0, p: 0, c: 0, f: 0 });
   const pt = db.me.bw && db.me.pk ? round(db.me.bw * db.me.pk) : 0, kt = +db.me.kcal || 0;
-  $('h-pro').textContent = round(tot.p) + ' g'; $('h-pro2').textContent = pt ? `of ${pt} g` : 'set a target in settings';
+  $('h-pro').textContent = round(tot.p) + ' g'; $('h-pro2').textContent = pt ? `of ${pt} g` : 'set a target';
   const days = []; for (let i = 13; i >= 0; i--) { const d = dayAdd(t, -i); days.push([d, all.filter(x => x.day === d).reduce((a, x) => a + loadOf(x), 0)]); }
   const mx = Math.max(1, ...days.map(x => x[1]));
   const hot = (i, v) => { const prior = days.slice(Math.max(0, i - 7), i).map(x => x[1]).filter(Boolean); const a = prior.reduce((s, x) => s + x, 0) / (prior.length || 1); return prior.length >= 2 && v > 1.5 * a; };
-  $('h-bars').innerHTML = days.map(([d, v], i) => `<div class="b"><span>${new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}</span><div class="t"><i class="${hot(i, v) ? 'hot' : ''}" style="width:${v / mx * 100}%"></i></div><span>${v || ''}</span></div>`).join('');
+  drawDays(days, mx, hot);
   $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${esc(x.type)}`, `${x.min} min · effort ${x.rpe}${x.sends?.length ? ' · ' + x.sends.length + ' sends, best ' + GR[x.hard] : ''}${x.notes ? ' · ' + esc(x.notes) : ''}`)).join('') || '<li class="hint">No sessions yet.</li>';
   $('l-hang').innerHTML = live('hang').sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${round(pct(x))}%`, `${x.edge} mm ${esc(x.grip.toLowerCase())} · ${esc(x.hand.toLowerCase())} · ${x.time} s · ${x.add > 0 ? '+' : ''}${x.add} kg at ${x.bw} kg`)).join('') || '<li class="hint">No tests yet.</li>';
   $('l-train').innerHTML = trains.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${esc(x.focus)}`, `${x.min} min · effort ${x.rpe} · ${x.rows.map(r => esc(r[0]) + ' ' + esc(r[1]) + '×' + esc(r[2]) + (r[3] ? ' +' + esc(r[3]) + ' kg' : '')).join(', ')}`)).join('') || '<li class="hint">No sessions yet.</li>';
   const M = [['Protein', tot.p, pt, 'g'], ['kcal', tot.k, kt, ''], ['Carbs', tot.c, 0, 'g'], ['Fat', tot.f, 0, 'g']];
-  $('f-macros').innerHTML = M.map(([n, v, tg, u]) => `<div class="macro"><b>${round(v)}${u}</b><span>${n}${tg ? ' / ' + tg : ''}</span>${tg ? `<div class="ring"><i style="width:${Math.min(100, v / tg * 100)}%"></i></div>` : ''}</div>`).join('');
+  const tc = tot.c * 4 + tot.f * 9 + tot.p * 4 || 1;
+  $('f-macros').innerHTML = M.map(([n, v, tg, u], i) => { const fr = tg ? Math.min(1, v / tg) : (i > 1 ? (n === 'Carbs' ? v * 4 : v * 9) / tc : 0); return `<div class="macro${i > 1 ? ' c' : ''}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27"/><circle class="pr" cx="32" cy="32" r="27" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - fr}"/></svg><b>${round(v)}${u}</b><span>${n}${tg ? ' / ' + tg : ''}</span></div>`; }).join('');
   $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => li(x, `${esc(x.meal)} · ${esc(x.name)}`, `${esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}`)).join('') || '<li class="hint">Nothing yet today.</li>';
   $('l-dish').innerHTML = live('dish').map(x => li(x, esc(x.name), `${x.ing.map(i => esc(i.en.split(',')[0]) + ' ' + i.g + ' g').join(', ')} · ${round(x.kcal)} kcal, P ${round(x.protein, 1)}`)).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}`, `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';

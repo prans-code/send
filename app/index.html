@@ -4,168 +4,234 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Send</title>
-<meta name="description" content="Bouldering training log: climbing sessions, hangboard timer, finger-strength tests, off-wall training, Bangladeshi food macros and joint-angle tracking.">
-<meta name="theme-color" content="#c8452e">
+<meta name="description" content="Bouldering training log: climbing, hangboard, off-wall training, Bangladeshi food macros and movement tracking.">
+<meta name="theme-color" content="#f4eee3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15171a" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Send">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header id="top"><h1 id="title">Send</h1><button id="gear" class="icon" aria-label="Settings">
-<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.4 7.4 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.6a7 7 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.4 7.4 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.6a7 7 0 0 0 1.7-1l2.5 1 2-3.4Z"/></svg></button></header>
+<!-- Line-art drawings, used by <use href="#…"> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="art-home" viewBox="0 0 320 150">
+   <circle cx="282" cy="30" r="13" style="stroke:var(--ac)"/>
+   <path d="M40 24c4-3 8-3 11 0 3-3 7-3 10 0M62 40c3-2 6-2 8 0 2-2 5-2 7 0" style="stroke-width:1;opacity:.55"/>
+   <path d="M4 137c60-4 128 3 196-1s92 3 116-1"/>
+   <path d="M30 137C24 110 34 72 70 50S150 18 200 20s70 18 84 54c8 22 8 44 4 63"/>
+   <path d="M110 34c8 24 0 62 12 103M248 36c-4 28 10 60 2 101M62 66c14 10 22 36 20 71" style="stroke-width:1;opacity:.55"/>
+   <path d="M44 137l3-7 2 7M52 137l2-5 2 5M270 137l2-6 3 6" style="stroke-width:1;opacity:.55"/>
+   <circle cx="228" cy="30" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="174" cy="61" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="182" cy="115" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="216" cy="107" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="148" cy="44" r="3" style="fill:var(--ac);stroke:none"/><circle cx="150" cy="96" r="3" style="fill:var(--ac);stroke:none"/><circle cx="252" cy="70" r="3" style="fill:var(--ac);stroke:none"/><circle cx="240" cy="100" r="3" style="fill:var(--ac);stroke:none"/>
+   <circle cx="200" cy="41" r="7"/>
+   <path d="M199 49c-1 12-3 23-6 34M201 54c8-6 15-14 23-21M197 55c-7 2-13 4-19 6M193 83c-8 2-14 6-15 11s2 14 4 19M194 84c8 0 15 3 17 8s0 9 3 13"/>
+   <path d="M232 24l2-3M235 29l3-1M226 22l0-3" style="stroke:var(--ac);stroke-width:1"/>
+  </symbol>
+  <symbol id="art-climb" viewBox="0 0 96 56">
+   <path d="M4 52h88"/><path d="M12 52C8 34 20 14 42 8s38 4 44 22c3 9 2 16 0 22"/>
+   <circle cx="40" cy="24" r="2.6" style="fill:var(--ac);stroke:none"/><circle cx="58" cy="18" r="2.6" style="fill:var(--ac);stroke:none"/><circle cx="50" cy="38" r="2.6" style="fill:var(--ac);stroke:none"/><circle cx="70" cy="32" r="2.6" style="fill:var(--ac);stroke:none"/>
+   <path d="M30 30c4 4 6 12 6 22" style="stroke-width:1;opacity:.55"/>
+  </symbol>
+  <symbol id="art-hang" viewBox="0 0 96 56">
+   <rect x="8" y="8" width="80" height="18" rx="6"/><path d="M14 18h20M40 18h16M62 18h20" style="stroke-width:1;opacity:.55"/>
+   <path d="M32 26c0 8 1 14 3 22M40 26c0 9 0 16 1 24M48 26c0 9 0 16-1 24M56 26c0 8-1 14-3 22" style="stroke:var(--ac)"/>
+  </symbol>
+  <symbol id="art-train" viewBox="0 0 96 56">
+   <path d="M38 20c0-8 4-12 10-12s10 4 10 12"/><path d="M30 34c0-10 8-16 18-16s18 6 18 16-8 18-18 18-18-8-18-18z"/>
+   <path d="M4 52h88" style="stroke-width:1;opacity:.55"/><path d="M74 30h14M78 24h10M76 36h8" style="stroke:var(--ac);stroke-width:1"/>
+  </symbol>
+  <symbol id="art-food" viewBox="0 0 96 56">
+   <ellipse cx="48" cy="40" rx="40" ry="11"/><ellipse cx="48" cy="38" rx="28" ry="6" style="stroke-width:1;opacity:.55"/>
+   <path d="M30 37c2-9 10-13 17-13 8 0 14 5 15 12"/><path d="M36 30l1-2M44 27l1-2M52 28l1-2M40 33l1-1M49 32l1-1" style="stroke-width:1;opacity:.55"/>
+   <path d="M60 35c6-5 14-5 20 0-6 5-14 5-20 0zM80 35l5-4v8z" style="stroke:var(--ac)"/>
+   <path d="M20 18c-2-4 2-6 0-10M28 16c-2-4 2-6 0-10" style="stroke-width:1;opacity:.55"/>
+  </symbol>
+  <symbol id="art-move" viewBox="0 0 96 56">
+   <circle cx="48" cy="9" r="5"/><path d="M48 14v18M48 18l-14-6-8-6M48 18l14-4 8-8M48 32l-10 10-2 10M48 32l12 8 6 10"/>
+   <circle cx="34" cy="12" r="2" style="fill:var(--ac);stroke:none"/><circle cx="62" cy="14" r="2" style="fill:var(--ac);stroke:none"/><circle cx="38" cy="42" r="2" style="fill:var(--ac);stroke:none"/><circle cx="60" cy="40" r="2" style="fill:var(--ac);stroke:none"/>
+   <path d="M42 16a8 8 0 0 1-2 6" style="stroke:var(--ac);stroke-width:1"/>
+  </symbol>
+  <symbol id="art-set" viewBox="0 0 96 56">
+   <path d="M8 46c14-2 20-18 32-18s16 12 28 12 14-10 20-12" /><circle cx="40" cy="28" r="3" style="fill:var(--ac);stroke:none"/><circle cx="68" cy="40" r="3" style="fill:var(--ac);stroke:none"/>
+   <path d="M8 52h80" style="stroke-width:1;opacity:.55"/>
+  </symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></symbol>
+ </defs>
+</svg>
+
+<header id="top">
+ <div><h1 id="title">Send</h1><p class="date" id="h-date"></p></div>
+ <svg class="art sm" id="hd-art" aria-hidden="true"><use href="#art-climb"/></svg>
+ <button id="gear" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+</header>
 
 <main id="main">
 <!-- HOME -->
 <section id="v-home">
-<p class="date" id="h-date"></p>
-<div class="tiles">
-<button class="tile" data-go="climb"><span>Hardest send · 30 days</span><b id="h-hard">–</b><small id="h-hard2">Log a session</small></button>
-<button class="tile" data-go="hang"><span>Finger strength</span><b id="h-max">–</b><small>best % bodyweight</small></button>
-<button class="tile" data-go="food"><span>Protein today</span><b id="h-pro">0 g</b><small id="h-pro2">set a target in settings</small></button>
-<button class="tile" data-go="climb"><span>Load · 7 days</span><b id="h-load">0</b><small id="h-load2">minutes × effort</small></button>
-</div>
-<div class="quick">
-<button class="big pri" data-go="climb">Log climb</button>
-<button class="big" data-go="hang">Hangboard</button>
-<button class="big" data-go="food">Add food</button>
-<button class="big" data-go="move">Check movement</button>
-</div>
-<h2>Last 14 days</h2>
-<div class="bars" id="h-bars"></div>
-<p class="hint">Bars show daily load (minutes × effort). Red means a day more than 1.5× your recent average: big jumps are a common finger-injury warning sign.</p>
+ <svg class="art hero" viewBox="0 0 320 150" aria-hidden="true"><use href="#art-home"/></svg>
+ <div class="tiles">
+  <button class="tile" data-go="climb"><span>Hardest · 30 days</span><b id="h-hard">–</b><small id="h-hard2">log a session</small></button>
+  <button class="tile" data-go="hang"><span>Fingers</span><b id="h-max">–</b><small>best % bodyweight</small></button>
+  <button class="tile" data-go="food"><span>Protein today</span><b id="h-pro">0 g</b><small id="h-pro2">set a target</small></button>
+  <button class="tile" data-go="climb"><span>Load · 7 days</span><b id="h-load">0</b><small id="h-load2">min × effort</small></button>
+ </div>
+ <div class="quick">
+  <button data-go="climb"><svg aria-hidden="true"><use href="#art-climb"/></svg>Climb</button>
+  <button data-go="hang"><svg aria-hidden="true"><use href="#art-hang"/></svg>Hang</button>
+  <button id="q-photo"><svg aria-hidden="true"><use href="#art-food"/></svg>Meal photo</button>
+  <button data-go="move"><svg aria-hidden="true"><use href="#art-move"/></svg>Move</button>
+ </div>
+ <h2>Two weeks</h2>
+ <svg id="h-chart" class="chart" height="120" role="img" aria-label="Daily training load, last 14 days"></svg>
+ <p class="hint"><i class="dot hot"></i> a jump above 1.5× your recent average, a common finger-injury warning.</p>
 </section>
 
 <!-- CLIMB -->
 <section id="v-climb" hidden>
-<h2>Log a climbing session</h2>
-<div class="field"><span class="lab">When</span><div class="chips" id="c-when"></div></div>
-<div class="field"><span class="lab">Type</span><div class="chips" id="c-type"></div></div>
-<div class="field"><span class="lab">How long</span><div class="chips" id="c-min"></div></div>
-<div class="field"><span class="lab">Effort <b id="c-rpe-v">6</b> <span id="c-rpe-w" class="mut">hard</span></span><input type="range" id="c-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
-<div class="field"><span class="lab">Sends: tap a grade once per problem</span><div class="chips grades" id="c-grades"></div><div id="c-sends" class="sends"></div></div>
-<div class="field"><label class="lab" for="c-notes">Notes</label><textarea id="c-notes" rows="2" placeholder="Projects, beta, how your fingers felt"></textarea></div>
-<button class="save" id="c-save">Save session</button>
-<h2>Recent</h2><ul class="list" id="l-climb"></ul>
+ <div class="field"><span class="lab">When</span><div class="chips" id="c-when"></div></div>
+ <div class="field"><span class="lab">Type</span><div class="chips" id="c-type"></div></div>
+ <div class="field"><span class="lab">Duration</span><div class="chips" id="c-min"></div></div>
+ <div class="field"><span class="lab">Effort <b id="c-rpe-v">6</b> <span id="c-rpe-w" class="mut">hard</span></span><input type="range" id="c-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
+ <div class="field"><span class="lab">Sends <span class="mut">tap once per problem</span></span><div class="chips grades" id="c-grades"></div><div id="c-sends" class="sends"></div></div>
+ <div class="field"><label class="lab" for="c-notes">Notes</label><textarea id="c-notes" rows="2" placeholder="beta, projects, how fingers felt"></textarea></div>
+ <button class="save" id="c-save">Save session</button>
+ <h2>Recent</h2><ul class="list" id="l-climb"></ul>
 </section>
 
 <!-- HANG -->
 <section id="v-hang" hidden>
-<div class="timer" id="tm"><div id="tm-ph">Ready</div><div class="count" id="tm-n">10</div><div id="tm-info"></div>
-<div class="tbtns"><button class="big pri" id="tm-go">Start</button><button class="big ghost" id="tm-stop">Reset</button></div></div>
-<div class="field"><span class="lab">Protocol</span><div class="chips" id="h-proto"></div></div>
-<div class="steps" id="h-steps"></div>
-<p class="hint">Warm up first with easy climbing and lighter hangs. Stop if you feel sharp pain in a finger.</p>
+ <div class="timer" id="tm">
+  <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" class="track"/><circle cx="100" cy="100" r="88" class="prog" id="tm-ring" pathLength="1"/></svg>
+  <div class="face"><div id="tm-ph">Ready</div><div class="count" id="tm-n">10</div><div id="tm-info"></div></div>
+ </div>
+ <div class="tbtns"><button class="pri" id="tm-go">Start</button><button class="ghost" id="tm-stop">Reset</button></div>
+ <div class="field"><span class="lab">Protocol</span><div class="chips" id="h-proto"></div></div>
+ <div class="steps" id="h-steps"></div>
+ <p class="hint">Warm up first. Stop at any sharp finger pain.</p>
 
-<h2>Finger-strength test</h2>
-<p class="hint">Hang the same edge and grip for 10 seconds with the most weight you can hold. Keep edge and grip the same every time so results compare.</p>
-<div class="field"><span class="lab">Edge</span><div class="chips" id="g-edge"></div></div>
-<div class="field"><span class="lab">Grip</span><div class="chips" id="g-grip"></div></div>
-<div class="field"><span class="lab">Hands</span><div class="chips" id="g-hand"></div></div>
-<div class="steps" id="g-steps"></div>
-<p class="result" id="g-pct"></p>
-<button class="save" id="g-save">Save test</button>
-<h2>Progress</h2>
-<div class="card"><svg id="g-chart" height="190" role="img" aria-label="Finger strength over time"></svg><p class="hint" id="g-cap"></p></div>
-<ul class="list" id="l-hang"></ul>
+ <h2>Strength test</h2>
+ <p class="hint">10 s on the same edge and grip, with the most weight you can hold.</p>
+ <div class="field"><span class="lab">Edge</span><div class="chips" id="g-edge"></div></div>
+ <div class="field"><span class="lab">Grip</span><div class="chips" id="g-grip"></div></div>
+ <div class="field"><span class="lab">Hands</span><div class="chips" id="g-hand"></div></div>
+ <div class="steps" id="g-steps"></div>
+ <p class="result" id="g-pct"></p>
+ <button class="save" id="g-save">Save test</button>
+ <h2>Progress</h2>
+ <div class="card"><svg id="g-chart" class="chart" height="170" role="img" aria-label="Finger strength over time"></svg><p class="hint" id="g-cap"></p></div>
+ <ul class="list" id="l-hang"></ul>
 </section>
 
 <!-- TRAIN -->
 <section id="v-train" hidden>
-<h2>Off-wall training</h2>
-<div class="field"><span class="lab">When</span><div class="chips" id="o-when"></div></div>
-<div class="field"><span class="lab">Pick a session to start from</span><div class="chips" id="o-tpl"></div></div>
-<div id="o-rows" class="exrows"></div>
-<button class="ghost small" id="o-add">+ Add exercise</button>
-<div class="field"><span class="lab">How long</span><div class="chips" id="o-min"></div></div>
-<div class="field"><span class="lab">Effort <b id="o-rpe-v">6</b> <span id="o-rpe-w" class="mut">hard</span></span><input type="range" id="o-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
-<button class="save" id="o-save">Save session</button>
-<h2>Recent</h2><ul class="list" id="l-train"></ul>
+ <div class="field"><span class="lab">When</span><div class="chips" id="o-when"></div></div>
+ <div class="field"><span class="lab">Start from</span><div class="chips" id="o-tpl"></div></div>
+ <div id="o-rows" class="exrows"></div>
+ <button class="ghost small" id="o-add">+ Exercise</button>
+ <div class="field"><span class="lab">Duration</span><div class="chips" id="o-min"></div></div>
+ <div class="field"><span class="lab">Effort <b id="o-rpe-v">6</b> <span id="o-rpe-w" class="mut">hard</span></span><input type="range" id="o-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
+ <button class="save" id="o-save">Save session</button>
+ <h2>Recent</h2><ul class="list" id="l-train"></ul>
 </section>
 
 <!-- FOOD -->
 <section id="v-food" hidden>
-<div class="macros" id="f-macros"></div>
-<div class="field"><label class="lab" for="f-q">Search food (English or Bangla in English letters)</label>
-<input id="f-q" type="search" placeholder="bhat, doi, ilish, dal, dim…" autocomplete="off"></div>
-<ul class="list results" id="f-res"></ul>
-<div id="f-pick" class="card" hidden>
-<h3 id="f-name"></h3><p class="hint" id="f-per"></p>
-<div class="field"><span class="lab">How much (grams)</span><div class="chips" id="f-g"></div></div>
-<div class="field"><span class="lab">Meal</span><div class="chips" id="f-meal"></div></div>
-<p class="result" id="f-calc"></p>
-<div class="row2"><button class="save" id="f-add">Add</button><button class="ghost" id="f-x">Cancel</button></div>
-</div>
-<h2>Today</h2><ul class="list" id="l-food"></ul>
-<h2>My dishes</h2>
-<p class="hint">Bangladesh's food table has few cooked curries. Build a dish once from its ingredients for one plate (for example rui 100 g, soybean oil 10 g, onion 30 g) and it appears in search.</p>
-<button class="ghost small" id="d-new">+ New dish</button>
-<div id="d-ed" class="card" hidden>
-<div class="field"><label class="lab" for="d-name">Dish name</label><input id="d-name" placeholder="Rui macher jhol, my plate"></div>
-<div class="field"><label class="lab" for="d-q">Add ingredient</label><input id="d-q" type="search" placeholder="search ingredient" autocomplete="off"></div>
-<ul class="list results" id="d-res"></ul>
-<ul class="list" id="d-ing"></ul>
-<p class="result" id="d-tot"></p>
-<div class="row2"><button class="save" id="d-save">Save dish</button><button class="ghost" id="d-x">Cancel</button></div>
-</div>
-<ul class="list" id="l-dish"></ul>
-<p class="hint">Food values: Food Composition Table for Bangladesh, 1st edition, June 2013 (Institute of Nutrition and Food Science, University of Dhaka), per 100 g edible portion.</p>
+ <div class="macros" id="f-macros"></div>
+ <div class="field"><div class="chips" id="f-meal"></div></div>
+ <div class="addrow">
+  <label class="pri camera" for="f-photo"><svg aria-hidden="true"><use href="#i-cam"/></svg>Photo<input type="file" id="f-photo" accept="image/*" capture="environment" hidden></label>
+  <input id="f-q" type="search" placeholder="or search: bhat, doi, ilish…" autocomplete="off" aria-label="Search food">
+ </div>
+ <ul class="list results" id="f-res"></ul>
+
+ <div id="f-scan" class="card scan" hidden>
+  <div class="scanimg"><img id="f-img" alt="Your meal photo"><div class="scanline" id="f-scanline"></div></div>
+  <p class="hint" id="f-scanst"></p>
+  <div id="f-items"></div>
+  <p class="tot" id="f-scantot"></p>
+  <div class="row2" id="f-scanbtns" hidden><button class="save" id="f-scanadd">Add</button><button class="ghost" id="f-scanx">Cancel</button></div>
+ </div>
+
+ <div id="f-pick" class="card" hidden>
+  <h3 id="f-name"></h3><p class="hint" id="f-per"></p>
+  <div class="field"><div class="chips" id="f-g"></div></div>
+  <p class="result" id="f-calc"></p>
+  <div class="row2"><button class="save" id="f-add">Add</button><button class="ghost" id="f-x">Cancel</button></div>
+ </div>
+ <h2>Today</h2><ul class="list" id="l-food"></ul>
+ <details class="more">
+  <summary>My dishes</summary>
+  <p class="hint">Build a plate once from table ingredients; it then shows in search.</p>
+  <button class="ghost small" id="d-new">+ New dish</button>
+  <div id="d-ed" class="card" hidden>
+   <div class="field"><label class="lab" for="d-name">Name</label><input id="d-name" placeholder="Rui macher jhol, my plate"></div>
+   <div class="field"><label class="lab" for="d-q">Add ingredient</label><input id="d-q" type="search" placeholder="search" autocomplete="off"></div>
+   <ul class="list results" id="d-res"></ul>
+   <ul class="list" id="d-ing"></ul>
+   <p class="result" id="d-tot"></p>
+   <div class="row2"><button class="save" id="d-save">Save dish</button><button class="ghost" id="d-x">Cancel</button></div>
+  </div>
+  <ul class="list" id="l-dish"></ul>
+ </details>
+ <p class="hint src">Values: Food Composition Table for Bangladesh, 2013 (INFS, University of Dhaka), per 100 g.</p>
 </section>
 
 <!-- MOVE -->
 <section id="v-move" hidden>
-<h2>Check your movement</h2>
-<p class="hint">Point your phone at the wall from 3–5 m away with your whole body in view. Tracking runs on your phone; nothing is uploaded.</p>
-<div class="row2"><button class="big pri" id="m-live">Live camera</button><label class="big ghost filebtn">Choose a video<input type="file" id="m-file" accept="video/*" hidden></label></div>
-<p id="m-st" class="hint"></p>
-<div class="stage" id="m-stage" hidden><video id="m-vid" playsinline muted></video><canvas id="m-cv"></canvas>
-<div class="live" id="m-live-v"></div></div>
-<div class="row2" id="m-ctl" hidden><button class="save" id="m-stop">Stop and see summary</button></div>
-<div id="m-res" class="card" hidden>
-<h3>What the tracking saw</h3><div class="bars" id="m-bars"></div>
-<p class="hint">Straight arms on easier moves save energy; open hips (close to the wall) keep weight on your feet. Angles are 2-D from one camera: treat them as a guide.</p>
-<div class="field"><label class="lab" for="m-what">What were you trying?</label><input id="m-what" placeholder="heel hook then reach left"></div>
-<button class="save" id="m-save">Save</button>
-</div>
-<h2>Saved</h2><ul class="list" id="l-move"></ul>
+ <p class="hint">Film from 3–5 m with your whole body in view. Tracking runs on your phone.</p>
+ <div class="row2"><button class="pri" id="m-live">Live camera</button><label class="ghost filebtn btnlike">Choose video<input type="file" id="m-file" accept="video/*" hidden></label></div>
+ <p id="m-st" class="hint"></p>
+ <div class="stage" id="m-stage" hidden><video id="m-vid" playsinline muted></video><canvas id="m-cv"></canvas>
+ <div class="live" id="m-live-v"></div></div>
+ <div class="row2" id="m-ctl" hidden><button class="save" id="m-stop">Stop and see summary</button></div>
+ <div id="m-res" class="card" hidden>
+  <h3>What the tracker saw</h3><div class="bars" id="m-bars"></div>
+  <p class="hint">Straight arms save energy; open hips keep weight on your feet. 2-D angles: a guide, not a verdict.</p>
+  <div class="field"><label class="lab" for="m-what">What were you trying?</label><input id="m-what" placeholder="heel hook, reach left"></div>
+  <button class="save" id="m-save">Save</button>
+ </div>
+ <h2>Saved</h2><ul class="list" id="l-move"></ul>
 </section>
 
 <!-- SETTINGS -->
 <section id="v-set" hidden>
-<h2>You</h2>
-<div class="steps" id="s-steps"></div>
-<div class="field"><span class="lab">Goal grade</span><div class="chips grades" id="s-goal"></div></div>
-<h2>Sync between devices</h2>
-<p class="hint" id="sy-st">Not connected. Your log is saved on this phone.</p>
-<div id="sy-cfg">
-<div class="field"><label class="lab" for="sy-url">Supabase project URL</label><input id="sy-url" inputmode="url" autocomplete="off" placeholder="https://xxxx.supabase.co"></div>
-<div class="field"><label class="lab" for="sy-key">Supabase publishable key</label><input id="sy-key" autocomplete="off" placeholder="sb_publishable_…"></div>
-</div>
-<div id="sy-auth">
-<div class="field"><label class="lab" for="sy-email">Email</label><input id="sy-email" type="email" autocomplete="username"></div>
-<div class="field"><label class="lab" for="sy-pw">Password</label><input id="sy-pw" type="password" autocomplete="current-password"></div>
-<div class="row2"><button class="save" id="sy-in">Sign in</button><button class="ghost" id="sy-up">Create account</button></div>
-</div>
-<button class="ghost small" id="sy-out" hidden>Sign out</button>
-<h2>Backup</h2>
-<div class="row2"><button class="ghost" id="b-exp">Download backup</button><label class="ghost filebtn btnlike">Restore backup<input type="file" id="b-imp" accept="application/json" hidden></label></div>
-<p class="hint" id="b-st"></p>
+ <h2>You</h2>
+ <div class="steps" id="s-steps"></div>
+ <div class="field"><span class="lab">Goal grade</span><div class="chips grades" id="s-goal"></div></div>
+ <h2>Sync</h2>
+ <p class="hint" id="sy-st">Not connected. Your log is saved on this phone.</p>
+ <div id="sy-cfg">
+  <div class="field"><label class="lab" for="sy-url">Supabase project URL</label><input id="sy-url" inputmode="url" autocomplete="off" placeholder="https://xxxx.supabase.co"></div>
+  <div class="field"><label class="lab" for="sy-key">Supabase publishable key</label><input id="sy-key" autocomplete="off" placeholder="sb_publishable_…"></div>
+ </div>
+ <div id="sy-auth">
+  <div class="field"><label class="lab" for="sy-email">Email</label><input id="sy-email" type="email" autocomplete="username"></div>
+  <div class="field"><label class="lab" for="sy-pw">Password</label><input id="sy-pw" type="password" autocomplete="current-password"></div>
+  <div class="row2"><button class="save" id="sy-in">Sign in</button><button class="ghost" id="sy-up">Create account</button></div>
+ </div>
+ <button class="ghost small" id="sy-out" hidden>Sign out</button>
+ <h2>Backup</h2>
+ <div class="row2"><button class="ghost" id="b-exp">Download</button><label class="ghost filebtn btnlike">Restore<input type="file" id="b-imp" accept="application/json" hidden></label></div>
+ <p class="hint" id="b-st"></p>
 </section>
 </main>
 
 <nav id="tabs" aria-label="Sections">
-<a href="#home" data-v="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Home</a>
-<a href="#climb" data-v="climb"><svg viewBox="0 0 24 24"><path d="M3 20 9 8l4 6 3-4 5 10z"/></svg>Climb</a>
-<a href="#hang" data-v="hang"><svg viewBox="0 0 24 24"><path d="M3 5h18v4H3zM7 9v6M12 9v8M17 9v6"/></svg>Fingers</a>
-<a href="#train" data-v="train"><svg viewBox="0 0 24 24"><path d="M2 10h3v4H2zM19 10h3v4h-3zM5 8h3v8H5zM16 8h3v8h-3zM8 11h8v2H8z"/></svg>Train</a>
-<a href="#food" data-v="food"><svg viewBox="0 0 24 24"><path d="M3 12h18a9 9 0 0 1-18 0ZM8 8c0-2 2-2 2-4M13 8c0-2 2-2 2-4"/></svg>Food</a>
-<a href="#move" data-v="move"><svg viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="M12 7v6l-4 7M12 13l4 7M6 9l6-1 6 1"/></svg>Move</a>
+ <a href="#home" data-v="home"><svg viewBox="0 0 24 24"><path d="M4 11 12 5l8 6v8h-5v-5H9v5H4z"/></svg>Home</a>
+ <a href="#climb" data-v="climb"><svg viewBox="0 0 24 24"><path d="M3 19c1-6 4-11 9-12s8 4 9 12z"/><circle cx="11" cy="12" r="1"/><circle cx="15" cy="10" r="1"/></svg>Climb</a>
+ <a href="#hang" data-v="hang"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="5" rx="2"/><path d="M9 10v8M12 10v9M15 10v8"/></svg>Fingers</a>
+ <a href="#train" data-v="train"><svg viewBox="0 0 24 24"><path d="M9 8a3 3 0 0 1 6 0"/><circle cx="12" cy="14" r="6"/></svg>Train</a>
+ <a href="#food" data-v="food"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="15" rx="9" ry="4"/><path d="M7 14c1-4 9-4 10 0"/></svg>Food</a>
+ <a href="#move" data-v="move"><svg viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="M12 7v6l-4 7M12 13l4 7M6 8l6 1 6-1"/></svg>Move</a>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="app.js"></script>

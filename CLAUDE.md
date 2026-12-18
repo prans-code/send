@@ -8,4 +8,3 @@
 - 19 Dec 2026: line-art redesign live; meal photo -> /api/food (Gemini picks FCTB codes + grams, app computes macros). Needs GEMINI_API_KEY in Vercel env (user adds), then redeploy.
 - Next: user adds Gemini key; pastes Supabase URL + publishable key in Settings; tests sync, photo and live camera on iPhone.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.
-- Later: photo food recognition (needs a vision AI service; v1 on Claude artifact used Claude).

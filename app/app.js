@@ -359,12 +359,15 @@ const showS = steppers($('s-steps'), [
   { id: 'skc', label: 'Calories target (kcal)', get: () => +db.me.kcal || 0, set: v => setMe({ kcal: v }), step: 50, min: 0 },
 ]);
 chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }));
-$('sy-url').value = localStorage.getItem('send.sb.url') || ''; $('sy-key').value = localStorage.getItem('send.sb.key') || '';
+// Your own Supabase project. The publishable key is meant to be public: your rows are protected by sign-in and row-level security.
+const SB = { url: 'https://wskrqayrfneuoefqdtzm.supabase.co', key: 'sb_publishable_32pbfxmavrDHq6HWzQQHdA_OL9VpXRF' };
+try { localStorage.setItem('send.sb.url', SB.url); localStorage.setItem('send.sb.key', SB.key); } catch { }
+$('sy-url').value = SB.url; $('sy-key').value = SB.key;
 function cfg() { const u = $('sy-url').value.trim(), k = $('sy-key').value.trim(); try { localStorage.setItem('send.sb.url', u); localStorage.setItem('send.sb.key', k); } catch { } return { url: u, key: k }; }
 $('sy-in').onclick = () => signIn(cfg(), $('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(e => toast(e.message));
 $('sy-up').onclick = () => signUp(cfg(), $('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(e => toast(e.message));
 $('sy-out').onclick = () => signOut().then(() => { toast('Signed out'); drawSync(); });
-export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-cfg').hidden = s.signedIn; $('sy-auth').hidden = s.signedIn; $('sy-out').hidden = !s.signedIn; }
+export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-cfg').hidden = true; $('sy-auth').hidden = s.signedIn; $('sy-out').hidden = !s.signedIn; }
 $('b-exp').onclick = () => { const b = new Blob([JSON.stringify({ app: 'send', v: 2, exported: new Date().toISOString(), items: db.items.filter(x => !x.deleted), me: db.me }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'send-backup-' + today() + '.json'; a.click(); localStorage.setItem('send.backupAt', Date.now()); drawData(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 $('b-imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (d.app !== 'send') throw new Error('not a Send backup'); let n = 0; for (const it of d.items || []) { if (!db.items.some(x => x.id === it.id)) { db.items.push({ ...it, dirty: true }); n++; } } Object.assign(db.me, d.me || {}); saveLocal(); pushSoon(); render(); $('b-st').textContent = `Restored ${n} entries.`; } catch (er) { $('b-st').textContent = 'Could not restore: ' + er.message; } e.target.value = ''; };
 

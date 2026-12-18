@@ -6,7 +6,7 @@
 // Set in Vercel > Project > Settings > Environment Variables (never in code):
 //   GEMINI_API_KEY  a free key from Google AI Studio (preferred)
 //   GEMINI_MODEL    optional, default "gemini-flash-latest"
-// Without GEMINI_API_KEY it tries Vercel AI Gateway with this deployment's own OIDC token (AI_MODEL optional).
+// (Vercel AI Gateway was tried: its free credit needs a credit card on the account, so it is not used.)
 
 let CATALOG = null;
 async function catalog(origin) {
@@ -52,17 +52,6 @@ async function askGemini(key, prompt, b64) {
   throw new Error(last);
 }
 
-async function askGateway(token, prompt, dataUrl) {
-  const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
-    body: JSON.stringify({ model: process.env.AI_MODEL || 'google/gemini-2.5-flash', temperature: 0.2, response_format: { type: 'json_object' },
-      messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: dataUrl } }] }] }),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error?.message || j.error?.type || 'AI Gateway error ' + r.status);
-  return j.choices?.[0]?.message?.content || '';
-}
-
 export async function POST(request) {
   const origin = new URL(request.url).origin, from = request.headers.get('origin');
   if (from && from !== origin) return json(403, { error: 'Not allowed.' });
@@ -73,11 +62,9 @@ export async function POST(request) {
 
   try {
     const cat = await catalog(origin), prompt = PROMPT(cat.text);
-    const key = process.env.GEMINI_API_KEY, token = request.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN;
-    let text;
-    if (key) text = await askGemini(key, prompt, m[1]);
-    else if (token) text = await askGateway(token, prompt, body.image);
-    else return json(503, { error: 'Photo recognition is not set up yet (no AI key on the server).' });
+    const key = process.env.GEMINI_API_KEY;
+    if (!key) return json(503, { error: 'Photo recognition is not switched on yet. Use search for now.' });
+    const text = await askGemini(key, prompt, m[1]);
 
     let out; try { out = JSON.parse(text.replace(/^```(json)?|```$/g, '').trim()); } catch { return json(502, { error: 'The AI answer could not be read. Try again.' }); }
     const items = (Array.isArray(out.items) ? out.items : []).slice(0, 8).map(d => ({

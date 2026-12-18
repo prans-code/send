@@ -3,7 +3,7 @@ const VER = '0.10.14';
 const LIB = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const $ = id => document.getElementById(id);
-let lm = null, stream = null, raf = 0, rows = [], running = false;
+let lm = null, stream = null, raf = 0, rows = [], running = false, thumbs = [];
 
 async function landmarker() {
   if (lm) return lm;
@@ -33,13 +33,15 @@ function frame(v, cv, t) {
   const mid = (a, b) => ({ x: (P(a).x + P(b).x) / 2, y: (P(a).y + P(b).y) / 2 });
   if (vis(23) && vis(24) && vis(11) && vis(12)) { row.hip = mid(23, 24); const sh = mid(11, 12); row.torso = Math.hypot(sh.x - row.hip.x, sh.y - row.hip.y); }
   const ak = [27, 28].filter(vis).map(i => P(i).y); row.ank = ak.length ? ak.reduce((a, b) => a + b, 0) / ak.length : null;
+  // a small snapshot about once a second, for the timeline of key moments
+  if (!thumbs.length || t - thumbs.at(-1).t >= 1000) { const c = document.createElement('canvas'), k = 180 / cv.width; c.width = 180; c.height = Math.round(cv.height * k); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); thumbs.push({ t, url: c.toDataURL('image/jpeg', .7) }); }
   rows.push(row);
   for (const k of ['le', 're']) if (row[k] != null) { const [, b] = J[k]; cx.fillStyle = row[k] > 155 ? '#3ddc84' : '#c8452e'; cx.beginPath(); cx.arc(P(b).x, P(b).y, cx.lineWidth * 2.2, 0, 7); cx.fill(); }
   const f = x => x == null ? '–' : Math.round(x) + '°';
   $('m-live-v').innerHTML = `<span>Elbows ${f(row.le)} / ${f(row.re)}</span><span>Hips ${f(row.lh)} / ${f(row.rh)}</span><span>Knees ${f(row.lk)} / ${f(row.rk)}</span>`;
 }
 
-function prep() { rows = []; $('m-res').hidden = true; $('m-stage').hidden = false; $('m-ctl').hidden = false; }
+function prep() { rows = []; thumbs = []; $('m-res').hidden = true; $('m-stage').hidden = false; $('m-ctl').hidden = false; }
 
 export async function startLive() {
   stopAll(); prep();
@@ -147,9 +149,30 @@ function analyse(all) {
     ups.push({ legs: dK >= dE, dK, dE, rise });
   }
   const legUps = ups.filter(u => u.legs).length;
+  // key moments, in video time
+  const T0 = W[0].t / 1000, ts = h => h.r.t / 1000;
+  const tort = (i, j) => { let l = 0; for (let k = i + 1; k <= j; k++) if (!H[k].gap) l += Math.hypot(H[k].x - H[k - 1].x, H[k].y - H[k - 1].y); const d = Math.hypot(H[j].x - H[i].x, H[j].y - H[i].y); return { l: l / torso, ratio: l / Math.max(d, torso * .3) }; };
+  const segs = []; for (let k = 0; k < edges.length - 1; k++) { const a = edges[k], b = edges[k + 1]; if (b - a >= 3 && ts(H[b]) - ts(H[a]) >= 1) segs.push({ a, b, ...tort(a, b) }); }
+  const moments = [{ t: ts(H[0]), kind: 'info', key: 'start' }];
+  stops.forEach((st, k) => moments.push({ t: ts(H[st.a]), kind: stopArms[k] == null ? 'info' : stopArms[k] >= 150 ? 'ok' : 'fix', key: 'stop', d: st.d, arms: stopArms[k] }));
+  let u = 0; for (let k = 0; k < edges.length - 1; k++) { const s0 = edges[k], s1 = edges[k + 1]; if (s1 - s0 < 2 || (H[s0].y - H[s1].y) / torso < .25) continue; const up = ups[u++]; if (up && !up.legs) moments.push({ t: ts(H[s0]), kind: 'fix', key: 'armpull' }); }
+  const moving = segs.filter(x => x.l > .5);
+  if (moving.length >= 2) {
+    const worst = moving.reduce((a, b) => b.ratio > a.ratio ? b : a), best = moving.reduce((a, b) => b.ratio < a.ratio ? b : a);
+    if (worst.ratio > 1.6) moments.push({ t: ts(H[worst.a]), end: ts(H[worst.b]), kind: 'fix', key: 'crux' });
+    if (best !== worst && best.ratio < 1.4) moments.push({ t: ts(H[best.a]), end: ts(H[best.b]), kind: 'ok', key: 'clean' });
+  }
+  moments.push({ t: ts(H.at(-1)), kind: 'info', key: 'end' });
+  moments.sort((a, b) => a.t - b.t);
+  // one-line verdict: each third of the climb
+  const third = k => { const t0 = H[0].t + dur * k / 3, t1 = t0 + dur / 3, idx = H.map((h, i) => i).filter(i => H[i].t >= t0 && H[i].t <= t1); if (idx.length < 3) return null;
+    const st = stops.reduce((s, x) => s + Math.max(0, Math.min(t1, H[x.b].t) - Math.max(t0, H[x.a].t)), 0) / (t1 - t0), r = tort(idx[0], idx.at(-1)).ratio;
+    return st > .45 ? 'hesitant' : r > 1.8 ? 'searching' : st < .15 && r < 1.4 ? 'flowing' : 'steady'; };
+  const verdict = [third(0), third(1), third(2)];
+  thumbs.forEach(x => x.s = x.t / 1000);
   const save = { climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
     longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps };
-  return { save, H, stops, torso };
+  return { save, H, stops, torso, moments, verdict, thumbs };
 }
 function drawPath(cv, res) {
   const cx = cv.getContext('2d'), { H, stops, torso } = res;

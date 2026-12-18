@@ -8,4 +8,6 @@
 - 19 Dec 2026: line-art redesign live; meal photo -> /api/food (Gemini picks FCTB codes + grams, app computes macros). GEMINI_API_KEY set; tested live on 2 Commons photos (fish curry, khichuri): correct dishes, 30-45 s; falls back across free models when busy.
 - Next: user pastes Supabase URL + publishable key in Settings; tests sync, photo and live camera on iPhone.
 - Move screen coaching (app/coach.js): hip-path flow score (GIE), stops, straight arms at stops, legs vs arms on upward moves; sources checked on PubMed 19 Dec 2026 and cited in coach.js. Flow compares only tries with the same problem name. Tested on a Commons V3 video, not on the user's own.
+- Readiness (app/readiness.js): 5-tap daily check-in + session-RPE load -> score, plan; bands are the app's own (no validated climber score). ACWR not used as injury predictor. Move coaching now has verdict + timeline with snapshots; research in a collapsed section.
+- Asked for next: Strava / Apple Health import (Apple Health has no web API; Strava needs the user's own API app).
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

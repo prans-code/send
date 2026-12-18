@@ -78,6 +78,7 @@
 <!-- HOME -->
 <section id="v-home">
  <svg class="art hero" viewBox="0 0 320 150" aria-hidden="true"><use href="#art-home"/></svg>
+ <div class="card ready" id="r-card"></div>
  <div class="tiles">
   <button class="tile" data-go="climb"><span>Hardest · 30 days</span><b id="h-hard">–</b><small id="h-hard2">log a session</small></button>
   <button class="tile" data-go="hang"><span>Fingers</span><b id="h-max">–</b><small>best % bodyweight</small></button>
@@ -92,7 +93,7 @@
  </div>
  <h2>Two weeks</h2>
  <svg id="h-chart" class="chart" height="120" role="img" aria-label="Daily training load, last 14 days"></svg>
- <p class="hint"><i class="dot hot"></i> a jump above 1.5× your recent average, a common finger-injury warning.</p>
+ <p class="hint"><i class="dot hot"></i> a day above 1.5× your recent average. Context only: no load ratio predicts injury reliably.</p>
 </section>
 
 <!-- CLIMB -->
@@ -194,8 +195,8 @@
  <div class="live" id="m-live-v"></div></div>
  <div class="row2" id="m-ctl" hidden><button class="save" id="m-stop">Stop and see summary</button></div>
  <div id="m-res" class="card" hidden>
-  <h3>Your climb</h3><p class="hint" id="m-sum"></p>
-  <ul class="coach" id="m-coach"></ul>
+  <h3>Your climb</h3><p class="verdict" id="m-sum"></p>
+  <div id="m-coach"></div>
   <details class="more"><summary>Numbers</summary><div class="bars" id="m-bars"></div>
    <p class="hint">2-D angles from one camera, so treat them as a guide.</p></details>
   <div class="field"><label class="lab" for="m-what">Problem name <span class="mut">same name = compare tries</span></label><input id="m-what" placeholder="blue V3, cave wall" list="m-names"><datalist id="m-names"></datalist></div>

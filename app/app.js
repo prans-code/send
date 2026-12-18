@@ -296,14 +296,15 @@ $('q-photo').onclick = () => { location.hash = 'food'; $('f-photo').click(); };
 $('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
 $('m-file').onchange = e => { const f = e.target.files[0]; if (f) import('./pose.js').then(m => m.runVideo(f)).catch(er => $('m-st').textContent = 'Could not start tracking: ' + er.message); e.target.value = ''; };
 $('m-stop').onclick = () => import('./pose.js').then(m => m.finish());
+let poseRes = null;
 async function drawCoach() {
   const s = window.__poseSummary; if (!s) return;
   const { coach } = await import('./coach.js'), name = $('m-what').value.trim(), key = name.toLowerCase();
   const hist = key ? live('move').filter(x => x.gie != null && (x.what || '').trim().toLowerCase() === key).sort((a, b) => b.upd - a.upd) : [];
-  $('m-sum').textContent = s.climbSec ? `${s.climbSec} s on the wall. The line on the video is the path of your hips; circles are where you stopped.` : '';
-  $('m-coach').innerHTML = coach(s, hist, name);
+  const c = coach(poseRes, s, hist, name);
+  $('m-sum').textContent = c.head; $('m-coach').innerHTML = c.html;
 }
-addEventListener('send:coach', drawCoach);
+addEventListener('send:coach', e => { poseRes = e.detail; drawCoach(); });
 $('m-what').addEventListener('input', () => { clearTimeout(drawCoach.h); drawCoach.h = setTimeout(drawCoach, 400); });
 $('m-save').onclick = () => { const s = window.__poseSummary; if (!s) return; put({ kind: 'move', day: today(), what: $('m-what').value.trim(), ...s }); $('m-res').hidden = true; $('m-what').value = ''; toast('Saved'); };
 
@@ -322,6 +323,37 @@ $('sy-out').onclick = () => signOut().then(() => { toast('Signed out'); drawSync
 export function drawSync() { const s = syncState(); $('sy-st').textContent = s.text; $('sy-cfg').hidden = s.signedIn; $('sy-auth').hidden = s.signedIn; $('sy-out').hidden = !s.signedIn; }
 $('b-exp').onclick = () => { const b = new Blob([JSON.stringify({ app: 'send', v: 2, exported: new Date().toISOString(), items: db.items.filter(x => !x.deleted), me: db.me }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'send-backup-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 $('b-imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (d.app !== 'send') throw new Error('not a Send backup'); let n = 0; for (const it of d.items || []) { if (!db.items.some(x => x.id === it.id)) { db.items.push({ ...it, dirty: true }); n++; } } Object.assign(db.me, d.me || {}); saveLocal(); pushSoon(); render(); $('b-st').textContent = `Restored ${n} entries.`; } catch (er) { $('b-st').textContent = 'Could not restore: ' + er.message; } e.target.value = ''; };
+
+/* ================= READINESS ================= */
+import { ITEMS, readiness, RESEARCH as R_RESEARCH } from './readiness.js';
+const CK = {}; let ckEdit = false;
+function drawReady() {
+  const t = today(), checks = live('check'), check = checks.find(c => c.day === t);
+  if (!check || ckEdit) {
+    if (check && !Object.keys(CK).length) ITEMS.forEach(([k]) => CK[k] = check[k]);
+    $('r-card').innerHTML = `<h3>How do you feel today?</h3><p class="hint">Five taps. It sets today's plan.</p>` +
+      ITEMS.map(([k, label, words]) => `<div class="ck"><span>${label}</span><div class="chips" data-ck="${k}">${words.map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${CK[k] == i + 1}">${w}</button>`).join('')}</div></div>`).join('') +
+      `<button class="save" id="r-save">See today's plan</button>`;
+    return;
+  }
+  const sessions = [...live('climb'), ...live('train')];
+  const r = readiness({ check, checks, sessions, today: t, dayAdd });
+  const C = 2 * Math.PI * 30;
+  $('r-card').innerHTML = `<div class="rhead"><svg viewBox="0 0 72 72" class="rring ${r.band}" aria-hidden="true"><circle cx="36" cy="36" r="30" class="tr"/><circle cx="36" cy="36" r="30" class="pr" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - r.score / 100}"/><text x="36" y="42" text-anchor="middle">${r.score}</text></svg>
+    <div><span class="lab mut">Readiness today</span><h3>${esc(r.title)}</h3><p class="hint">${esc(r.why.join(' '))}</p></div></div>
+    <ul class="plan">${r.plan.map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span>›</span>' : ''}</li>`).join('')}</ul>
+    <button class="ghost small" id="r-edit">Change check-in</button>${R_RESEARCH}`;
+}
+$('r-card').addEventListener('click', e => {
+  const b = e.target.closest('[data-ck] button');
+  if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+  if (e.target.closest('#r-save')) {
+    if (ITEMS.some(([k]) => !CK[k])) { toast('Tap one answer on each line'); return; }
+    const old = live('check').find(c => c.day === today());
+    ckEdit = false; put({ ...(old || {}), kind: 'check', day: today(), ...CK }); Object.keys(CK).forEach(k => delete CK[k]); return;
+  }
+  if (e.target.closest('#r-edit')) { ckEdit = true; drawReady(); }
+});
 
 /* ================= RENDER ================= */
 function drawDays(days, mx, hot) {
@@ -367,7 +399,7 @@ export function render() {
   $('l-dish').innerHTML = live('dish').map(x => li(x, esc(x.name), `${x.ing.map(i => esc(i.en.split(',')[0]) + ' ' + i.g + ' g').join(', ')} · ${round(x.kcal)} kcal, P ${round(x.protein, 1)}`)).join('');
   $('m-names').innerHTML = [...new Set(live('move').map(x => x.what).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
-  showS?.(); showG?.(); showPct(); drawHang(); drawSync();
+  drawReady(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
 
 loadLocal(); route(); render();

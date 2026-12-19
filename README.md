@@ -9,7 +9,7 @@ A free, phone-first training app for boulderers. It lives on your Home Screen, w
 - **Climb log**: sessions, sends by grade, effort, and your hardest grade over 30 days.
 - **Fingers**: hangboard timer with sound cues (finished sessions are saved and count towards finger load), max-hang tests and a strength chart as % of bodyweight.
 - **Train**: off-wall sessions, plus workouts imported from Apple Health. Effort comes from heart rate where possible, and watch-tracked climbing goes to the Climb log.
-- **Food**: macros from the Food Composition Table for Bangladesh (2013). You can photograph a meal: an AI picks the dishes and portions, and Send works out the numbers from the table.
+- **Food**: macros from the Food Composition Table for Bangladesh (2013). You can photograph a meal: an AI picks the dishes and portions, and Send works out the numbers from the table. It remembers your usual servings, stops raw rice or lentils being counted as cooked, limits oil per meal, lets you say how much you ate, and learns which foods the photo over- or underestimates for you.
 - **Move**: film a climb, and on-device pose tracking gives feedback on hip path, stops, straight arms and leg drive. You can compare a try with a reference climber and ask for an AI breakdown.
 
 The scoring rules cite their research inside the app ("How this works"). Where no validated rule exists for climbers, the app says the rule is its own.
@@ -49,6 +49,7 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 | `app/config.js` | Supabase URL and publishable key |
 | `app/readiness.js`, `app/fingers.js` | Readiness scores, finger load model and learning, with cited research |
 | `app/sw.js` | Offline copy, so the app opens on a bad connection |
+| `app/portions.js` | Photo portion fixes and learning from your gram corrections |
 | `app/data/fctb.json` | 380 foods from the Food Composition Table for Bangladesh |
 | `api/` | Vercel functions: `food.js` (meal photo), `climb.js` (AI breakdown), `strava.js` |
 | `supabase/schema.sql` | The sync table, with row-level security |

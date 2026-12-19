@@ -20,17 +20,21 @@ async function catalog(origin) {
   return CATALOG;
 }
 
-const PROMPT = cat => `You look at a photo of a meal, usually Bangladeshi home or restaurant food, and estimate what was served.
+const PROMPT = (cat, hints) => `You look at a photo of a meal, usually Bangladeshi home or restaurant food, and estimate what was served.
 For each separate dish or food on the plate:
 - name: short English name, e.g. "Chicken curry", "Plain rice", "Masoor dal"
 - bn: the Bangla name in English letters, e.g. "Murgir torkari", "Bhat", "Masoor dal"
 - confidence: "high", "medium" or "low"
 - parts: the ingredients as eaten, chosen ONLY from the catalogue below by its code, each with estimated grams ("g").
 Rules:
-- Use only codes that appear in the catalogue. Never invent a code. Pick the closest match (cooked/boiled forms for rice and lentils when available).
-- Curries and bhuna: split into the main item (meat or fish edible portion, raw weight) + cooking oil + onion + other visible vegetables, in typical Bangladeshi home proportions (oil often 8-15 g per serving).
-- Estimate grams from visual size: a full dinner plate is about 26 cm; a heaped plate of rice is about 250-350 g cooked; a bowl of dal about 150-200 g; one egg about 50 g edible.
-- Include only food that is clearly visible. If it is not food, return no items.
+- Use only codes that appear in the catalogue. Never invent a code. Rice and lentils: always the boiled form, never raw grain.
+- Curries and bhuna: split into the main item + cooking oil + onion + other visible vegetables.
+- Meat and fish: grams of the edible part only (no bones, no skin you would leave), as the raw weight before cooking. Cooked meat looks smaller than raw, so do not inflate it twice.
+- Oil: count only the oil that is eaten with the food, not oil left in gravy on the plate. Dry foods (rice, ruti, boiled egg, salad, fruit) have no oil.
+- Estimate grams from what is actually visible: its area and height on the plate. A full dinner plate is about 26 cm across; one egg is about 50 g edible. Do not assume a heaped plate unless you see one. When unsure between two sizes, pick the smaller one.
+- Include only food that is clearly visible. If it is not food, return no items.${hints.length ? `
+This person's usual servings (use them as the size reference when a portion looks like their usual one):
+${hints.map(h => `${h.code}|${h.name}: ${h.g} g`).join('\n')}` : ''}
 Return JSON only: {"items":[{"name":"","bn":"","confidence":"","parts":[{"code":"","g":0}]}],"note":"one short sentence if something is uncertain, else empty"}
 
 Catalogue (code|name):
@@ -47,7 +51,11 @@ export async function POST(request) {
   if (m[1].length > 3_000_000) return json(413, { error: 'Photo too large.' });
 
   try {
-    const cat = await catalog(origin), prompt = PROMPT(cat.text);
+    const cat = await catalog(origin);
+    const hints = (Array.isArray(body.servings) ? body.servings : []).slice(0, 20)
+      .filter(h => cat.codes.has(h?.code) && +h.g > 0 && +h.g <= 1500)
+      .map(h => ({ code: h.code, name: String(h.name || '').replace(/[^\w ,()'-]/g, '').slice(0, 40), g: Math.round(+h.g) }));
+    const prompt = PROMPT(cat.text, hints);
     const key = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '').trim();
     if (!key) return json(503, { error: 'Photo recognition is not switched on yet. Use search for now.' });
     const text = await askGemini(key, prompt, [m[1]]);

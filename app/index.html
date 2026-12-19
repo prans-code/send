@@ -172,6 +172,8 @@
  <div id="f-pick" class="card" hidden>
   <h3 id="f-name"></h3><p class="hint" id="f-per"></p>
   <div class="field"><div class="chips" id="f-g"></div></div>
+  <div class="exact"><input id="f-gin" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Exact amount"><span id="f-unit">g</span><button class="ghost small" id="f-keep" type="button">Save as my serving</button></div>
+  <div class="exact" id="f-keepbox" hidden><input id="f-klabel" placeholder="Name, e.g. My plate" maxlength="30" autocomplete="off" aria-label="Serving name"><button class="save small" id="f-ksave" type="button">Save</button></div>
   <p class="result" id="f-calc"></p>
   <div class="row2"><button class="save" id="f-add">Add</button><button class="ghost" id="f-x">Cancel</button></div>
  </div>
@@ -189,6 +191,16 @@
    <div class="row2"><button class="save" id="d-save">Save dish</button><button class="ghost" id="d-x">Cancel</button></div>
   </div>
   <ul class="list" id="l-dish"></ul>
+ </details>
+ <details class="more">
+  <summary>My servings</summary>
+  <p class="hint">Saved from a food's amount screen. They show first next time, and photos use them as the size guide.</p>
+  <ul class="list" id="l-serv"></ul>
+ </details>
+ <details class="more learned">
+  <summary>What Send has learned about your portions</summary>
+  <p class="hint" id="f-learnst"></p>
+  <ul class="facts" id="f-learn"></ul>
  </details>
  <p class="hint src">Values: Food Composition Table for Bangladesh, 2013 (INFS, University of Dhaka), per 100 g.</p>
 </section>

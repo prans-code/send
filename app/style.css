@@ -277,3 +277,15 @@ button.link{background:none;border:0;padding:0;min-height:0;color:var(--ac);font
 .learned .facts b{display:block;font-weight:500}
 .learned .facts small{color:var(--mut)}
 #tm-info .chips.rate{justify-content:center;margin-top:6px}
+
+/* food amounts */
+.exact{display:flex;gap:8px;align-items:center;margin-top:8px}
+.exact input{width:6.5em;min-height:38px;text-align:right}
+.exact #f-klabel{flex:1 1 auto;min-width:0;width:auto;text-align:left}
+.exact .save{flex:none;width:auto;padding:6px 18px}
+.exact .small{margin-top:0}
+.exact span{color:var(--mut);font-size:14px}
+.exact #f-keep{margin-left:auto}
+.part small.adj{display:block;color:var(--mut);font-size:11px}
+.chips.eat{margin-top:8px}
+.chips.eat button{min-height:30px;padding:3px 11px;font-size:13px}

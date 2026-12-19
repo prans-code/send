@@ -4,7 +4,7 @@
 create table if not exists public.entries (
   id       text primary key,
   user_id  uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  kind     text not null,          -- climb, hang, train, food, dish, move, me, check, act
+  kind     text not null,          -- climb, hang, train, food, dish, move, me, check, act, hangs, serving
   upd      bigint not null,        -- last change, milliseconds since 1970
   deleted  boolean not null default false,
   body     jsonb not null default '{}'::jsonb

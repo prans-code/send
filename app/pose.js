@@ -106,7 +106,8 @@ function wrapText(cx, text, x, y, maxW, lh) { const w = String(text).split(' ');
 /* ---------- 3-D angles with a bone-length check ---------- */
 // MediaPipe also gives 3-D points in metres around the hips. Angles from those are less distorted than flat ones when the camera is off to the side.
 // Real bones do not stretch: a limb whose length jumps more than 25% from its own recent median is a tracking glitch, so that frame keeps the flat angle instead.
-let WF = {}, bl = {}, hist = [];
+let WF = {}, bl = {}, hist = [], held = {}, lastDraw = null;
+const HOLD = .5; // seconds a joint (or the whole body) is held in place when the tracker briefly loses it
 const w3 = (i, p, t) => { const f = WF[i] ||= [new OneEuro(), new OneEuro(), new OneEuro()]; return { x: f[0].f(p.x, t), y: f[1].f(p.y, t), z: f[2].f(p.z, t), v: p.visibility ?? 1 }; };
 const ang3 = (a, b, c) => { const u = [a.x - b.x, a.y - b.y, a.z - b.z], w = [c.x - b.x, c.y - b.y, c.z - b.z], d = Math.hypot(...u) * Math.hypot(...w) || 1; return Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / d))) * 180 / Math.PI; };
 function boneBad(n, len) { const a = bl[n] ||= [], m = a.length >= 10 ? med(a) : null, bad = m != null && Math.abs(len / m - 1) > .25; if (!bad) { a.push(len); if (a.length > 90) a.shift(); } return bad; }
@@ -150,9 +151,16 @@ function frame(v, cv, t, kind) {
   detLast = detBase + Math.round(t) + 1;
   const r = lms[kind].detectForVideo(v, detLast);
   const raw = r.landmarks?.[0], wraw = r.worldLandmarks?.[0];
-  if (!raw) { $('m-live-v').innerHTML = '<span>No body found: step back</span>'; return; }
   const ts = t / 1000, S = {};
-  for (const i of IDX) S[i] = smooth(i, raw[i], ts);
+  if (!raw) { // lost the whole body for a moment: keep showing the last pose instead of flickering
+    if (lastDraw && ts - lastDraw.ts < HOLD) { overlay(cx, W, H, lastDraw.P, lastDraw.row); return; }
+    $('m-live-v').innerHTML = '<span>No body found: step back</span>'; return;
+  }
+  for (const i of IDX) {
+    const vis = raw[i].visibility ?? 1, h = held[i];
+    if (vis < VIS && h && ts - h.t < HOLD) S[i] = { ...h.p }; // one joint briefly hidden: hold its last good place
+    else { S[i] = smooth(i, raw[i], ts); if (vis >= VIS) held[i] = { p: S[i], t: ts }; }
+  }
   const P = i => ({ x: S[i].x * W, y: S[i].y * H, v: S[i].v });
   const row = measure(P); row.t = t;
   if (wraw) apply3d(row, wraw, ts);
@@ -161,13 +169,14 @@ function frame(v, cv, t, kind) {
   if (!thumbs.length || t - thumbs.at(-1).t >= 1000) { const c = document.createElement('canvas'), k = 320 / W; c.width = 320; c.height = Math.round(H * k); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); thumbs.push({ t, url: c.toDataURL('image/jpeg', .7) }); }
   rows.push(row);
   overlay(cx, W, H, P, row);
+  lastDraw = { ts, row, P: i => ({ ...P(i) }) }; { const snap = {}; for (const i of IDX) snap[i] = P(i); lastDraw.P = i => snap[i]; }
   // a small snapshot about once a second, for the timeline of key moments
   const f = x => x == null ? '–' : Math.round(x) + '°';
   const hc = row.over == null ? '#fff' : row.over <= OVER ? GREEN : '#ff7a62';
   $('m-live-v').innerHTML = `<span>Elbows ${f(row.le)} / ${f(row.re)}</span><span style="color:${hc}">Weight over feet ${row.over == null ? '–' : row.over <= OVER ? 'yes' : 'no'}</span><span>Knees ${f(row.lk)} / ${f(row.rk)}</span><span>Tracking ${row.q}%</span>`;
 }
 
-function prep() { closePlayer(); rows = []; thumbs = []; filt = {}; WF = {}; bl = {}; hist = []; srcBlob = null; srcIsFile = false; detBase = detLast + 1000; $('m-res').hidden = true; $('m-stage').hidden = false; $('m-ctl').hidden = false; $('m-vid-out').innerHTML = ''; $('m-vid-st').textContent = ''; }
+function prep() { closePlayer(); rows = []; thumbs = []; filt = {}; WF = {}; bl = {}; hist = []; held = {}; lastDraw = null; srcBlob = null; srcIsFile = false; detBase = detLast + 1000; $('m-res').hidden = true; $('m-stage').hidden = false; $('m-ctl').hidden = false; $('m-vid-out').innerHTML = ''; $('m-vid-st').textContent = ''; }
 
 export async function startLive() {
   stopAll(); prep();
@@ -194,7 +203,7 @@ export async function runVideo(file) {
   srcBlob = file; srcIsFile = true;
   v.srcObject = null; v.src = URL.createObjectURL(file);
   await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('this video format cannot be read')); });
-  const step = Math.max(1 / 15, v.duration / 300);
+  const step = Math.max(1 / 30, v.duration / 900); // every frame for clips up to 30 s
   running = true;
   for (let t = 0; t < v.duration && running; t += step) {
     await new Promise(r => { v.onseeked = r; v.currentTime = t; });

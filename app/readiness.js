@@ -13,13 +13,13 @@ export const ITEMS = [
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 
+import { fingerLoad, fatigueOn, maxGrade, DEFAULT_HALF, DEFAULT_REF } from './fingers.js';
 const BODY = ['sleep', 'energy', 'sore', 'mood'];
 const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
-// A session counts as hard on the fingers if it was a hangboard session, a board / limit session, or a climb at effort 7+.
-const fingerHard = s => s.kind === 'hang' || (s.kind === 'climb' && (/board|limit/i.test(s.type || '') || (+s.rpe || 0) >= 7));
 
-// checks: all daily check-ins; sessions: climb/train/act records with day, min, rpe; hangs: hang records
-export function readiness({ check, checks, sessions, hangs = [], today, dayAdd }) {
+// checks: daily check-ins; sessions: rated climb/train/act/hangboard records (for whole-body load);
+// climbs: all climbs (rated or not); fingerRecs: hang tests, hangboard sessions, pulling sessions; learned: from learn()
+export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [], learned, today, dayAdd }) {
   if (!check) return null;
   const v = k => +check[k] || 3;
 
@@ -48,29 +48,45 @@ export function readiness({ check, checks, sessions, hangs = [], today, dayAdd }
   if (ratio != null) cw.push(ratio > 1.5 ? `Last 3 days: ${Math.round(ratio * 10) / 10}× your usual load.` : ratio < .5 ? 'Light last 3 days.' : 'Normal load last 3 days.');
   if (v('sleep') <= 2) cw.push('Poor sleep.');
 
-  /* ---------- FINGER readiness: how your fingers feel + time since hard finger work ---------- */
+  /* ---------- FINGER readiness: how your fingers feel, minus finger fatigue left from climbing and hangboarding ---------- */
+  const L = learned || { half: DEFAULT_HALF, sens: 1, ref: DEFAULT_REF, n: 0, facts: [] };
+  const best = maxGrade(climbs, today, dayAdd);
+  const loads = [...climbs, ...fingerRecs].map(x => ({ day: x.day, x, ...fingerLoad(x, best) })).filter(l => l.fl > 0);
   const fv = v('fingers');
-  let f = [0, 10, 35, 65, 85, 100][fv];
-  const fh = [...sessions, ...hangs].filter(fingerHard).map(s => s.day).sort().reverse();
-  const sinceF = fh.length ? daysBetween(fh[0], today) : null;
-  if (sinceF === 0) f -= 35; else if (sinceF === 1) f -= 20; else if (sinceF === 2) f -= 8;
-  const fingerDays = new Set(fh.filter(d => d > dayAdd(today, -7))).size;
+  // feel: your tap, compared with your own usual once there are 5 check-ins
+  const fpast = checks.filter(c => c.day < today && c.day >= dayAdd(today, -28) && c.fingers).map(c => +c.fingers);
+  const fusual = fpast.length >= 5 ? mean(fpast) : null;
+  let f = [0, 10, 35, 65, 85, 100][fv] + (fusual != null ? (fv - fusual) * 10 : 0);
+  // fatigue: every climbing and hangboard session adds finger load, which halves every L.half hours
+  const fat = fatigueOn(today, loads, L.half), rel = fat / L.ref;
+  const pen = Math.min(50, 30 * rel * L.sens);
+  f -= pen;
+  const hardF = loads.filter(l => l.hard).sort((a, b) => b.day.localeCompare(a.day))[0];
+  const sinceF = hardF ? daysBetween(hardF.day, today) : null;
+  const fingerDays = new Set(loads.filter(l => l.hard && l.day > dayAdd(today, -7)).map(l => l.day)).size;
   if (fingerDays >= 4) f -= 10;
   if (fv <= 1) f = Math.min(f, 15); else if (fv === 2) f = Math.min(f, 40);
   f = Math.max(0, Math.min(100, Math.round(f)));
+  const lab = l => l.x.kind === 'climb' ? l.x.type.toLowerCase() + ' session' : l.x.kind === 'hangs' ? 'hangboard session' : l.x.kind === 'hang' ? 'max-hang test' : 'pulling session';
+  const ago = d => d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
   let fb, ft, fp;
+  const recentMax = sinceF != null && sinceF <= 1;              // high-intensity finger work in the last ~48 h
   if (fv <= 2) { fb = 'fix'; ft = 'Rest your fingers'; fp = [['No hangs, no hard crimps', 'Open-hand, big-hold climbing at most. Legs, core and mobility are fine.', 'train'], ['See a physio if…', 'Sharp pain, a pop, swelling, or the tendon lifting off the bone when you bend the finger.', null]]; }
-  else if (f >= 75) { fb = 'ok'; ft = 'Ready for max hangs'; fp = [['Max hangs', '10 s on your test edge, 3 min rest, 5 sets. Stop if a finger feels sharp.', 'hang']]; }
-  else if (f >= 50) { fb = 'info'; ft = 'Light finger day'; fp = [['Easy hangs or skip', 'Sub-max hangs (well below your best), or no board at all. Avoid full crimps.', 'hang']]; }
+  else if (f >= 75 && !recentMax) { fb = 'ok'; ft = 'Ready for max hangs'; fp = [['Max hangs, fresh', 'Hang before climbing, after a warm-up: 10 s on your test edge, 3 min rest, 5 sets. Stop if a finger feels sharp.', 'hang']]; }
+  else if (f >= 50) { fb = 'info'; ft = recentMax ? 'No max hangs today' : 'Light finger day'; fp = [[recentMax ? 'Skip max hangs' : 'Easy hangs or skip', recentMax ? `You did a ${lab(hardF)} ${ago(sinceF)}. Leave about 48 h between maximal finger sessions.` : 'Sub-max hangs well below your best, or no board at all. Avoid full crimps.', 'hang']]; }
   else { fb = 'fix'; ft = 'Let them recover'; fp = [['No hangboard today', 'Climb on jugs and slopers only, or rest the fingers fully.', null]]; }
-  // the climbing plan must respect the fingers: no limit crimping when finger readiness is low
-  if (f < 50 && cb !== 'fix') cp = [['Climb, spare the fingers', 'Hard moves on big holds, slopers and compression only. Skip small crimps and the board.', 'climb']];
-  else if (f < 75 && cb === 'ok') cp = [['Limit bouldering, open-hand', 'Hard problems, but favour open-hand grips over full crimps. Stop when moves get sloppy.', 'climb']];
-  const fw = [`Fingers feel ${ITEMS[3][2][fv - 1]}.`];
-  if (sinceF === 0) fw.push('Hard finger work today already.'); else if (sinceF === 1) fw.push('Hard finger work yesterday.'); else if (sinceF === 2) fw.push('Hard finger work 2 days ago.');
+  const fw = [`Fingers feel ${ITEMS[3][2][fv - 1]}${fusual != null ? (fv < fusual - .4 ? ', worse than your usual' : fv > fusual + .4 ? ', better than your usual' : '') : ''}.`];
+  if (pen >= 3) { const top = loads.filter(l => daysBetween(l.day, today) <= 3).sort((a, b) => b.fl * Math.pow(.5, daysBetween(b.day, today) * 24 / L.half) - a.fl * Math.pow(.5, daysBetween(a.day, today) * 24 / L.half))[0];
+    fw.push(`Finger fatigue −${Math.round(pen)}${top ? `, mostly from ${lab(top)} ${ago(daysBetween(top.day, today))}` : ''}.`); }
   if (fingerDays >= 4) fw.push(`${fingerDays} hard finger days this week.`);
 
-  return { climb: { score, band: cb, title: ct, plan: cp, why: cw }, finger: { score: f, band: fb, title: ft, plan: fp, why: fw } };
+  /* ---------- CROSSOVER: the two plans must agree ---------- */
+  if (f < 50 && cb !== 'fix') cp = [['Climb, spare the fingers', 'Hard moves on big holds, slopers and compression. Skip small crimps and the board.', 'climb']];
+  else if (f < 75 && cb === 'ok') cp = [['Limit bouldering, open-hand', 'Hard problems, but favour open-hand grips over full crimps. Stop when moves get sloppy.', 'climb']];
+  if (cb === 'fix' && fb !== 'fix') { fb = 'info'; fp = [['Skip the hangboard too', 'Your body needs rest today; max hangs on a low day add load without much benefit.', null]]; }
+  if (fb === 'ok' && cb === 'ok') cp = [['Hang first, then climb', 'Max hangs while fresh, then limit or volume bouldering. Or split them across two days.', 'hang'], ...cp];
+
+  return { climb: { score, band: cb, title: ct, plan: cp, why: cw }, finger: { score: f, band: fb, title: ft, plan: fp, why: fw, fatigue: Math.round(fat), ref: Math.round(L.ref), half: L.half } };
 }
 
 export const RESEARCH = `<details class="more research"><summary>How this works</summary>
@@ -80,8 +96,15 @@ export const RESEARCH = `<details class="more research"><summary>How this works<
 <small>Impellizzeri et al. 2020, J Athl Train, doi:10.4085/1062-6050-501-19.</small></p>
 <p><b>Load.</b> Minutes × effort (session-RPE), validated against heart rate in other sports, not in climbing, and it can't tell slab from crimping. "Last 3 days vs usual" is shown as context only: it is not a valid injury predictor.
 <small>Foster et al. 2001, J Strength Cond Res, PMID 11708692 · Impellizzeri et al. 2021, Sports Med, doi:10.1007/s40279-020-01378-6.</small></p>
-<p><b>Two scores.</b> Climb readiness uses sleep, energy, muscles, mind and recent load. Finger readiness uses how your fingers feel and days since hard finger work (hangboard, board or limit sessions, climbs at effort 7+). After loading, tendon collagen building peaked around 24 h and stayed raised for about 3 days in general tendon research; no study gives rest days for finger pulleys, so the day penalties are this app's own.
-<small>Magnusson, Langberg & Kjaer 2010, Nat Rev Rheumatol, doi:10.1038/nrrheum.2010.43.</small></p>
+<p><b>Two scores.</b> Climb readiness uses sleep, energy, muscles, mind and recent whole-body load. Finger readiness uses how your fingers feel, minus the finger fatigue left from climbing and hangboarding.</p>
+<p><b>Finger recovery.</b> After a bouldering competition, grip strength was back within 24 h, but climbers only felt ready to climb again after 60 h, and that varied a lot between people. Tendon collagen building peaked at 24 h and stayed raised at 72 h after hard exercise (measured in the knee tendon, not fingers). So Send halves finger fatigue every 24 h by default and learns your own rate; it asks for about 48 h between maximal finger sessions.
+<small>Gáspari et al. 2024, Front Sports Act Living, doi:10.3389/fspor.2024.1251047 · Miller et al. 2005, J Physiol, doi:10.1113/jphysiol.2005.093690 · Magnusson et al. 2010, Nat Rev Rheumatol, doi:10.1038/nrrheum.2010.43.</small></p>
+<p><b>What loads fingers most.</b> A crimp puts up to 36× more force on the A2 pulley than an open grip; small edges, eccentric loading and campus-style moves load pulleys hardest. So board and limit sessions count 1.3×, volume 0.8×, technique 0.6×, and sends within a grade of your best 1.15× (these weights are Send's own). Hangboard sessions and max-hang tests count too, and pulling workouts a little.
+<small>Vigouroux et al. 2006, J Biomech, doi:10.1016/j.jbiomech.2005.08.027 · Schöffl I et al. 2009, J Biomech, doi:10.1016/j.jbiomech.2009.04.049 · Fischer et al. 2026, Sports Biomech, doi:10.1080/14763141.2026.2621171.</small></p>
+<p><b>Crossover.</b> Climbing and hangboarding load the same fingers, so each counts against the other. No study measures how much, or whether order matters; "hang first while fresh" is common coaching practice, not a tested rule. Adding hangboard training to climbing increased finger strength in trials.
+<small>Mundry et al. 2021, Sci Rep, doi:10.1038/s41598-021-92898-2 · Hermans et al. 2022, Front Sports Act Living, doi:10.3389/fspor.2022.888158.</small></p>
+<p><b>Learning you.</b> Each person responds differently to the same load, so after 14 check-ins Send compares how your fingers feel with the load before, and slowly shifts from the defaults to your own recovery rate and sensitivity (your data counts more as it grows). Fitting personal recovery curves is uncertain even in elite athletes, so changes stay small and limited.
+<small>Saw et al. 2016, Br J Sports Med, doi:10.1136/bjsports-2015-094758 · Hellard et al. 2006, J Sports Sci, doi:10.1080/02640410500244697.</small></p>
 <p><b>Fingers.</b> Pulley injuries are the most common overuse injury in climbers, mostly from crimping; higher intensity, bouldering, crimping and previous injury are linked to more overuse injury. Resting sore fingers is this app's cautious rule, not a tested one.
 <small>Miro et al. 2021, Wilderness Environ Med, doi:10.1016/j.wem.2021.01.011 · Quarmby et al. 2023, Front Sports Act Living, doi:10.3389/fspor.2023.1269870.</small></p>
 <p><b>Sleep.</b> Losing sleep reduced sports performance, most for high-intensity and skill work.

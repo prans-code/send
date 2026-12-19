@@ -142,7 +142,10 @@ $('tm-go').onclick = async () => {
   const frame = () => {
     const left = Math.ceil((end - Date.now()) / 1000);
     if (left <= 0) {
-      i++; if (i >= steps.length) { resetTm(); $('tm-ph').textContent = 'Done'; $('tm-n').textContent = '✓'; $('tm-ring').style.strokeDashoffset = 0; beep(880, .7); return; }
+      i++; if (i >= steps.length) { resetTm(); $('tm-ph').textContent = 'Done'; $('tm-n').textContent = '✓'; $('tm-ring').style.strokeDashoffset = 0; beep(880, .7);
+        // save the session so it counts towards finger load; you rate how hard it was
+        const rec = { kind: 'hangs', day: today(), name: PROTO[proto]?.[5] || 'Custom', on: H.on, off: H.off, reps: H.reps, sets: H.sets, setRest: H.setRest, min: Math.round(steps.reduce((a, x) => a + x[1], 0) / 60), rpe: null };
+        put(rec); $('tm-info').innerHTML = `Saved. How hard was it?${rateChips(rec)}`; return; }
       end = Date.now() + steps[i][1] * 1000; beep(steps[i][0] === 'Hang' ? 990 : 440, .35); lastShown = -1; return frame();
     }
     if (left !== lastShown) { if (left <= 3) beep(660, .08); lastShown = left; }
@@ -402,6 +405,7 @@ function drawData() {
 
 /* ================= READINESS ================= */
 import { ITEMS, readiness, RESEARCH as R_RESEARCH } from './readiness.js';
+import { learn, fingerLoad, maxGrade } from './fingers.js';
 const CK = {}; let ckEdit = false;
 function drawReady() {
   const t = today(), checks = live('check'), check = checks.find(c => c.day === t);
@@ -413,20 +417,30 @@ function drawReady() {
       `<button class="save small" id="r-save">Today's plan</button>`;
     return;
   }
-  const acts = live('act'), sessions = [...live('climb'), ...live('train'), ...acts].filter(x => x.rpe);
-  const R = readiness({ check, checks, sessions, hangs: live('hang'), today: t, dayAdd }), r = R.climb, fr = R.finger;
+  const acts = live('act'), climbs = live('climb'), sessions = [...climbs, ...live('train'), ...acts, ...live('hangs')].filter(x => x.rpe);
+  const fingerRecs = [...live('hang'), ...live('hangs'), ...live('train')];
+  const best = maxGrade(climbs, t, dayAdd), loads = [...climbs, ...fingerRecs].map(x => ({ day: x.day, ...fingerLoad(x, best) })).filter(l => l.fl > 0);
+  const learned = learn({ checks, loads, climbs, scores: checks.filter(c => c.sc).map(c => ({ day: c.day, climb: c.sc[0] })), today: t, dayAdd });
+  const R = readiness({ check, checks, sessions, climbs, fingerRecs, learned, today: t, dayAdd }), r = R.climb, fr = R.finger;
+  // keep the morning's scores with the check-in, so Send can later see how scores relate to your sessions
+  if (!check.sc) { check.sc = [r.score, fr.score]; check.upd = Date.now(); check.dirty = true; saveLocal(); pushSoon(); }
+  const conf = w => w >= .6 ? 'fairly sure' : w >= .3 ? 'getting there' : 'early guess';
+  const LEARN = `<details class="more learned"><summary>What Send has learned about you</summary>
+    <p class="hint">${learned.n < 14 ? `Learning from your check-ins: ${learned.n} of 14 before it starts adjusting to you. Until then it uses the research defaults.` : `Based on ${learned.n} check-ins. Your own data now counts for ${Math.round(learned.weight * 100)}% and grows as you log.`}</p>
+    ${learned.facts.length ? `<ul class="facts">${learned.facts.map(([a, b, w]) => `<li><b>${esc(a)}</b><small>${esc(b)} · ${conf(w)}</small></li>`).join('')}</ul>` : '<p class="hint">Log climbs and check in daily; patterns show here after about 3 weeks.</p>'}
+    <p class="hint">Finger fatigue now: ${fr.fatigue} points (a big session for you ≈ ${fr.ref}; it halves every ${fr.half} h).</p></details>`;
   $('hg-ready').innerHTML = `Finger readiness <b>${fr.score}</b> · ${esc(fr.title)} <span>›</span>`;
   const lab = x => x.kind === 'act' ? actLabel(x) : x.kind === 'climb' ? x.type : x.focus;
   const recent = sessions.filter(x => x.day >= dayAdd(t, -1)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 3)
     .map(x => `${x.day === t ? 'Today' : 'Yesterday'}: ${lab(x)}, ${x.min} min, ${EFFORT[x.rpe]}.`);
   r.why.unshift(...recent);
-  const unrated = [...acts, ...live('climb').filter(x => x.src === 'Apple Health')].filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
+  const unrated = [...acts, ...live('hangs'), ...live('climb').filter(x => x.src === 'Apple Health')].filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
   const ask = unrated.map(x => `<div class="ask"><span>How hard was <b>${esc(actLabel(x))}</b>, ${esc(fmtD(x.day))}, ${x.min} min?</span>${rateChips(x)}</div>`).join('');
   const C = 2 * Math.PI * 30;
   const ring = (x, lab) => `<div class="rcol"><svg viewBox="0 0 72 72" class="rring ${x.band}" aria-hidden="true"><circle cx="36" cy="36" r="30" class="tr"/><circle cx="36" cy="36" r="30" class="pr" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - x.score / 100}"/><text x="36" y="42" text-anchor="middle">${x.score}</text></svg><span class="lab mut">${lab}</span><h3>${esc(x.title)}</h3><p class="hint">${esc(x.why.join(' '))}</p></div>`;
   const plan = p => `<ul class="plan">${p.map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span>›</span>' : ''}</li>`).join('')}</ul>`;
   $('r-card').innerHTML = `<div class="rtwo">${ring(r, 'Climb')}${ring(fr, 'Fingers')}</div>${ask}${plan([...r.plan, ...fr.plan])}
-    <button class="ghost small" id="r-edit">Change check-in</button>${R_RESEARCH}`;
+    <button class="ghost small" id="r-edit">Change check-in</button>${LEARN}${R_RESEARCH}`;
 }
 $('r-card').addEventListener('click', e => {
   const b = e.target.closest('[data-ck] button');
@@ -444,7 +458,7 @@ $('r-card').addEventListener('click', e => {
 const SK = 'send.strava', stGet = () => { try { return JSON.parse(localStorage.getItem(SK)); } catch { return null; } };
 const RATE = [[2, 'easy'], [4, 'moderate'], [6, 'hard'], [8, 'very hard']];
 const rateChips = x => `<div class="chips rate" data-rate="${esc(x.id)}">${RATE.map(([v, w]) => `<button type="button" data-v="${v}" aria-pressed="${x.rpe == v}">${w}</button>`).join('')}</div>`;
-const actLabel = x => x.kind === 'climb' ? x.type : `${x.sport.replace(/([a-z])([A-Z])/g, '$1 $2')}${x.km ? ' ' + x.km + ' km' : ''}`;
+const actLabel = x => x.kind === 'climb' ? x.type : x.kind === 'hangs' ? 'Hangboard: ' + (x.name || 'session') : `${x.sport.replace(/([a-z])([A-Z])/g, '$1 $2')}${x.km ? ' ' + x.km + ' km' : ''}`;
 document.addEventListener('click', e => {
   const rr = e.target.closest('[data-rerate]'); if (rr) { const x = db.items.find(i => i.id === rr.dataset.rerate); if (x) put({ ...x, rpe: null, rpeAuto: false, rpeManual: true }); return; }
   const b = e.target.closest('[data-rate] button'); if (!b) return;
@@ -559,7 +573,9 @@ export function render() {
   const hot = (i, v) => { const prior = days.slice(Math.max(0, i - 7), i).map(x => x[1]).filter(Boolean); const a = prior.reduce((s, x) => s + x, 0) / (prior.length || 1); return prior.length >= 2 && v > 1.5 * a; };
   drawDays(days, mx, hot);
   $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => x.src === 'Apple Health' && !x.rpe ? `<li><div><b>${esc(fmtD(x.day))} · ${esc(x.type)}</b><small>Health · ${x.min} min${x.hr ? ' · ' + x.hr + ' bpm' : ''}</small>${rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>` : li(x, `${esc(fmtD(x.day))} · ${esc(x.type)}`, `${x.min} min · effort ${x.rpe}${x.rpeAuto ? ' (heart rate)' : ''}${x.sends?.length ? ' · ' + x.sends.length + ' sends, best ' + GR[x.hard] : ''}${x.notes ? ' · ' + esc(x.notes) : ''}`)).join('') || '<li class="hint">No sessions yet.</li>';
-  $('l-hang').innerHTML = live('hang').sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${round(pct(x))}%`, `${x.edge} mm ${esc(x.grip.toLowerCase())} · ${esc(x.hand.toLowerCase())} · ${x.time} s · ${x.add > 0 ? '+' : ''}${x.add} kg at ${x.bw} kg`)).join('') || '<li class="hint">No tests yet.</li>';
+  $('l-hang').innerHTML = [...live('hang'), ...live('hangs')].sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => x.kind === 'hangs'
+    ? (x.rpe ? li(x, `${esc(fmtD(x.day))} · ${esc(x.name)}`, `${x.sets} × ${x.reps} · ${x.on} s on · ${x.min} min · ${EFFORT[x.rpe]}`) : `<li><div><b>${esc(fmtD(x.day))} · ${esc(x.name)}</b><small>${x.sets} × ${x.reps} · ${x.on} s on · how hard was it?</small>${rateChips(x)}</div></li>`)
+    : li(x, `${esc(fmtD(x.day))} · ${round(pct(x))}%`, `${x.edge} mm ${esc(x.grip.toLowerCase())} · ${esc(x.hand.toLowerCase())} · ${x.time} s · ${x.add > 0 ? '+' : ''}${x.add} kg at ${x.bw} kg`)).join('') || '<li class="hint">No tests yet.</li>';
   $('l-train').innerHTML = trains.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${esc(x.focus)}`, `${x.min} min · effort ${x.rpe} · ${x.rows.map(r => esc(r[0]) + ' ' + esc(r[1]) + '×' + esc(r[2]) + (r[3] ? ' +' + esc(r[3]) + ' kg' : '')).join(', ')}`)).join('') || '<li class="hint">No sessions yet.</li>';
   const M = [['Protein', tot.p, pt, 'g'], ['kcal', tot.k, kt, ''], ['Carbs', tot.c, 0, 'g'], ['Fat', tot.f, 0, 'g']];
   const tc = tot.c * 4 + tot.f * 9 + tot.p * 4 || 1;

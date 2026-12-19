@@ -272,3 +272,8 @@ button.link{background:none;border:0;padding:0;min-height:0;color:var(--ac);font
 .rcol .rring{width:60px;height:60px;display:block;margin-bottom:4px}
 .rcol h3{font-size:17px;margin:2px 0}
 .rcol .hint{font-size:12.5px;margin:2px 0 0}
+.learned ul.facts{list-style:none;padding:0;margin:8px 0}
+.learned .facts li{padding:6px 0;border-top:1px solid var(--line)}
+.learned .facts b{display:block;font-weight:500}
+.learned .facts small{color:var(--mut)}
+#tm-info .chips.rate{justify-content:center;margin-top:6px}

@@ -367,6 +367,7 @@ $('q-photo').onclick = () => { location.hash = 'food'; $('f-photo').click(); };
 /* ================= MOVE ================= */
 $('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
 $('m-file').onchange = e => { const f = e.target.files[0]; if (f) import('./pose.js').then(m => m.runVideo(f)).catch(er => $('m-st').textContent = 'Could not start tracking: ' + er.message); e.target.value = ''; };
+$('m-vid-go').onclick = () => import('./pose.js').then(m => m.makeVideo());
 $('m-stop').onclick = () => import('./pose.js').then(m => m.finish());
 let poseRes = null, isRef = false;
 const sameProblem = name => { const key = name.trim().toLowerCase(); return key ? live('move').filter(x => (x.what || '').trim().toLowerCase() === key).sort((a, b) => b.upd - a.upd) : []; };
@@ -375,14 +376,16 @@ async function drawCoach() {
   const { coach, compare } = await import('./coach.js'), name = $('m-what').value.trim(), same = sameProblem(name);
   const hist = same.filter(x => x.gie != null && !x.ref);
   const c = coach(poseRes, s, isRef ? [] : hist, name);
+  window.__coachLines = c.lines || [];
   $('m-sum').textContent = c.head; $('m-coach').innerHTML = c.html;
   const ref = isRef ? null : same.find(x => x.ref && x.path);
   $('m-cmp').innerHTML = ref ? compare(s, ref) : !isRef && name && same.some(x => x.ref) ? '<p class="hint">Your reference for this problem was saved before paths were kept: film and save it again to compare.</p>' : '';
 }
-addEventListener('send:coach', e => { poseRes = e.detail; $('m-ai').innerHTML = ''; $('m-ai-go').hidden = false; drawCoach(); });
+addEventListener('send:coach', e => { poseRes = e.detail; $('m-ai').innerHTML = ''; $('m-ai-go').hidden = !!e.detail?.fail; drawCoach(); });
 $('m-who').onclick = e => { const b = e.target.closest('button'); if (!b) return; isRef = b.dataset.v === 'ref'; $('m-who').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('m-refname').hidden = !isRef; drawCoach(); };
 $('m-ai-go').onclick = async () => {
-  const s = window.__poseSummary, res = poseRes; if (!s || !res?.thumbs?.length) return;
+  const s = window.__poseSummary, res = poseRes; if (!s || res?.fail || !res?.thumbs?.length) return;
+  const { momentText } = await import('./coach.js'), evidence = res.moments.filter(m => m.key !== 'start' && m.key !== 'end').slice(0, 8).map(m => momentText(m).join(': ').slice(0, 260));
   // pick up to 6 snapshots: start, end, then problem moments first, spread in time
   const order = ['crux', 'armpull', 'stop', 'clean', 'start', 'end'], ms = [...res.moments].sort((a, b) => (order.indexOf(a.key) - order.indexOf(b.key)) || (a.kind === 'fix' ? -1 : 1));
   const near = t => res.thumbs.reduce((a, b) => Math.abs(b.s - t) < Math.abs(a.s - t) ? b : a), pick = [];
@@ -391,7 +394,7 @@ $('m-ai-go').onclick = async () => {
   pick.sort((a, b) => a.s - b.s);
   $('m-ai-go').hidden = true; $('m-ai').innerHTML = '<p class="hint scanning">The AI is watching your climb…</p>';
   try {
-    const r = await fetch('/api/climb', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frames: pick.map(p => ({ t: p.s, img: p.url })), facts: { ...s, path: undefined, stopsAt: undefined, verdict: $('m-sum').textContent } }) });
+    const r = await fetch('/api/climb', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frames: pick.map(p => ({ t: p.s, img: p.url })), facts: { ...s, path: undefined, stopsAt: undefined, verdict: $('m-sum').textContent, evidence } }) });
     const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'The AI could not answer.');
     const mm = x => { x = Math.round(x); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
     $('m-ai').innerHTML = `<h4>AI breakdown</h4><ul class="tl">${d.frames.map((f, i) => `<li class="${f.tip ? 'fix' : 'ok'}"><img src="${pick[i]?.url || ''}" alt=""><div><span class="tm">${mm(f.t)}</span><p class="see">${esc(f.see)}</p>${f.tip ? `<p class="drill">${esc(f.tip)}</p>` : ''}</div></li>`).join('')}</ul>` +

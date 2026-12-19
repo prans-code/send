@@ -1,97 +1,367 @@
 // Body tracking with Google MediaPipe Pose Landmarker, running on the phone.
+// v2 (20 Dec 2026): bigger model (full live, heavy for uploaded video), One Euro smoothing, steadier hips,
+// a "hips over feet" green/red cue, and an annotated replay video you can save.
 const VER = '0.10.14';
 const LIB = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const MODEL = k => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${k}/float16/1/pose_landmarker_${k}.task`;
 const $ = id => document.getElementById(id);
-let lm = null, stream = null, raf = 0, rows = [], running = false, thumbs = [];
+const lms = {};              // landmarkers by model size, made once
+let stream = null, raf = 0, rows = [], running = false, thumbs = [], rec = null, recChunks = [], srcBlob = null, srcIsFile = false, t0 = 0, detBase = 0, detLast = 0, filt = {}, cur = null;
 
-async function landmarker() {
-  if (lm) return lm;
-  $('m-st').textContent = 'Loading the body tracker (about 15 MB the first time)…';
+// "full" is about 3 points of accuracy-score better than lite on Google's benchmark and still real-time on a phone; "heavy" is best but too slow live, fine for a saved video.
+async function landmarker(kind) {
+  if (lms[kind]) return lms[kind];
+  $('m-st').textContent = `Loading the body tracker (${kind === 'heavy' ? '26' : '6'} MB the first time)…`;
   const { PoseLandmarker, FilesetResolver } = await import(`${LIB}/vision_bundle.mjs`);
   const fs = await FilesetResolver.forVisionTasks(`${LIB}/wasm`);
-  lm = await PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' }, runningMode: 'VIDEO', numPoses: 1 });
-  return lm;
+  const mk = delegate => PoseLandmarker.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: MODEL(kind), delegate }, runningMode: 'VIDEO', numPoses: 1,
+    // lower than the 0.5 default, so the tracker keeps hold of you in cramped climbing poses instead of dropping out
+    minPoseDetectionConfidence: .4, minPosePresenceConfidence: .4, minTrackingConfidence: .4
+  });
+  try { lms[kind] = await mk('GPU'); } catch (e) { lms[kind] = await mk('CPU'); }
+  return lms[kind];
 }
 
+/* ---------- smoothing: One Euro filter (Casiez et al. 2012) ---------- */
+// Steady when you hold still, quick when you move. Applied to every landmark; min cutoff 1.5 Hz, beta 4 (this app's own tuning).
+class OneEuro {
+  constructor(minC = 1.5, beta = 4, dc = 1) { Object.assign(this, { minC, beta, dc, x: null, dx: 0, t: null }); }
+  static a(cut, dt) { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); }
+  f(v, t) {
+    if (this.x == null || t <= this.t) { this.x = v; this.t = t; return v; }
+    const dt = Math.max(.001, t - this.t), dv = (v - this.x) / dt;
+    this.dx += OneEuro.a(this.dc, dt) * (dv - this.dx);
+    this.x += OneEuro.a(this.minC + this.beta * Math.abs(this.dx), dt) * (v - this.x); this.t = t;
+    return this.x;
+  }
+}
+const smooth = (i, p, t) => { const f = filt[i] ||= [new OneEuro(), new OneEuro()]; return { x: f[0].f(p.x, t), y: f[1].f(p.y, t), v: p.visibility ?? 1 }; };
+
+/* ---------- geometry ---------- */
 const ang = (a, b, c) => { const x1 = a.x - b.x, y1 = a.y - b.y, x2 = c.x - b.x, y2 = c.y - b.y; return Math.acos(Math.max(-1, Math.min(1, (x1 * x2 + y1 * y2) / (Math.hypot(x1, y1) * Math.hypot(x2, y2) || 1)))) * 180 / Math.PI; };
 const EDGES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32]];
 const J = { le: [11, 13, 15], re: [12, 14, 16], lh: [11, 23, 25], rh: [12, 24, 26], lk: [23, 25, 27], rk: [24, 26, 28] };
+const IDX = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+const LIMBS = [15, 16, 27, 28];   // hands (wrists) and feet (ankles): the points that can be on a hold
+const VIS = .5, HVIS = .3;     // hips get a lower bar: they are the point most often half-hidden by the arms or the wall
+export const OVER = .15;       // weight counts as "over the feet" when the centre of mass is no more than this many torso lengths outside the standing feet, sideways (this app's own rule)
+const STILL_LIMB = .15, WIN = 500;  // a hand or foot that moves less than this many torso lengths in 0.5 s is taken to be on a hold (this app's own rule)
+const GREEN = '#3ddc84', RED = '#c8452e', YEL = '#ffd84a';
 
-function frame(v, cv, t) {
-  const cx = cv.getContext('2d');
-  if (cv.width !== v.videoWidth) { cv.width = v.videoWidth; cv.height = v.videoHeight; }
-  cx.drawImage(v, 0, 0, cv.width, cv.height);
-  const r = lm.detectForVideo(v, t);
-  const L = r.landmarks?.[0]; if (!L) { $('m-live-v').innerHTML = '<span>No body found: step back</span>'; return; }
-  const P = i => ({ x: L[i].x * cv.width, y: L[i].y * cv.height }), vis = i => (L[i].visibility ?? 1) > .5;
-  cx.lineWidth = Math.max(3, cv.width / 180); cx.strokeStyle = '#ffd84a'; cx.lineCap = 'round';
-  for (const [a, b] of EDGES) if (vis(a) && vis(b)) { cx.beginPath(); cx.moveTo(P(a).x, P(a).y); cx.lineTo(P(b).x, P(b).y); cx.stroke(); }
-  const row = { t };
-  for (const [k, [a, b, c]] of Object.entries(J)) row[k] = vis(a) && vis(b) && vis(c) ? ang(P(a), P(b), P(c)) : null;
-  // positions in pixels, for the movement analysis (coach.js)
-  const mid = (a, b) => ({ x: (P(a).x + P(b).x) / 2, y: (P(a).y + P(b).y) / 2 });
-  if (vis(23) && vis(24) && vis(11) && vis(12)) { row.hip = mid(23, 24); const sh = mid(11, 12); row.torso = Math.hypot(sh.x - row.hip.x, sh.y - row.hip.y); }
-  const ak = [27, 28].filter(vis).map(i => P(i).y); row.ank = ak.length ? ak.reduce((a, b) => a + b, 0) / ak.length : null;
-  // a small snapshot about once a second, for the timeline of key moments
-  if (!thumbs.length || t - thumbs.at(-1).t >= 1000) { const c = document.createElement('canvas'), k = 320 / cv.width; c.width = 320; c.height = Math.round(cv.height * k); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); thumbs.push({ t, url: c.toDataURL('image/jpeg', .7) }); }
-  rows.push(row);
-  for (const k of ['le', 're']) if (row[k] != null) { const [, b] = J[k]; cx.fillStyle = row[k] > 155 ? '#3ddc84' : '#c8452e'; cx.beginPath(); cx.arc(P(b).x, P(b).y, cx.lineWidth * 2.2, 0, 7); cx.fill(); }
-  const f = x => x == null ? '–' : Math.round(x) + '°';
-  $('m-live-v').innerHTML = `<span>Elbows ${f(row.le)} / ${f(row.re)}</span><span>Hips ${f(row.lh)} / ${f(row.rh)}</span><span>Knees ${f(row.lk)} / ${f(row.rk)}</span>`;
+// Centre of mass from the standard adult segment proportions (de Leva 1996, after Zatsiorsky): mass share of body weight and
+// where the segment's centre sits, as a fraction of its length from the near end. Hidden segments are left out and the rest re-weighted.
+// Head, trunk, thigh and shank values checked against published tables; the arm values and the merged hand and foot values are approximate.
+const SEG = [[11, 13, 2.71, .577], [12, 14, 2.71, .577], [13, 15, 2.23, .76], [14, 16, 2.23, .76], [23, 25, 14.16, .41], [24, 26, 14.16, .41], [25, 27, 5.7, .6], [26, 28, 5.7, .6]];
+function centreOfMass(P, ok, row) {
+  if (!row.sh || !row.hip) return null;
+  let m = 43.46, x = row.sh.x + (row.hip.x - row.sh.x) * .45, y = row.sh.y + (row.hip.y - row.sh.y) * .45; x *= m; y *= m;
+  if (ok(0)) { const w = 6.94; x += P(0).x * w; y += P(0).y * w; m += w; }
+  for (const [a, b, w, f] of SEG) if (ok(a) && ok(b)) { x += (P(a).x + (P(b).x - P(a).x) * f) * w; y += (P(a).y + (P(b).y - P(a).y) * f) * w; m += w; }
+  return m > 60 ? { x: x / m, y: y / m } : null;
 }
 
-function prep() { rows = []; thumbs = []; $('m-res').hidden = true; $('m-stage').hidden = false; $('m-ctl').hidden = false; }
+// everything measured from one frame. P(i) -> {x, y, v} in pixels.
+function measure(P) {
+  const ok = i => (P(i).v ?? 1) > ((i === 23 || i === 24) ? HVIS : VIS);
+  const row = {};
+  for (const [k, [a, b, c]] of Object.entries(J)) row[k] = ok(a) && ok(b) && ok(c) ? ang(P(a), P(b), P(c)) : null;
+  const mid = (a, b) => ({ x: (P(a).x + P(b).x) / 2, y: (P(a).y + P(b).y) / 2 });
+  if (ok(11) && ok(12)) {
+    const sh = mid(11, 12); let hip = null;
+    if (ok(23) && ok(24)) hip = mid(23, 24);
+    else if (ok(23) || ok(24)) { // one hip hidden: the pelvis centre sits about 0.75 of the half-shoulder-width in from the visible hip
+      const i = ok(23) ? 23 : 24, s = i === 23 ? 11 : 12; hip = { x: P(i).x + (sh.x - P(s).x) * .75, y: P(i).y + (sh.y - P(s).y) * .75, est: true };
+    }
+    if (hip) { row.hip = hip; row.torso = Math.hypot(sh.x - hip.x, sh.y - hip.y); row.sh = sh; }
+  }
+  const ak = [27, 28].filter(ok); row.ank = ak.length ? ak.reduce((s, i) => s + P(i).y, 0) / ak.length : null;
+  row.com = centreOfMass(P, ok, row);
+  row.q = Math.round(IDX.reduce((s, i) => s + Math.min(1, P(i).v ?? 1), 0) / IDX.length * 100);
+  return row;
+}
+
+// draws the skeleton and the green/red cues. L(i) -> {x, y, v}
+function overlay(cx, W, H, L, row, o = {}) {
+  const ok = i => (L(i).v ?? 1) > ((i === 23 || i === 24) ? HVIS : VIS);
+  const lw = Math.max(3, W / 180); cx.lineWidth = lw; cx.lineCap = 'round'; cx.strokeStyle = YEL;
+  if (o.skel !== false) for (const [a, b] of EDGES) if (ok(a) && ok(b)) { cx.beginPath(); cx.moveTo(L(a).x, L(a).y); cx.lineTo(L(b).x, L(b).y); cx.stroke(); }
+  const dot = (p, col, r = 2.2) => { cx.fillStyle = col; cx.beginPath(); cx.arc(p.x, p.y, lw * r, 0, 7); cx.fill(); };
+  if (o.skel !== false) for (const k of ['le', 're']) if (row[k] != null) dot(L(J[k][1]), row[k] > 155 ? GREEN : RED);
+  if (o.cues === false) return;
+  for (const i of LIMBS) if (row.con?.[i] && ok(i)) { cx.strokeStyle = '#fff'; cx.lineWidth = lw * .9; cx.beginPath(); cx.arc(L(i).x, L(i).y, lw * 3.2, 0, 7); cx.stroke(); } // on a hold
+  if (row.hip) { cx.fillStyle = YEL; cx.beginPath(); cx.arc(row.hip.x, row.hip.y, lw * 1.4, 0, 7); cx.fill(); }
+  if (row.com) {
+    const good = row.over == null ? null : row.over <= OVER, col = good == null ? YEL : good ? GREEN : RED, fy = row.ank ?? row.com.y;
+    if (row.sp) { // the standing base: from the outer foot to the other, at foot level
+      cx.save(); cx.strokeStyle = col; cx.lineCap = 'round'; cx.lineWidth = lw * 1.8; cx.beginPath(); cx.moveTo(row.sp[0], fy); cx.lineTo(row.sp[1], fy); cx.stroke();
+      cx.strokeStyle = col; cx.lineWidth = lw * .8; cx.setLineDash([lw * 2, lw * 2]); cx.beginPath(); cx.moveTo(row.com.x, row.com.y); cx.lineTo(row.com.x, fy); cx.stroke(); cx.restore();
+    }
+    cx.fillStyle = col; cx.beginPath(); cx.arc(row.com.x, row.com.y, lw * 3.2, 0, 7); cx.fill();
+    cx.strokeStyle = '#fff'; cx.lineWidth = lw * .8; cx.beginPath(); cx.moveTo(row.com.x - lw * 2, row.com.y); cx.lineTo(row.com.x + lw * 2, row.com.y); cx.moveTo(row.com.x, row.com.y - lw * 2); cx.lineTo(row.com.x, row.com.y + lw * 2); cx.stroke();
+  }
+}
+function wrapText(cx, text, x, y, maxW, lh) { const w = String(text).split(' '); let line = ''; for (const s of w) { const t = line ? line + ' ' + s : s; if (cx.measureText(t).width > maxW && line) { cx.fillText(line, x, y); line = s; y += lh; } else line = t; } if (line) { cx.fillText(line, x, y); y += lh; } return y; }
+
+/* ---------- 3-D angles with a bone-length check ---------- */
+// MediaPipe also gives 3-D points in metres around the hips. Angles from those are less distorted than flat ones when the camera is off to the side.
+// Real bones do not stretch: a limb whose length jumps more than 25% from its own recent median is a tracking glitch, so that frame keeps the flat angle instead.
+let WF = {}, bl = {}, hist = [];
+const w3 = (i, p, t) => { const f = WF[i] ||= [new OneEuro(), new OneEuro(), new OneEuro()]; return { x: f[0].f(p.x, t), y: f[1].f(p.y, t), z: f[2].f(p.z, t), v: p.visibility ?? 1 }; };
+const ang3 = (a, b, c) => { const u = [a.x - b.x, a.y - b.y, a.z - b.z], w = [c.x - b.x, c.y - b.y, c.z - b.z], d = Math.hypot(...u) * Math.hypot(...w) || 1; return Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / d))) * 180 / Math.PI; };
+function boneBad(n, len) { const a = bl[n] ||= [], m = a.length >= 10 ? med(a) : null, bad = m != null && Math.abs(len / m - 1) > .25; if (!bad) { a.push(len); if (a.length > 90) a.shift(); } return bad; }
+function apply3d(row, W3, t) {
+  const Q = {}; for (const i of IDX) Q[i] = w3(i, W3[i], t);
+  const ok = i => Q[i].v > ((i === 23 || i === 24) ? HVIS : VIS), len = (a, b) => Math.hypot(Q[a].x - Q[b].x, Q[a].y - Q[b].y, Q[a].z - Q[b].z);
+  let used = 0, rej = 0;
+  for (const [k, n1, n2, a, b, c] of [['le', 'ual', 'fal', 11, 13, 15], ['re', 'uar', 'far', 12, 14, 16], ['lk', 'thl', 'shl', 23, 25, 27], ['rk', 'thr', 'shr', 24, 26, 28]]) {
+    if (!(ok(a) && ok(b) && ok(c))) continue;
+    const x = boneBad(n1, len(a, b)), y = boneBad(n2, len(b, c)); if (x || y) { rej++; continue; }
+    row[k] = ang3(Q[a], Q[b], Q[c]); used++;
+  }
+  for (const [k, a, b, c] of [['lh', 11, 23, 25], ['rh', 12, 24, 26]]) if (ok(a) && ok(b) && ok(c)) row[k] = ang3(Q[a], Q[b], Q[c]);
+  row.a3 = used; row.rej = rej;
+}
+
+/* ---------- which hands and feet are on holds, and the standing base ---------- */
+// A hand or foot that barely moves for half a second is taken to be on a hold (this assumes the camera is held still).
+function limbs(row, P, t) {
+  const T = row.torso, cur = {};
+  for (const i of LIMBS) if (P(i).v > VIS) cur[i] = { x: P(i).x, y: P(i).y };
+  const old = hist.filter(h => t - h.t <= WIN), con = {};
+  if (T > 0 && old.length >= 3 && t - old[0].t >= WIN * .6) for (const i of LIMBS) con[i] = !!cur[i] && old.every(h => h.p[i] && Math.hypot(h.p[i].x - cur[i].x, h.p[i].y - cur[i].y) < STILL_LIMB * T);
+  hist.push({ t, p: cur }); while (hist.length && t - hist[0].t > WIN) hist.shift();
+  row.con = con; row.lp = cur;
+  if (row.com && T > 0) { // standing base: the feet on holds (or, until holds are known, the visible ankles)
+    let feet = [27, 28].filter(i => cur[i] && con[i]); if (!feet.length) feet = [27, 28].filter(i => cur[i]);
+    if (feet.length) {
+      const xs = feet.map(i => cur[i].x), m = feet.length === 1 ? .2 * T : .1 * T, lo = Math.min(...xs) - m, hi = Math.max(...xs) + m;
+      row.sp = [lo, hi]; row.over = Math.max(0, lo - row.com.x, row.com.x - hi) / T; row.sgn = row.com.x < lo ? -1 : row.com.x > hi ? 1 : 0;
+    }
+  }
+}
+
+/* ---------- one frame, live or from a file ---------- */
+function frame(v, cv, t, kind) {
+  const cx = cv.getContext('2d');
+  if (cv.width !== v.videoWidth) { cv.width = v.videoWidth; cv.height = v.videoHeight; }
+  const W = cv.width, H = cv.height;
+  cx.drawImage(v, 0, 0, W, H);
+  detLast = detBase + Math.round(t) + 1;
+  const r = lms[kind].detectForVideo(v, detLast);
+  const raw = r.landmarks?.[0], wraw = r.worldLandmarks?.[0];
+  if (!raw) { $('m-live-v').innerHTML = '<span>No body found: step back</span>'; return; }
+  const ts = t / 1000, S = {};
+  for (const i of IDX) S[i] = smooth(i, raw[i], ts);
+  const P = i => ({ x: S[i].x * W, y: S[i].y * H, v: S[i].v });
+  const row = measure(P); row.t = t;
+  if (wraw) apply3d(row, wraw, ts);
+  limbs(row, P, t);
+  row.k = IDX.map(i => [Math.round(S[i].x * 1e4) / 1e4, Math.round(S[i].y * 1e4) / 1e4, Math.round(S[i].v * 100) / 100]); // for the replay video
+  if (!thumbs.length || t - thumbs.at(-1).t >= 1000) { const c = document.createElement('canvas'), k = 320 / W; c.width = 320; c.height = Math.round(H * k); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); thumbs.push({ t, url: c.toDataURL('image/jpeg', .7) }); }
+  rows.push(row);
+  overlay(cx, W, H, P, row);
+  // a small snapshot about once a second, for the timeline of key moments
+  const f = x => x == null ? '–' : Math.round(x) + '°';
+  const hc = row.over == null ? '#fff' : row.over <= OVER ? GREEN : '#ff7a62';
+  $('m-live-v').innerHTML = `<span>Elbows ${f(row.le)} / ${f(row.re)}</span><span style="color:${hc}">Weight over feet ${row.over == null ? '–' : row.over <= OVER ? 'yes' : 'no'}</span><span>Knees ${f(row.lk)} / ${f(row.rk)}</span><span>Tracking ${row.q}%</span>`;
+}
+
+function prep() { closePlayer(); rows = []; thumbs = []; filt = {}; WF = {}; bl = {}; hist = []; srcBlob = null; srcIsFile = false; detBase = detLast + 1000; $('m-res').hidden = true; $('m-stage').hidden = false; $('m-ctl').hidden = false; $('m-vid-out').innerHTML = ''; $('m-vid-st').textContent = ''; }
 
 export async function startLive() {
   stopAll(); prep();
-  await landmarker();
+  await landmarker('full'); cur = 'full';
   const v = $('m-vid'), cv = $('m-cv');
   stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
   v.srcObject = stream; await v.play();
-  $('m-st').textContent = 'Tracking live. Green elbow dot = straight arm. Tap Stop when done.';
+  // film the clean camera feed at the same time, so the annotated video can be made afterwards
+  t0 = performance.now();
+  try {
+    const mt = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+    if (mt) { recChunks = []; t0 = performance.now(); rec = new MediaRecorder(stream, { mimeType: mt, videoBitsPerSecond: 4e6 }); rec.ondataavailable = e => e.data.size && recChunks.push(e.data); rec.start(1000); }
+  } catch (e) { rec = null; }
+  $('m-st').textContent = 'Tracking live. Green elbow dot = straight arm. Big dot = your centre of mass: green when it is over your feet, red when it hangs out. Tap Stop when done.';
   running = true; let last = -1;
-  const loop = () => { if (!running) return; const t = performance.now(); if (v.currentTime !== last) { last = v.currentTime; frame(v, cv, t); } raf = requestAnimationFrame(loop); };
+  const loop = () => { if (!running) return; if (v.currentTime !== last) { last = v.currentTime; frame(v, cv, performance.now() - t0, 'full'); } raf = requestAnimationFrame(loop); };
   loop();
 }
 
 export async function runVideo(file) {
   stopAll(); prep();
-  await landmarker();
+  await landmarker('heavy'); cur = 'heavy';
   const v = $('m-vid'), cv = $('m-cv');
+  srcBlob = file; srcIsFile = true;
   v.srcObject = null; v.src = URL.createObjectURL(file);
   await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('this video format cannot be read')); });
   const step = Math.max(1 / 15, v.duration / 300);
   running = true;
   for (let t = 0; t < v.duration && running; t += step) {
     await new Promise(r => { v.onseeked = r; v.currentTime = t; });
-    frame(v, cv, Math.round(t * 1000) + 1);
+    frame(v, cv, Math.round(t * 1000), 'heavy');
     $('m-st').textContent = `Tracking video… ${Math.round(t / v.duration * 100)}%`;
   }
   if (running) finish();
 }
 
-export function finish() {
+export async function finish() {
   running = false; cancelAnimationFrame(raf);
   stream?.getTracks().forEach(t => t.stop()); stream = null;
+  if (rec && rec.state !== 'inactive') { const mt = rec.mimeType; await new Promise(ok => { rec.onstop = ok; rec.stop(); }); srcBlob = new Blob(recChunks, { type: mt }); }
+  rec = null;
   $('m-ctl').hidden = true; $('m-live-v').innerHTML = '';
-  const good = rows.filter(r => Object.values(r).some((v, i) => i && v != null));
+  const good = rows.filter(r => r.le != null || r.re != null || r.lh != null || r.rh != null || r.lk != null || r.rk != null || r.hip);
   if (!good.length) { $('m-st').textContent = 'No body was tracked. Film from further back with your whole body in view.'; return; }
   const pick = ks => good.flatMap(r => ks.map(k => r[k])).filter(x => x != null);
   const share = (a, th) => a.length ? Math.round(a.filter(x => x > th).length / a.length * 100) : 0;
   const avg = a => a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : null;
   const el = pick(['le', 're']), hp = pick(['lh', 'rh']), kn = pick(['lk', 'rk']);
-  const s = { frames: good.length, straightArms: share(el, 155), openHips: share(hp, 150), elbowAvg: avg(el), hipAvg: avg(hp), kneeAvg: avg(kn) };
+  const s = { frames: good.length, straightArms: share(el, 155), openHips: share(hp, 150), elbowAvg: avg(el), hipAvg: avg(hp), kneeAvg: avg(kn), track: avg(good.map(r => r.q)) };
   const cv = $('m-cv'), res = analyse(rows);
-  if (res) { Object.assign(s, res.save); drawPath(cv, res); }
-  window.__poseSummary = s;
+  if (res && !res.fail) { Object.assign(s, res.save); drawPath(cv, res); }
+  window.__poseSummary = s; window.__poseRes = res;
   window.dispatchEvent(new CustomEvent('send:coach', { detail: res }));
   const bar = (n, v, u) => `<div class="b"><span>${n}</span><div class="t"><i style="width:${u === '%' ? v : (v || 0) / 1.8}%"></i></div><span>${v ?? '–'}${u}</span></div>`;
-  $('m-bars').innerHTML = bar('Straight arms', s.straightArms, '%') + bar('Open hips', s.openHips, '%') + bar('Elbow avg', s.elbowAvg, '°') + bar('Hip avg', s.hipAvg, '°') + bar('Knee avg', s.kneeAvg, '°');
-  $('m-res').hidden = false; $('m-st').textContent = `Tracked ${good.length} frames.`;
+  $('m-bars').innerHTML = bar('Straight arms', s.straightArms, '%') + (s.overKnown ? bar('Weight over feet', s.overPct, '%') : '') + bar('Open hips', s.openHips, '%') + bar('Elbow avg', s.elbowAvg, '°') + bar('Hip avg', s.hipAvg, '°') + bar('Knee avg', s.kneeAvg, '°') + bar('Tracking quality', s.track, '%');
+  $('m-vid-go').hidden = !srcBlob;
+  if (srcBlob) { $('m-stage').hidden = true; openPlayer(); }
+  $('m-res').hidden = false; $('m-st').textContent = `Tracked ${good.length} frames${s.track != null && s.track < 70 ? '. Tracking was weak: film from further back, in good light, with your hips in view' : ''}.`;
 }
 
-export function stopAll() { running = false; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); stream = null; }
+export function stopAll() { closePlayer(); running = false; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); stream = null; if (rec && rec.state !== 'inactive') { try { rec.stop(); } catch (e) { } } rec = null; }
+
+
+/* ---------- the review player ---------- */
+let pv = null, praf = 0, pUrl = null;
+export function closePlayer() { cancelAnimationFrame(praf); if (pv) { pv.pause(); pv.remove(); pv = null; } if (pUrl) { URL.revokeObjectURL(pUrl); pUrl = null; } const b = $('m-player'); if (b) b.innerHTML = ''; }
+export async function openPlayer() {
+  closePlayer();
+  const box = $('m-player'), rs = rows.filter(r => r.k); if (!box || !srcBlob || !rs.length) return;
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+  v.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none'; pUrl = URL.createObjectURL(srcBlob); v.src = pUrl; pv = v;
+  try { await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('cannot read the video')); }); } catch (e) { box.innerHTML = ''; return; }
+  // a video recorded in the browser can report an endless length: nudge it to find the real one
+  if (!isFinite(v.duration)) { await new Promise(ok => { v.ontimeupdate = () => { v.ontimeupdate = null; ok(); }; v.currentTime = 1e7; }); v.currentTime = 0; }
+  const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : rs.at(-1).t / 1000;
+  const sc = Math.min(1, 960 / v.videoWidth), cv = document.createElement('canvas'); cv.width = Math.round(v.videoWidth * sc); cv.height = Math.round(v.videoHeight * sc);
+  const kit = await makeKit(v, cv, sc), o = { skel: true, cues: true, trail: true };
+  const mm = x => { x = Math.max(0, x); return Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0'); };
+  const moms = [...kit.moms].sort((x, y) => x.a - y.a).slice(0, 12), step = 1 / 15;
+  box.innerHTML = `<div class="pl"><div class="plv"></div>
+    <div class="pbar"><button type="button" id="pl-play" aria-label="Play">▶ Play</button><button type="button" id="pl-bk" aria-label="Back one frame">◀ Frame</button><button type="button" id="pl-fw" aria-label="Forward one frame">Frame ▶</button><span class="ptime" id="pl-time"></span></div>
+    <input type="range" id="pl-seek" min="0" max="${Math.round(dur * 1000)}" step="1" value="0" aria-label="Position in the video">
+    <div class="pchips" id="pl-speed" role="group" aria-label="Speed"><span class="plab">Speed</span><button type="button" data-v=".25">0.25×</button><button type="button" data-v=".5">0.5×</button><button type="button" data-v="1" aria-pressed="true">1×</button></div>
+    <div class="pchips" id="pl-lay" role="group" aria-label="Show"><span class="plab">Show</span><button type="button" data-k="skel" aria-pressed="true">Skeleton</button><button type="button" data-k="cues" aria-pressed="true">Balance cues</button><button type="button" data-k="trail" aria-pressed="true">Hip trail</button></div>
+    ${moms.length ? `<div class="pchips" id="pl-jump" role="group" aria-label="Jump to a moment"><span class="plab">Jump to</span>${moms.map((m, i) => `<button type="button" class="${m.kind}" data-i="${i}">${mm(m.a)} ${esc2(m.title.split(',')[0].split(':')[0])}</button>`).join('')}<button type="button" id="pl-loop" aria-pressed="false">Loop it</button></div>` : ''}</div>`;
+  const plv = box.querySelector('.plv'); plv.append(cv, v);
+  const $$ = id => box.querySelector('#' + id), seek = $$('pl-seek'), playB = $$('pl-play'), time = $$('pl-time'), cx = cv.getContext('2d');
+  let range = null, loop = false;
+  const render = () => { const t = v.currentTime; if (v.ended || false) { kit.draw(dur, true, o); kit.card(1); } else kit.draw(t, false, o); seek.value = Math.round(t * 1000); time.textContent = `${mm(t)} / ${mm(dur)}`; };
+  const tick = () => { if (loop && range && !v.paused && v.currentTime > range[1]) v.currentTime = range[0]; render(); if (!v.paused && !v.ended) praf = requestAnimationFrame(tick); };
+  const setPlaying = on => { playB.textContent = on ? '⏸ Pause' : '▶ Play'; playB.setAttribute('aria-label', on ? 'Pause' : 'Play'); };
+  v.onplay = () => { setPlaying(true); cancelAnimationFrame(praf); tick(); }; v.onpause = () => { setPlaying(false); render(); }; v.onended = () => { setPlaying(false); render(); }; v.onseeked = render;
+  const toggle = () => { if (v.ended) v.currentTime = 0; v.paused || v.ended ? v.play().catch(() => { }) : v.pause(); };
+  playB.onclick = toggle; cv.onclick = toggle;
+  seek.oninput = () => { v.pause(); v.currentTime = +seek.value / 1000; };
+  $$('pl-bk').onclick = () => { v.pause(); v.currentTime = Math.max(0, v.currentTime - step); }; $$('pl-fw').onclick = () => { v.pause(); v.currentTime = Math.min(dur, v.currentTime + step); };
+  $$('pl-speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; v.playbackRate = +b.dataset.v; $$('pl-speed').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+  $$('pl-lay').onclick = e => { const b = e.target.closest('button'); if (!b) return; o[b.dataset.k] = !o[b.dataset.k]; b.setAttribute('aria-pressed', o[b.dataset.k]); render(); };
+  const jump = $$('pl-jump');
+  if (jump) jump.onclick = e => {
+    const lb = e.target.closest('#pl-loop'); if (lb) { loop = !loop; lb.setAttribute('aria-pressed', loop); if (loop && !range) { range = [Math.max(0, v.currentTime - .5), Math.min(dur, v.currentTime + 3)]; } return; }
+    const b = e.target.closest('button[data-i]'); if (!b) return; const m = moms[+b.dataset.i]; range = [Math.max(0, m.a - .5), Math.min(dur, m.b + .5)];
+    v.currentTime = range[0]; jump.querySelectorAll('button[data-i]').forEach(x => x.setAttribute('aria-pressed', x === b)); if (loop) v.play().catch(() => { });
+  };
+  v.currentTime = 0; render();
+}
+const esc2 = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- annotated video ---------- */
+// Plays the saved video again in real time, draws the skeleton, cues and coaching notes on each frame,
+// and records that canvas into a new video file. Takes as long as the video lasts.
+const scaleRow = (r, k) => { const q = o => o && { ...o, x: o.x * k, y: o.y * k }, o = { ...r, hip: q(r.hip), com: q(r.com), sp: r.sp && r.sp.map(x => x * k), ank: r.ank == null ? null : r.ank * k, lp: undefined }; return o; };
+// the drawing code shared by the player and the saved video
+async function makeKit(v, cv, sc) {
+  const res = window.__poseRes, lines = window.__coachLines || [], cx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const { momentText } = await import('./coach.js');
+    // rows at video time, with the hip trail
+    const rs = rows.filter(r => r.k).sort((a, b) => a.t - b.t);
+    const at = t => { let lo = 0, hi = rs.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (rs[m].t <= t) lo = m; else hi = m - 1; } return lo; };
+    const moms = (res?.moments || []).filter(m => m.key !== 'start' && m.key !== 'end').map(m => { const [title, text] = momentText(m); return { a: m.t, b: m.end ?? m.t + (m.key === 'stop' ? Math.max(2.5, m.d) : 2.5), kind: m.kind, title, text }; });
+    const fix = lines.filter(l => l.kind === 'fix'), tipsFor = fix.length ? fix.slice(0, 3) : lines.filter(l => l.kind === 'ok').slice(0, 2);
+    const font = (px, w = 500) => `${w} ${Math.round(px)}px system-ui, -apple-system, sans-serif`, u = W / 360;
+    const card = (a) => {
+      cx.fillStyle = 'rgba(15,13,10,' + (.55 + .3 * a) + ')'; cx.fillRect(0, 0, W, H);
+      cx.globalAlpha = a; cx.fillStyle = '#fff'; cx.textBaseline = 'top'; let y = H * .12; const x = W * .07, mw = W * .86;
+      cx.font = font(20 * u, 700); cx.fillText(fix.length ? 'For your next try' : 'What worked', x, y); y += 34 * u;
+      for (const l of tipsFor) {
+        cx.fillStyle = l.kind === 'fix' ? '#ff7a62' : GREEN; cx.font = font(15 * u, 700); y = wrapText(cx, l.title, x, y, mw, 19 * u);
+        cx.fillStyle = '#fff'; cx.font = font(13 * u); y = wrapText(cx, l.text, x, y, mw, 17 * u);
+        if (l.drill) { cx.fillStyle = '#ffd84a'; y = wrapText(cx, 'Drill: ' + l.drill, x, y, mw, 17 * u); }
+        y += 12 * u;
+      }
+      cx.fillStyle = 'rgba(255,255,255,.6)'; cx.font = font(10 * u); wrapText(cx, 'Made by Send. Cut-offs are the app\'s own rough guides, not medical or coaching advice.', x, H - 34 * u, mw, 13 * u);
+      cx.globalAlpha = 1;
+    };
+    const draw = (t, endCard, o = {}) => {
+      cx.drawImage(v, 0, 0, W, H);
+      if (!endCard && rs.length) {
+        const i = at(t * 1000), r = rs[i], P = k => { const q = r.k[IDX.indexOf(k)]; return { x: q[0] * W, y: q[1] * H, v: q[2] }; };
+        // hip trail, last 3 s
+        const j0 = at(Math.max(0, t - 3) * 1000); cx.save(); cx.lineCap = 'round';
+        if (o.trail !== false) for (let j = Math.max(j0, 1); j <= i; j++) { const a = rs[j - 1], b = rs[j]; if (!a.hip || !b.hip) continue; cx.strokeStyle = `rgba(242,176,143,${.15 + .75 * (b.t - rs[j0].t) / Math.max(1, r.t - rs[j0].t)})`; cx.lineWidth = Math.max(3, W / 200); cx.beginPath(); cx.moveTo(a.hip.x * sc, a.hip.y * sc); cx.lineTo(b.hip.x * sc, b.hip.y * sc); cx.stroke(); }
+        cx.restore();
+        const row = scaleRow(r, sc); overlay(cx, W, H, P, row, o);
+        // HUD
+        cx.fillStyle = 'rgba(15,13,10,.55)'; cx.fillRect(0, 0, W, 26 * u); cx.fillStyle = '#fff'; cx.font = font(12 * u, 600); cx.textBaseline = 'middle';
+        const hudOver = row.over == null ? '' : row.over <= OVER ? '   Weight over feet: yes' : '   Weight over feet: no';
+        cx.fillText(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}   Elbows ${row.le != null || row.re != null ? (Math.min(row.le ?? 999, row.re ?? 999) > 155 ? 'straight' : 'bent') : '–'}${hudOver}`, 8 * u, 13 * u);
+        // coaching note for the moment we are in
+        const m = moms.find(x => t >= x.a && t <= x.b);
+        if (m) { cx.font = font(12.5 * u); const lh = 16 * u, w = W - 24 * u; cx.textBaseline = 'top';
+          const probe = document.createElement('canvas').getContext('2d'); probe.font = cx.font; let n = 1, line = ''; for (const s of m.text.split(' ')) { const tt = line ? line + ' ' + s : s; if (probe.measureText(tt).width > w - 16 * u && line) { n++; line = s; } else line = tt; }
+          const h = 28 * u + n * lh, y0 = H - h - 12 * u;
+          cx.fillStyle = 'rgba(15,13,10,.78)'; cx.fillRect(12 * u, y0, w, h); cx.fillStyle = m.kind === 'ok' ? GREEN : m.kind === 'fix' ? RED : YEL; cx.fillRect(12 * u, y0, 4 * u, h);
+          cx.fillStyle = '#fff'; cx.font = font(13 * u, 700); cx.fillText(m.title, 24 * u, y0 + 6 * u); cx.font = font(12.5 * u); wrapText(cx, m.text, 24 * u, y0 + 6 * u + 18 * u, w - 20 * u, lh); }
+      }
+    };
+  return { draw, card, moms };
+}
+
+export async function makeVideo() {
+  if (!srcBlob || !rows.length) return;
+  const st = $('m-vid-st'), out = $('m-vid-out');
+  out.innerHTML = ''; $('m-vid-go').disabled = true;
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+  v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none'; document.body.appendChild(v);
+  const url = URL.createObjectURL(srcBlob); v.src = url;
+  try {
+    await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('cannot read the video')); });
+    const sc = Math.min(1, 1280 / v.videoWidth), W = Math.round(v.videoWidth * sc), H = Math.round(v.videoHeight * sc);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
+    const mt = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+    if (!mt) throw new Error('this browser cannot save video');
+    const chunks = [], mr = new MediaRecorder(cv.captureStream(30), { mimeType: mt, videoBitsPerSecond: 5e6 });
+    mr.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const stopped = new Promise(ok => mr.onstop = ok);
+    const { draw, card } = await makeKit(v, cv, sc);
+    mr.start(500);
+    await v.play();
+    await new Promise(ok => {
+      const tick = () => { draw(v.currentTime, false); st.textContent = `Making the video… ${Math.round(v.currentTime / (v.duration || v.currentTime || 1) * 100)}%`; if (v.ended) ok(); else requestAnimationFrame(tick); };
+      v.onended = ok; tick();
+    });
+    // end card with the main points, held for 6 s
+    const t1 = performance.now(); await new Promise(ok => { const tick = () => { const a = Math.min(1, (performance.now() - t1) / 400); draw(v.duration, true); card(a); if (performance.now() - t1 > 6000) ok(); else requestAnimationFrame(tick); }; tick(); });
+    mr.stop(); await stopped;
+    const blob = new Blob(chunks, { type: mt }), ext = mt.startsWith('video/mp4') ? 'mp4' : 'webm', name = `send-climb-${new Date().toISOString().slice(0, 10)}.${ext}`, file = new File([blob], name, { type: mt });
+    const link = URL.createObjectURL(blob);
+    out.innerHTML = `<video src="${link}" controls playsinline style="width:100%;border-radius:12px;margin-top:8px"></video><div class="row2" style="margin-top:8px"><a class="ghost btnlike" href="${link}" download="${name}">Download</a>${navigator.canShare?.({ files: [file] }) ? '<button class="ghost" id="m-vid-share" type="button">Share / save to Photos</button>' : ''}</div>`;
+    $('m-vid-share')?.addEventListener('click', () => navigator.share({ files: [file], title: 'My climb' }).catch(() => { }));
+    st.textContent = `Done (${(blob.size / 1e6).toFixed(1)} MB, ${ext}).`;
+  } catch (e) { st.textContent = 'Could not make the video: ' + e.message; }
+  finally { v.remove(); URL.revokeObjectURL(url); $('m-vid-go').disabled = false; }
+}
 
 /* ---------- movement analysis ---------- */
 // Measures that research on climbing movement uses (see coach.js for the sources), computed from 2-D landmarks.
@@ -110,20 +380,25 @@ export const STILL = 0.2;      // hip speed below this many torso-lengths per se
 export const MIN_STOP = 1.0;   // seconds; shorter pauses are part of a move
 function analyse(all) {
   const R = all.filter(r => r.hip && r.torso > 0);
-  if (R.length < 10) return null;
+  if (R.length < 10) return { fail: true, kind: 'tracking', why: [`Your body was found in only ${R.length} of ${all.length} frames.`], tip: 'Film from further back, in good light, with your whole body in the picture.' };
+  const qs = med(R.map(r => r.q)); if (qs != null && qs < 45) return { fail: true, kind: 'tracking', why: [`Tracking was weak (${Math.round(qs)}% of the joints seen on average).`], tip: 'Film from further back, in good light, with your whole body in the picture.' };
   const torso = med(R.map(r => r.torso));
   // climbing window: from feet leaving the start level to the last frame with feet up
   const base = med(R.slice(0, Math.min(8, R.length)).map(r => r.ank));
   const up = R.map(r => r.ank != null && base != null && base - r.ank > .25 * torso);
   const a = up.indexOf(true), b = up.lastIndexOf(true);
-  const W = a >= 0 && b - a >= 6 ? R.slice(Math.max(0, a - 1), b + 2) : R;
+  const lift = Math.max(0, ...R.map(r => r.ank != null && base != null ? (base - r.ank) / torso : 0)), top = Math.max(...R.map(r => (med(R.slice(0, Math.min(8, R.length)).map(q => q.hip.y)) - r.hip.y) / torso));
+  if (!(a >= 0 && b - a >= 6) || top < 1.2) return { fail: true, kind: 'notclimb', stats: { rise: Math.round(top * 10) / 10, lift: Math.round(lift * 10) / 10 },
+    why: [`Your hips rose ${Math.max(0, top).toFixed(1)} torso lengths over the whole video. A climb needs about 1.2 or more (a torso length is shoulder to hip, roughly half a metre).`, `Your feet ${lift >= .25 ? 'left' : 'never left'} their starting height${lift >= .25 ? ' for only a moment' : ` (most they rose: ${lift.toFixed(1)} torso lengths; a climb needs about 0.25 for a sustained stretch)`}.`],
+    tip: 'Film the whole climb from behind, full body in view, starting with both feet on the ground.' };
+  const W = R.slice(Math.max(0, a - 1), b + 2);
   let H = W.map((r, i) => { const s = W.slice(Math.max(0, i - 1), i + 2); return { t: r.t / 1000, x: mean(s.map(q => q.hip.x)), y: mean(s.map(q => q.hip.y)), r }; });
   // drop the descent at the end (jumping or climbing down), when the hips fall more than a torso length
   let e = H.length - 1; while (e > 1 && H[e].y >= H[e - 1].y - .05 * torso) e--;
   if (H.at(-1).y - H[e].y > torso && e > 5) H = H.slice(0, e + 1);
   // a jump of more than 4 torso lengths per second is a tracking glitch or a fall: not part of the path
   H.forEach((h, i) => { h.gap = i > 0 && Math.hypot(h.x - H[i - 1].x, h.y - H[i - 1].y) / torso / Math.max(.02, h.t - H[i - 1].t) > 4; });
-  const dur = H.at(-1).t - H[0].t; if (dur < 2) return null;
+  const dur = H.at(-1).t - H[0].t; if (dur < 3) return { fail: true, kind: 'short', why: [`The climbing part lasted only ${dur.toFixed(1)} s.`], tip: 'Film the whole climb, from the first foot leaving the ground to the top.' };
   // 1. fluency: geometric index of entropy of the hip path, log2(2L / c)
   let L = 0; for (let i = 1; i < H.length; i++) if (!H[i].gap) L += Math.hypot(H[i].x - H[i - 1].x, H[i].y - H[i - 1].y);
   const c = hullPerimeter(H), gie = c > torso * .5 ? Math.log2(2 * L / c) : null;
@@ -154,14 +429,23 @@ function analyse(all) {
   const tort = (i, j) => { let l = 0; for (let k = i + 1; k <= j; k++) if (!H[k].gap) l += Math.hypot(H[k].x - H[k - 1].x, H[k].y - H[k - 1].y); const d = Math.hypot(H[j].x - H[i].x, H[j].y - H[i].y); return { l: l / torso, ratio: l / Math.max(d, torso * .3) }; };
   const segs = []; for (let k = 0; k < edges.length - 1; k++) { const a = edges[k], b = edges[k + 1]; if (b - a >= 3 && ts(H[b]) - ts(H[a]) >= 1) segs.push({ a, b, ...tort(a, b) }); }
   const moments = [{ t: ts(H[0]), kind: 'info', key: 'start' }];
-  stops.forEach((st, k) => moments.push({ t: ts(H[st.a]), kind: stopArms[k] == null ? 'info' : stopArms[k] >= 150 ? 'ok' : 'fix', key: 'stop', d: st.d, arms: stopArms[k] }));
-  let u = 0; for (let k = 0; k < edges.length - 1; k++) { const s0 = edges[k], s1 = edges[k + 1]; if (s1 - s0 < 2 || (H[s0].y - H[s1].y) / torso < .25) continue; const up = ups[u++]; if (up && !up.legs) moments.push({ t: ts(H[s0]), kind: 'fix', key: 'armpull' }); }
+  const ht = i => (H[0].y - H[i].y) / torso, avgOf = (st, f) => mean(H.slice(st.a, st.b + 1).map(h => f(h.r)));
+  stops.forEach((st, k) => moments.push({ t: ts(H[st.a]), kind: stopArms[k] == null ? 'info' : stopArms[k] >= 150 ? 'ok' : 'fix', key: 'stop', d: st.d, arms: stopArms[k], ht: ht(st.a), over: avgOf(st, r => r.over), side: avgOf(st, r => r.sgn) }));
+  let u = 0; for (let k = 0; k < edges.length - 1; k++) { const s0 = edges[k], s1 = edges[k + 1]; if (s1 - s0 < 2 || (H[s0].y - H[s1].y) / torso < .25) continue; const up = ups[u++]; if (up && !up.legs) moments.push({ t: ts(H[s0]), end: ts(H[s1]), kind: 'fix', key: 'armpull', rise: up.rise, dE: up.dE, dK: up.dK }); }
   const moving = segs.filter(x => x.l > .5);
   if (moving.length >= 2) {
     const worst = moving.reduce((a, b) => b.ratio > a.ratio ? b : a), best = moving.reduce((a, b) => b.ratio < a.ratio ? b : a);
-    if (worst.ratio > 1.6) moments.push({ t: ts(H[worst.a]), end: ts(H[worst.b]), kind: 'fix', key: 'crux' });
-    if (best !== worst && best.ratio < 1.4) moments.push({ t: ts(H[best.a]), end: ts(H[best.b]), kind: 'ok', key: 'clean' });
+    if (worst.ratio > 1.6) moments.push({ t: ts(H[worst.a]), end: ts(H[worst.b]), kind: 'fix', key: 'crux', l: worst.l, ratio: worst.ratio, rise: (H[worst.a].y - H[worst.b].y) / torso });
+    if (best !== worst && best.ratio < 1.4) moments.push({ t: ts(H[best.a]), end: ts(H[best.b]), kind: 'ok', key: 'clean', l: best.l, ratio: best.ratio, rise: (H[best.a].y - H[best.b].y) / torso });
   }
+  // 5. hips over feet: sideways gap between hip centre and feet, in torso lengths (OVER, this app's own rule)
+  const ov = H.map(h => h.r.over), ovKnown = ov.filter(x => x != null), overPct = ovKnown.length ? Math.round(ovKnown.filter(x => x <= OVER).length / ovKnown.length * 100) : null;
+  const offRuns = []; { let i0 = null; for (let i = 0; i <= H.length; i++) { const bad = i < H.length && ov[i] != null && ov[i] > OVER; if (bad && i0 == null) i0 = i; if (!bad && i0 != null) { const d = H[i - 1].t - H[i0].t; if (d >= 1.5) offRuns.push({ a: i0, b: i - 1, d, m: Math.max(...ov.slice(i0, i).filter(x => x != null)) }); i0 = null; } } }
+  offRuns.sort((x, y) => y.d - x.d).slice(0, 2).forEach(o => moments.push({ t: ts(H[o.a]), end: ts(H[o.b]), kind: 'fix', key: 'hipsoff', d: o.d, gap: o.m, side: mean(ov.slice(o.a, o.b + 1).map((x, q) => H[o.a + q].r.sgn)) }));
+  // 6. holds: a hand or foot counts as a new move when it settles somewhere more than 0.3 torso lengths from its last settled spot
+  const mv = { h: 0, f: 0 };
+  for (const [ids, g] of [[[15, 16], 'h'], [[27, 28], 'f']]) for (const i of ids) { let prev = null, was = false; for (const h of H) { const c = !!h.r.con?.[i], p = h.r.lp?.[i]; if (c && !was && p) { if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) > .3 * torso) mv[g]++; prev = p; } was = c; } }
+  const hk = H.filter(h => h.r.con && Object.keys(h.r.con).length), feetOff = hk.filter(h => (h.r.con[15] || h.r.con[16]) && !h.r.con[27] && !h.r.con[28] && (h.r.lp?.[27] || h.r.lp?.[28])).length;
   moments.push({ t: ts(H.at(-1)), kind: 'info', key: 'end' });
   moments.sort((a, b) => a.t - b.t);
   // one-line verdict: each third of the climb
@@ -170,8 +454,8 @@ function analyse(all) {
     return st > .45 ? 'hesitant' : r > 1.8 ? 'searching' : st < .15 && r < 1.4 ? 'flowing' : 'steady'; };
   const verdict = [third(0), third(1), third(2)];
   thumbs.forEach(x => x.s = x.t / 1000);
-  const save = { climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
-    longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps,
+  const direct = Math.hypot(H.at(-1).x - H[0].x, H.at(-1).y - H[0].y), riseBL = (H[0].y - Math.min(...H.map(h => h.y))) / torso, save = { riseBL: Math.round(riseBL * 10) / 10, travelBL: Math.round(L / torso * 10) / 10, pathRatio: Math.round(L / Math.max(direct, torso * .5) * 10) / 10, climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
+    handMoves: mv.h, footMoves: mv.f, feetOffPct: hk.length ? Math.round(feetOff / hk.length * 100) : null, holdsKnown: hk.length, overPct, overKnown: ovKnown.length, overRuns: offRuns.length, longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps,
     // compact hip path for comparing with a reference climber: [seconds from start, x, height] in torso lengths
     t0: Math.round(ts(H[0]) * 10) / 10, path: H.filter((h, i) => !h.gap && i % Math.max(1, Math.ceil(H.length / 90)) === 0 || i === H.length - 1)
       .map(h => [Math.round((h.t - H[0].t) * 10) / 10, Math.round((h.x - H[0].x) / torso * 100) / 100, Math.round((H[0].y - h.y) / torso * 100) / 100]),

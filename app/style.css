@@ -289,3 +289,18 @@ button.link{background:none;border:0;padding:0;min-height:0;color:var(--ac);font
 .part small.adj{display:block;color:var(--mut);font-size:11px}
 .chips.eat{margin-top:8px}
 .chips.eat button{min-height:30px;padding:3px 11px;font-size:13px}
+
+/* review player (Move) */
+.pl{margin:0 0 16px}
+.pl .plv{position:relative;border-radius:14px;overflow:hidden;background:#000}
+.pl canvas{display:block;width:100%;height:auto;max-height:72vh;object-fit:contain;touch-action:manipulation;cursor:pointer}
+.pl .pbar{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.pl button{font:inherit;font-size:14px;color:inherit;background:transparent;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:8px 14px;min-height:40px}
+.pl .pbar #pl-play{background:rgba(255,255,255,.14);font-weight:600}
+.pl .ptime{margin-left:auto;font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+.pl input[type=range]{width:100%;margin:12px 0 4px;accent-color:#f2b08f}
+.pl .pchips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.pl .pchips button{padding:6px 12px;min-height:34px;font-size:13px}
+.pl .pchips button[aria-pressed=true]{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.6)}
+.pl .pchips button.ok{border-color:#3ddc84}.pl .pchips button.fix{border-color:#c8452e}
+.pl .plab{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.6;margin-right:2px}

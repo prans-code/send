@@ -10,40 +10,59 @@ const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + 
 const RESEARCH = `<details class="more research"><summary>The research behind this</summary>
 <p><b>Flow score.</b> The "geometric index of entropy" of the hip path, log2(2 × path length ÷ perimeter of the path's outline). Lower means a simpler, more direct path. Skilled climbers scored lower than average climbers, and scores fell with practice. It only compares tries on the same problem.
 <small>Seifert et al. 2015, Front Psychol, doi:10.3389/fpsyg.2015.01819 · Orth et al. 2017, Front Psychol, doi:10.3389/fpsyg.2017.01744 (citing Cordier et al. 1993–94).</small></p>
+<p><b>Path ×.</b> How far your hips travelled, divided by the straight-line distance from start to finish. It is a plainer cousin of the flow score, which stays in the saved numbers. The cut-offs for "direct" and "winding" are this app's own.</p>
 <p><b>Stops.</b> Across 42 studies, more skilled climbers spent less time still and explored less; some pauses (reading, shaking out) are useful. Anxious climbers climbed more slowly and held holds longer. Here a stop is the hips nearly still for ${MIN_STOP} s or more.
 <small>Orth, Davids & Seifert 2016, Sports Med, doi:10.1007/s40279-015-0417-5 · Pijpers et al. 2005, doi:10.1080/02724980343000945.</small></p>
 <p><b>Arms.</b> On a hangboard, bent-arm lock-offs raised elbow and shoulder load while finger-muscle effort stayed about the same. Short rests that let blood back into the forearm were linked to better finger endurance. Whether straight arms save the forearms themselves has not been tested.
 <small>Exel et al. 2023, Front Sports Act Living, doi:10.3389/fspor.2023.1251089 · MacLeod et al. 2007, J Sports Sci, doi:10.1080/02640410600944550.</small></p>
 <p><b>Legs.</b> When a foot comes off, its load moves to the other holds, including the hands; steep walls load the arms more. "Push with your legs" is standard coaching; this exact measure has not been tested in studies.
 <small>Quaine & Martin 1999, Gait Posture, doi:10.1016/s0966-6362(99)00024-7 · Noé et al. 2001, doi:10.1016/s0966-6362(00)00098-9.</small></p>
+<p><b>Weight over feet.</b> The big dot is your centre of mass, worked out from standard body-segment proportions (de Leva 1996, after Zatsiorsky; arm values approximate, everyone's body differs). It is green while it sits over the feet on holds (a hand or foot that barely moves for half a second is counted as on a hold), with a little room each side. The cut-offs are this app's own: no study gives them, and they suit vertical and slab walls more than steep ones, where hanging out from the feet is normal. The flow score above still follows the hip path, so old tries stay comparable.\n<small>de Leva 1996, J Biomech 29(9):1223-1230.</small></p>
 <p><b>Not measured.</b> Distance from the wall (a camera behind you can't see it; elite climbers actually kept their centre of mass slightly further out: Zampagni et al. 2011, doi:10.1111/j.1600-0838.2010.01098.x), grip, foot precision and hold choice.</p>
 </details>`;
 
-const WORD = { flowing: 'flowing', steady: 'steady', hesitant: 'hesitant', searching: 'searching for the next move' };
-function headline(v) {
-  if (!v || v.every(x => !x)) return '';
-  const p = ['start', 'middle', 'finish'].map((n, i) => v[i] ? `${v[i] === 'searching' ? 'a searching' : v[i] === 'hesitant' ? 'a hesitant' : 'a ' + v[i]} ${n}` : null).filter(Boolean);
-  const s = p.length === 3 ? `${p[0]}, ${p[1]}, ${p[2]}` : p.join(', ');
-  return s[0].toUpperCase() + s.slice(1) + '.';
+const n1 = x => (Math.round(x * 10) / 10).toFixed(1);
+const sideWord = x => x == null || Math.abs(x) < .3 ? '' : x < 0 ? 'to the left (as the camera sees it)' : 'to the right (as the camera sees it)';
+
+// One sentence of plain numbers for the top of the card.
+function headline(s) {
+  const tl = 'a torso length is shoulder to hip, roughly half a metre';
+  const stop = s.stops ? `You stopped ${s.stops} time${s.stops > 1 ? 's' : ''}, ${Math.round(s.climbSec * s.stopPct / 100)} s in all (${s.stopPct}% of the climb).` : 'You never stopped for a full second.';
+  return `${s.climbSec} s of climbing. Your hips rose ${n1(s.riseBL)} torso lengths (${tl}) and travelled ${n1(s.travelBL)}, which is ${n1(s.pathRatio)}× the straight line. ${stop}`;
 }
 
-function momentText(m) {
+// What the camera did and did not see, when the video was not coachable.
+export function failCard(res) {
+  const why = (res.why || []).map(w => `<li>${esc(w)}</li>`).join('');
+  return `<div class="nocoach"><h4>This doesn't look like a climb</h4><p>${res.kind === 'notclimb' ? "So I haven't coached it: coaching a video of something else would only give you made-up advice." : 'So I cannot coach it yet.'} Here is what I measured:</p><ul>${why}</ul><p><b>Try again:</b> ${esc(res.tip || '')}</p></div>`;
+}
+
+// Each moment: what happened, the measured numbers, and what it means for your body.
+export function momentText(m) {
   switch (m.key) {
-    case 'start': return ['Start', 'Feet leave the ground.'];
+    case 'start': return ['Start', 'Your feet leave their starting height here. Everything below is measured from this moment.'];
     case 'end': return ['Top / end', 'End of the tracked climb.'];
-    case 'stop': return [`Stopped ${m.d.toFixed(1)} s`, m.arms == null ? 'Arms not visible.' : m.arms >= 150 ? 'Arms straight. Good place to shake out.' : 'Arms bent while still: sink your hips and straighten them.'];
+    case 'stop': {
+      const t = `Stopped ${m.d.toFixed(1)} s, ${n1(m.ht ?? 0)} torso lengths up`;
+      if (m.arms == null) return [t, 'Your arms were out of view, so I cannot say how you were holding on.'];
+      const sd = m.over > OVER_NOTE ? ` Your weight also sat ${n1(m.over)} torso lengths outside your feet ${sideWord(m.side)}, so your hands were fighting a swing as well.` : '';
+      return [t, (m.arms >= 150 ? `Elbows about ${Math.round(m.arms)}°: nearly straight, so your skeleton, not your muscles, was holding you. A cheap place to shake out.` : `Elbows at ${Math.round(m.arms)}° while you stood still: your arms, not your skeleton, were holding you up. Lab hangboard tests found bent arms raise elbow and shoulder load. Sink your hips to straighten them.`) + sd];
+    }
     case 'slow': return [`Slow section, to ${mmss(m.last)}`, `${m.n} short pauses (${m.d.toFixed(0)} s still in total)${m.known ? `, arms straight on ${m.straight} of ${m.known}` : ''}. Usually reading or unsure feet: plan this part from the ground.`];
-    case 'armpull': return ['Pulled with the arms', 'Hips rose while your elbows bent. Stand up on your feet first here.'];
-    case 'crux': return [`Hardest-looking section, to ${mmss(m.end)}`, 'Your hips wandered most here: likely the crux or unclear beta. Rehearse this part on its own.'];
-    case 'clean': return [`Cleanest section, to ${mmss(m.end)}`, 'Direct hip path: this is how the rest should feel.'];
+    case 'armpull': return ['Pulled up with the arms', `Between ${mmss(m.t)} and ${mmss(m.end ?? m.t)} your hips rose ${n1(m.rise ?? 0)} torso lengths. Your elbows closed by ${Math.round(m.dE ?? 0)}° while your knees changed by only ${Math.round(m.dK ?? 0)}°: that rise came from pulling, not standing. Stand up on the foot before the hand moves.`];
+    case 'hipsoff': return [`Weight off your feet, ${m.d.toFixed(1)} s`, `Your centre of mass sat up to ${n1(m.gap ?? 0)} torso lengths outside your feet ${sideWord(m.side)}. Step a foot under it, or shift over the foot you stand on, before you reach.`];
+    case 'crux': return [`Slowest, most winding section: ${mmss(m.t)} to ${mmss(m.end)}`, `${(m.end - m.t).toFixed(1)} s to rise ${n1(m.rise ?? 0)} torso lengths. Your hips travelled ${n1(m.l ?? 0)} to do it, ${n1(m.ratio ?? 0)}× the straight line. Often unclear beta or a hesitant foot: rehearse this part on its own.`];
+    case 'clean': return [`Smoothest section: ${mmss(m.t)} to ${mmss(m.end)}`, `${(m.end - m.t).toFixed(1)} s, hips ${n1(m.ratio ?? 0)}× the straight line: nearly direct. Make the rest of the climb feel like this.`];
   }
   return ['', ''];
 }
+const OVER_NOTE = .15;
 const thumbAt = (thumbs, t) => thumbs?.length ? thumbs.reduce((a, b) => Math.abs(b.s - t) < Math.abs(a.s - t) ? b : a).url : '';
 
 // res: analysis from pose.js; s: saved summary; history: earlier tries of the SAME problem (newest first)
 export function coach(res, s, history = [], problem = '') {
-  if (!res || !s.climbSec) return { head: '', html: '<p class="hint">Not enough to judge. Film the whole climb from behind, full body in view, for a few moves.</p>' };
+  if (res?.fail) return { head: "This doesn't look like a climb.", lines: [], html: failCard(res) };
+  if (!res || !s.climbSec) return { head: '', lines: [], html: '<p class="hint">Not enough to judge. Film the whole climb from behind, full body in view, for a few moves.</p>' };
   // group pauses less than 3 s apart into one "slow section"
   const ms = [];
   for (const m of res.moments) {
@@ -56,20 +75,23 @@ export function coach(res, s, history = [], problem = '') {
   }
   const tl = ms.map(m => { const [t, x] = momentText(m), img = thumbAt(res.thumbs, m.t); return `<li class="${m.kind}">${img ? `<img src="${img}" alt="">` : '<span></span>'}<div><span class="tm">${mmss(m.t)}</span><b>${esc(t)}</b><p>${esc(x)}</p></div></li>`; }).join('');
 
-  const pts = [];
-  const add = (kind, title, text, drill) => pts.push(`<li class="${kind}"><i></i><div><b>${esc(title)}</b><p>${esc(text)}</p>${drill ? `<p class="drill">${esc(drill)}</p>` : ''}</div></li>`);
-  if (s.gie != null) {
-    const prev = history.map(h => h.gie).filter(x => x != null).slice(0, 5), avg = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : null;
-    if (avg == null) add('info', `Flow ${s.gie.toFixed(2)}`, problem ? `First saved try of "${problem}". Lower is smoother.` : 'Name the problem below to compare tries. Lower is smoother.', '');
-    else { const d = s.gie - avg; add(d < -.05 ? 'ok' : d > .05 ? 'fix' : 'info', `Flow ${s.gie.toFixed(2)}`, d < -.05 ? `Smoother than your recent tries (${avg.toFixed(2)}).` : d > .05 ? `Less direct than your recent tries (${avg.toFixed(2)}).` : `Same as your recent tries (${avg.toFixed(2)}).`, d > .05 ? 'Point out every hold from the ground, then climb thinking only "hips to the next hold".' : ''); }
+  const pts = [], lines = [];
+  const add = (kind, title, text, drill) => lines.push({ kind, title, text, drill }) && pts.push(`<li class="${kind}"><i></i><div><b>${esc(title)}</b><p>${esc(text)}</p>${drill ? `<p class="drill">${esc(drill)}</p>` : ''}</div></li>`);
+  if (s.pathRatio != null) {
+    const pr = history.map(h => h.pathRatio).filter(x => x != null).slice(0, 5), avg = pr.length ? pr.reduce((a, b) => a + b, 0) / pr.length : null;
+    const base = `Your hips travelled ${n1(s.travelBL)} torso lengths to climb ${n1(s.riseBL)}: ${n1(s.pathRatio)}× the straight line (1.0 would be perfectly direct).`;
+    if (avg != null) { const d = s.pathRatio - avg; add(d < -.2 ? 'ok' : d > .2 ? 'fix' : 'info', `Path ${n1(s.pathRatio)}× the straight line`, `${base} Your last tries on this problem averaged ${n1(avg)}×: ${d < -.2 ? 'more direct now' : d > .2 ? 'more winding now' : 'about the same'}.`, d > .2 ? 'Point out every hold from the ground, then climb thinking only "hips to the next hold".' : ''); }
+    else add('info', `Path ${n1(s.pathRatio)}× the straight line`, `${base} ${problem ? `This is the first saved try of "${problem}", so there is nothing to compare with yet.` : 'Name the problem below, and later tries will be compared with this one.'}`, '');
   }
   const many = s.stopPct >= 40 || s.longStop >= 6;
   if (!s.stops) add('ok', 'No long stops', `You kept moving for all ${s.climbSec} s.`, '');
-  else add(many ? 'fix' : 'ok', `${s.stops} stop${s.stops > 1 ? 's' : ''} · ${s.stopPct}% of the time`, many ? `Long pauses (up to ${s.longStop} s): you were unsure, or nervous.` : `Short pauses, up to ${s.longStop} s.`, many ? 'Plan rests from the ground, then do one "no stops" lap: 2 s max per hold.' : '');
-  if (s.stopsKnown) { const g = s.straightStops / s.stopsKnown >= .6; add(g ? 'ok' : 'fix', `Straight arms on ${s.straightStops}/${s.stopsKnown} stops`, g ? 'You rested on straight arms.' : 'You held bent arms while still.', g ? 'Use those pauses to shake out.' : 'Each pause: hips down, arms long, shake out one hand.'); }
-  if (s.ups) { const g = s.legUps / s.ups >= .6; add(g ? 'ok' : 'fix', `Legs led ${s.legUps}/${s.ups} moves up`, g ? 'Your legs did the lifting.' : 'You pulled with your arms more than you pushed with your legs.', g ? '' : 'Quiet feet, push first: stand up on the foot before the hand goes.'); }
+  else add(many ? 'fix' : 'ok', `${s.stops} stop${s.stops > 1 ? 's' : ''}, ${Math.round(s.climbSec * s.stopPct / 100)} s still (${s.stopPct}%)`, `Longest ${s.longStop} s. ${many ? 'Long pauses mean you were reading, unsure or nervous; skilled climbers spend less time still.' : 'Short pauses: fine, and useful for reading the next move.'}`, many ? 'Plan rests from the ground, then do one "no stops" lap: 2 s max per hold.' : '');
+  if (s.stopsKnown) { const g = s.straightStops / s.stopsKnown >= .6; add(g ? 'ok' : 'fix', `Straight arms on ${s.straightStops} of ${s.stopsKnown} stops`, g ? 'You rested hanging on your skeleton.' : 'You held bent arms while still, so your muscles were working during the pause.', g ? 'Use those pauses to shake out.' : 'Each pause: hips down, arms long, shake out one hand.'); }
+  if (s.overKnown >= 10) { const g = s.overPct >= 60; add(g ? 'ok' : 'fix', `Weight over your feet ${s.overPct}% of the time`, g ? 'Your body weight stayed over your feet, so your legs could do the work.' : `Your body weight hung outside your feet${s.overRuns ? ` in ${s.overRuns} long stretch${s.overRuns > 1 ? 'es' : ''}` : ''}, so your arms had to hold the swing.`, g ? '' : 'Silent-feet drill: place each foot, then move your weight over it before you reach.'); }
+  if (s.holdsKnown >= 20 && s.handMoves + s.footMoves >= 4) add('info', `${s.handMoves} hand moves, ${s.footMoves} foot moves`, `Counted when a hand or foot settled in a new place.${s.feetOffPct >= 20 ? ` Your feet were off the wall while your hands held on for ${s.feetOffPct}% of the climb.` : ''}`, '');
+  if (s.ups) { const g = s.legUps / s.ups >= .6; add(g ? 'ok' : 'fix', `Legs led ${s.legUps} of ${s.ups} upward moves`, g ? 'Your legs did the lifting.' : 'You pulled with your arms more than you pushed with your legs.', g ? '' : 'Quiet feet, push first: stand up on the foot before the hand goes.'); }
 
-  return { head: headline(res.verdict), html: `<h4>Moment by moment</h4><ul class="tl">${tl}</ul><h4>Overall</h4><ul class="coach">${pts.join('')}</ul>${RESEARCH}` };
+  return { head: headline(s), lines, html: `<h4>Moment by moment</h4><ul class="tl">${tl}</ul><h4>Overall</h4><ul class="coach">${pts.join('')}</ul>${RESEARCH}` };
 }
 
 // Compare this try with a saved reference climb (a stronger climber on the same problem).

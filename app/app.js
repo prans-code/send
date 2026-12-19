@@ -274,13 +274,66 @@ $('f-ksave').onclick = () => {
 };
 const scaleOf = () => pick.per100 === false ? F.g : F.g / 100;
 function calcPick() { const s = scaleOf(); $('f-calc').textContent = `${round(pick.kcal * s)} kcal · ${round(pick.protein * s, 1)} g protein`; }
-chips($('f-meal'), ['Breakfast', 'Lunch', 'Snack', 'Dinner'].map(x => [x, x]), () => F.meal, v => F.meal = v);
+chips($('f-meal'), ['Breakfast', 'Lunch', 'Snack', 'Dinner'].map(x => [x, x]), () => F.meal, v => { F.meal = v; render(); });
 $('f-add').onclick = () => {
   const s = scaleOf();
   put({ kind: 'food', day: today(), meal: F.meal, name: pick.en, key: keyOf(pick), gq: F.g, amount: unitTxt(F.g, pick.per100 === false), kcal: pick.kcal * s, protein: pick.protein * s, carb: pick.carb * s, fat: pick.fat * s, src: pick.src || 'my dish' });
   $('f-pick').hidden = true; $('f-q').value = ''; pick = null; toast('Added');
 };
 $('f-x').onclick = () => { $('f-pick').hidden = true; pick = null; };
+
+/* ---------- food help: protein target, what to eat to reach it, recent foods, repeat a meal ---------- */
+// Protein target: your own g/kg from Settings, or 1.6 g/kg, the middle of the 1.4–2.0 g/kg range in the
+// International Society of Sports Nutrition position stand (Jäger et al. 2017, doi:10.1186/s12970-017-0177-8).
+const proTarget = () => db.me.bw ? round(db.me.bw * (+db.me.pk || 1.6)) : 0;
+// Everyday protein foods from the food table, with a usual portion (the portions are Send's own guesses; nutrients are FCTB 2013).
+const STAPLES = [['11_0005', 50, '1 boiled egg'], ['02_0015', 200, '1 bowl of dal'], ['09_0023', 100, '1 piece of rui/katla (raw weight)'], ['10_0006', 100, 'chicken breast (raw weight)'],
+  ['09_0068', 100, 'tilapia (raw weight)'], ['10_0002', 100, 'lean beef (raw weight)'], ['12_0003', 150, '1 cup of doi'], ['12_0002', 50, 'paneer']];
+function foodIdeas(gap, kcalLeft) {
+  const since = dayAdd(today(), -30), mine = {};
+  for (const x of live('food')) if (x.day >= since && x.key && !String(x.key).startsWith('dish:') && x.gq > 0 && byCode(x.key)) (mine[x.key] ||= []).push(x.gq);
+  const cands = [];
+  for (const [code, gs] of Object.entries(mine)) if (gs.length >= 2) { const g = gs.sort((a, b) => a - b)[gs.length >> 1]; cands.push({ f: byCode(code), g, label: `your usual ${round(g)} g`, mine: true }); }
+  for (const [code, g, label] of STAPLES) { const f = byCode(code); if (f && !cands.some(c => c.f.code === code)) cands.push({ f, g, label, mine: false }); }
+  for (const c of cands) { c.p = c.f.protein * c.g / 100; c.k = c.f.kcal * c.g / 100; c.score = c.p / Math.max(20, c.k) * (c.mine ? 1.3 : 1); }
+  const pool = cands.filter(c => c.p >= 5).sort((a, b) => b.score - a.score), out = [];
+  let left = gap, kl = kcalLeft;
+  for (const c of pool) { if (left <= 2 || out.length >= 3) break; if (kl != null && c.k > kl + 50) continue; if (out.some(o => o.f.code.slice(0, 2) === c.f.code.slice(0, 2))) continue; out.push(c); left -= c.p; if (kl != null) kl -= c.k; }
+  return { out, left };
+}
+let ideas = [];
+function drawFoodHelp(tot, pt, kt) {
+  const box = $('f-help'); if (!box) return;
+  let html = '';
+  if (!FOODS.length) { box.innerHTML = ''; return; }
+  if (!db.me.bw) html = `<p class="hint">Set your bodyweight in Settings and Send will show your protein target and what to eat to reach it.</p>`;
+  else {
+    const gap = pt - tot.p;
+    if (gap <= 3) html = `<p class="fh-done">Protein done for today: ${round(tot.p)} of ${pt} g.</p>`;
+    else {
+      const { out, left } = foodIdeas(gap, kt ? kt - tot.k : null); ideas = out;
+      html = `<h4>${round(gap)} g protein to go</h4>` + (out.length ? `<ul class="list fh">${out.map((c, i) => `<li><div><b>${esc(c.mine ? c.f.en.split(',')[0] : c.label[0].toUpperCase() + c.label.slice(1))}${c.mine ? ' <span class="tag">you eat this</span>' : ''}</b><small>${esc(c.mine ? c.label : round(c.g) + ' g')} · ${round(c.p)} g protein · ${round(c.k)} kcal</small></div><button class="ghost small" data-idea="${i}" type="button">Add</button></li>`).join('')}</ul>${left > 2 ? `<p class="hint">That still leaves about ${round(left)} g.</p>` : ''}` : '<p class="hint">No suggestion fits what is left of your calories today.</p>');
+    }
+    html += `<p class="hint">Target ${pt} g = ${db.me.bw} kg × ${+db.me.pk || 1.6} g/kg${db.me.pk ? ' (your setting)' : ' (sports-nutrition guidance: 1.4–2.0 g/kg; change it in Settings)'}. Nutrients from the Bangladesh food table; portions are rough.</p>`;
+  }
+  box.innerHTML = html;
+  // recent foods and "same as yesterday"
+  const seen = new Set(), rec = [];
+  for (const x of live('food').sort((a, b) => b.upd - a.upd)) { if (!x.key || seen.has(x.key)) continue; seen.add(x.key); const f = String(x.key).startsWith('dish:') ? live('dish').find(d => 'dish:' + d.id === x.key) : byCode(x.key); if (f) rec.push({ x, f }); if (rec.length >= 8) break; }
+  recent = rec;
+  const y = dayAdd(today(), -1), yMeal = live('food').filter(x => x.day === y && x.meal === F.meal);
+  $('f-recent').innerHTML = (yMeal.length ? `<button type="button" class="ghost small" id="f-again">Same ${esc(F.meal.toLowerCase())} as yesterday (${yMeal.length} item${yMeal.length > 1 ? 's' : ''}, ${round(yMeal.reduce((a, x) => a + x.kcal, 0))} kcal)</button>` : '') +
+    (rec.length ? `<div class="chips recent">${rec.map((r, i) => `<button type="button" data-rec="${i}">${esc((r.f.en || r.f.name).split(',')[0])} · ${esc(r.x.amount || '')}</button>`).join('')}</div>` : '');
+}
+let recent = [];
+$('f-help').onclick = e => { const b = e.target.closest('[data-idea]'); if (!b) return; const c = ideas[+b.dataset.idea]; if (!c) return; const s = c.g / 100;
+  put({ kind: 'food', day: today(), meal: F.meal, name: c.f.en, key: c.f.code, gq: c.g, amount: unitTxt(c.g, false), kcal: c.f.kcal * s, protein: c.f.protein * s, carb: c.f.carb * s, fat: c.f.fat * s, src: c.f.src }); toast('Added: ' + c.label); };
+$('f-recent').onclick = e => {
+  if (e.target.closest('#f-again')) { const y = dayAdd(today(), -1), items = live('food').filter(x => x.day === y && x.meal === F.meal); for (const x of items) { const { id, upd, dirty, ...rest } = x; put({ ...rest, day: today() }); } toast(`Added ${items.length} item${items.length > 1 ? 's' : ''}`); return; }
+  const b = e.target.closest('[data-rec]'); if (!b) return; const r = recent[+b.dataset.rec]; if (!r) return;
+  pick = String(r.x.key).startsWith('dish:') ? { ...r.f, en: r.f.name, bn: 'my dish', per100: false } : r.f; openPick();
+};
+
 // dishes
 let dish = null, dRes = [];
 $('d-new').onclick = () => { dish = { name: '', ing: [] }; $('d-name').value = ''; $('d-ed').hidden = false; drawDish(); };
@@ -407,7 +460,7 @@ $('m-save').onclick = () => { const s = window.__poseSummary; if (!s) return; pu
 /* ================= SETTINGS ================= */
 const showS = steppers($('s-steps'), [
   { id: 'sbw', label: 'Bodyweight (kg)', get: () => +db.me.bw || 0, set: v => setMe({ bw: v }), step: 0.5, min: 0 },
-  { id: 'spk', label: 'Protein target (g per kg)', get: () => +db.me.pk || 0, set: v => setMe({ pk: v }), step: 0.1, min: 0 },
+  { id: 'spk', label: 'Protein target (g per kg; 0 = 1.6)', get: () => +db.me.pk || 0, set: v => setMe({ pk: v }), step: 0.1, min: 0 },
   { id: 'skc', label: 'Calories target (kcal)', get: () => +db.me.kcal || 0, set: v => setMe({ kcal: v }), step: 50, min: 0 },
   { id: 'sag', label: 'Age (for heart-rate effort)', get: () => +db.me.age || 0, set: v => setMe({ age: v }), step: 1, min: 0, max: 99 },
 ]);
@@ -606,7 +659,7 @@ export function render() {
   $('h-hard').textContent = hi < 0 ? '–' : GR[hi]; $('h-hard2').textContent = hi < 0 ? 'log a session' : FONT[hi] + ' Font' + (db.me.goal != null ? ' · goal ' + GR[db.me.goal] : '');
   const best = live('hang').reduce((a, x) => Math.max(a, pct(x)), 0); $('h-max').textContent = best ? round(best) + '%' : '–';
   const foods = live('food').filter(x => x.day === t), tot = foods.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.protein, c: a.c + x.carb, f: a.f + x.fat }), { k: 0, p: 0, c: 0, f: 0 });
-  const pt = db.me.bw && db.me.pk ? round(db.me.bw * db.me.pk) : 0, kt = +db.me.kcal || 0;
+  const pt = proTarget(), kt = +db.me.kcal || 0;
   $('h-pro').textContent = round(tot.p) + ' g'; $('h-pro2').textContent = pt ? `of ${pt} g` : 'set a target';
   const days = []; for (let i = 13; i >= 0; i--) { const d = dayAdd(t, -i); days.push([d, all.filter(x => x.day === d).reduce((a, x) => a + loadOf(x), 0)]); }
   const mx = Math.max(1, ...days.map(x => x[1]));
@@ -620,6 +673,7 @@ export function render() {
   const M = [['Protein', tot.p, pt, 'g'], ['kcal', tot.k, kt, ''], ['Carbs', tot.c, 0, 'g'], ['Fat', tot.f, 0, 'g']];
   const tc = tot.c * 4 + tot.f * 9 + tot.p * 4 || 1;
   $('f-macros').innerHTML = M.map(([n, v, tg, u], i) => { const fr = tg ? Math.min(1, v / tg) : (i > 1 ? (n === 'Carbs' ? v * 4 : v * 9) / tc : 0); return `<div class="macro${i > 1 ? ' c' : ''}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27"/><circle class="pr" cx="32" cy="32" r="27" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - fr}"/></svg><b>${round(v)}${u}</b><span>${n}${tg ? ' / ' + tg : ''}</span></div>`; }).join('');
+  drawFoodHelp(tot, pt, kt);
   $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => li(x, `${esc(x.meal)} · ${esc(x.name)}`, `${esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}`)).join('') || '<li class="hint">Nothing yet today.</li>';
   $('l-serv').innerHTML = live('serving').sort((a, b) => a.name.localeCompare(b.name)).map(x => li(x, esc(x.label), `${esc(x.name)} · ${unitTxt(x.g, x.key.startsWith('dish:'))}`)).join('') || '<li class="hint">None yet. Pick a food, set the amount, then Save as my serving.</li>';
   { const fac = portionFactors(), n = live('food').filter(x => x.parts && x.edited).length, facts = portionFacts(fac, c => (byCode(c)?.en || c).split(',')[0]);

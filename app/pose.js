@@ -393,10 +393,17 @@ function analyse(all) {
   const qs = med(R.map(r => r.q)); if (qs != null && qs < 45) return { fail: true, kind: 'tracking', why: [`Tracking was weak (${Math.round(qs)}% of the joints seen on average).`], tip: 'Film from further back, in good light, with your whole body in the picture.' };
   const torso = med(R.map(r => r.torso));
   // climbing window: from feet leaving the start level to the last frame with feet up
-  const base = med(R.slice(0, Math.min(8, R.length)).map(r => r.ank));
-  const up = R.map(r => r.ank != null && base != null && base - r.ank > .25 * torso);
-  const a = up.indexOf(true), b = up.lastIndexOf(true);
-  const lift = Math.max(0, ...R.map(r => r.ank != null && base != null ? (base - r.ank) / torso : 0)), top = Math.max(...R.map(r => (med(R.slice(0, Math.min(8, R.length)).map(q => q.hip.y)) - r.hip.y) / torso));
+  // starting levels: from the first frames where the feet (and hips) were actually seen, not just the first frames of the video
+  const ankSeen = R.filter(r => r.ank != null), base = med(ankSeen.slice(0, 8).map(r => r.ank)), hip0 = med(R.slice(0, 8).map(r => r.hip.y));
+  const rise = r => (hip0 - r.hip.y) / torso;
+  // climbing window: feet above their start level; if the feet were hard to see, hips clearly above their start level instead
+  const upF = R.map(r => r.ank != null && base != null && base - r.ank > .25 * torso), upH = R.map(r => rise(r) > .5);
+  // the window runs from whichever showed the climb first to whichever showed it last
+  const ends = [[upF.indexOf(true), upF.lastIndexOf(true)], [upH.indexOf(true), upH.lastIndexOf(true)]].filter(([x, y]) => x >= 0 && y - x >= 6);
+  const a = ends.length ? Math.min(...ends.map(e => e[0])) : -1, b = ends.length ? Math.max(...ends.map(e => e[1])) : -1;
+  const lift = Math.max(0, ...R.map(r => r.ank != null && base != null ? (base - r.ank) / torso : 0));
+  // the highest point the hips held for at least 5 tracked frames (a single glitch frame cannot fake a climb)
+  const top = R.map(rise).sort((x, y) => y - x)[Math.min(4, R.length - 1)];
   if (!(a >= 0 && b - a >= 6) || top < 1.2) return { fail: true, kind: 'notclimb', stats: { rise: Math.round(top * 10) / 10, lift: Math.round(lift * 10) / 10 },
     why: [`Your hips rose ${Math.max(0, top).toFixed(1)} torso lengths over the whole video. A climb needs about 1.2 or more (a torso length is shoulder to hip, roughly half a metre).`, `Your feet ${lift >= .25 ? 'left' : 'never left'} their starting height${lift >= .25 ? ' for only a moment' : ` (most they rose: ${lift.toFixed(1)} torso lengths; a climb needs about 0.25 for a sustained stretch)`}.`],
     tip: 'Film the whole climb from behind, full body in view, starting with both feet on the ground.' };

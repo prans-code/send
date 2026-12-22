@@ -19,7 +19,7 @@ const RESEARCH = `<details class="more research"><summary>The research behind th
 <small>Quaine & Martin 1999, Gait Posture, doi:10.1016/s0966-6362(99)00024-7 · Noé et al. 2001, doi:10.1016/s0966-6362(00)00098-9.</small></p>
 <p><b>Weight over feet.</b> The big dot is your centre of mass, worked out from standard body-segment proportions (de Leva 1996, after Zatsiorsky; arm values approximate, everyone's body differs). It is green while it sits over the feet on holds (a hand or foot that barely moves for half a second is counted as on a hold), with a little room each side. The cut-offs are this app's own: no study gives them, and they suit vertical and slab walls more than steep ones, where hanging out from the feet is normal. The flow score above still follows the hip path, so old tries stay comparable.\n<small>de Leva 1996, J Biomech 29(9):1223-1230.</small></p>
 <p><b>Wall angle.</b> On Auto, Send works it out from how far your upper body leans back or in (from the tracker's 3-D points). A roof is clear; telling a slab from a vertical wall, or a vertical wall from an overhang, is a best guess until checked on more videos. You can always tap the right wall. On overhangs and roofs, "weight over feet" is switched off, because hanging out from the feet is normal there. On roofs, the climb check and path use travel in any direction, and legs-versus-arms is not judged.</p>
-<p><b>Still camera needed.</b> Positions are measured in the picture, so if the camera pans, zooms or cuts for more than a fifth of the video, Send does not coach it. The check compares the background with the picture half a second earlier; its cut-offs are this app's own.</p>
+<p><b>Moving camera.</b> Positions are measured in the picture, so a camera that pans or zooms looks like you moving. Send compares the background with the picture half a second earlier. If the camera moved for more than a fifth of the video, Send skips the hip path, flow and balance, and judges only joint angles, plus stops and moves made while the camera was still. To check it is a climb, it then looks for your hands above your shoulders for at least 40% of the video. These cut-offs are this app's own.</p>
 <p><b>Not measured.</b> Distance from the wall (a camera behind you can't see it; elite climbers actually kept their centre of mass slightly further out: Zampagni et al. 2011, doi:10.1111/j.1600-0838.2010.01098.x), grip, foot precision and hold choice.</p>
 </details>`;
 
@@ -31,6 +31,7 @@ function headline(s) {
   const tl = 'a torso length is shoulder to hip, roughly half a metre';
   const stop = s.stops ? `You stopped ${s.stops} time${s.stops > 1 ? 's' : ''}, ${Math.round(s.climbSec * s.stopPct / 100)} s in all (${s.stopPct}% of the climb).` : 'You never stopped for a full second.';
   const wall = s.wall ? `${s.wall[0].toUpperCase() + s.wall.slice(1)} wall${s.wallAuto ? (s.wallSure ? ' (detected)' : ' (best guess)') : ''}. ` : '';
+  if (s.camMoved) return `${wall}About ${s.climbSec} s tracked. The camera moved, so distances were not measured. ${stop}`;
   if (s.wall === 'roof') return `${wall}${s.climbSec} s of climbing. Your hips ended ${n1(s.moveBL ?? 0)} torso lengths from where they started (${tl}) and travelled ${n1(s.travelBL)}, which is ${n1(s.pathRatio)}× the straight line. ${stop}`;
   return `${wall}${s.climbSec} s of climbing. Your hips rose ${n1(s.riseBL)} torso lengths (${tl}) and travelled ${n1(s.travelBL)}, which is ${n1(s.pathRatio)}× the straight line. ${stop}`;
 }
@@ -80,8 +81,8 @@ export function coach(res, s, history = [], problem = '') {
   }
   const tl = ms.map(m => { const [t, x] = momentText(m), img = thumbAt(res.thumbs, m.t); return `<li class="${m.kind}">${img ? `<img src="${img}" alt="">` : '<span></span>'}<div><span class="tm">${mmss(m.t)}</span><b>${esc(t)}</b><p>${esc(x)}</p></div></li>`; }).join('');
 
-  const pts = [], lines = [];
-  const add = (kind, title, text, drill) => lines.push({ kind, title, text, drill }) && pts.push(`<li class="${kind}"><i></i><div><b>${esc(title)}</b><p>${esc(text)}</p>${drill ? `<p class="drill">${esc(drill)}</p>` : ''}</div></li>`);
+  const lines = [];
+  const add = (kind, title, text, drill) => lines.push({ kind, title, text, drill });
   if (s.pathRatio != null) {
     const pr = history.map(h => h.pathRatio).filter(x => x != null).slice(0, 5), avg = pr.length ? pr.reduce((a, b) => a + b, 0) / pr.length : null;
     const base = `Your hips travelled ${n1(s.travelBL)} torso lengths to climb ${n1(s.riseBL)}: ${n1(s.pathRatio)}× the straight line (1.0 would be perfectly direct).`;
@@ -89,17 +90,33 @@ export function coach(res, s, history = [], problem = '') {
     else add('info', `Path ${n1(s.pathRatio)}× the straight line`, `${base} ${problem ? `This is the first saved try of "${problem}", so there is nothing to compare with yet.` : 'Name the problem below, and later tries will be compared with this one.'}`, '');
   }
   const many = s.stopPct >= 40 || s.longStop >= 6;
-  if (!s.stops) add('ok', 'No long stops', `You kept moving for all ${s.climbSec} s.`, '');
+  if (!s.stops) add(s.camMoved ? 'info' : 'ok', 'No long stops', s.camMoved ? 'None while the camera was still. Stops while it moved could not be seen.' : `You kept moving for all ${s.climbSec} s.`, '');
   else add(many ? 'fix' : 'ok', `${s.stops} stop${s.stops > 1 ? 's' : ''}, ${Math.round(s.climbSec * s.stopPct / 100)} s still (${s.stopPct}%)`, `Longest ${s.longStop} s. ${many ? 'Long pauses mean you were reading, unsure or nervous; skilled climbers spend less time still.' : 'Short pauses: fine, and useful for reading the next move.'}`, many ? 'Plan rests from the ground, then do one "no stops" lap: 2 s max per hold.' : '');
   if (s.stopsKnown) { const g = s.straightStops / s.stopsKnown >= .6; add(g ? 'ok' : 'fix', `Straight arms on ${s.straightStops} of ${s.stopsKnown} stops`, g ? 'You rested hanging on your skeleton.' : 'You held bent arms while still, so your muscles were working during the pause.', g ? 'Use those pauses to shake out.' : 'Each pause: hips down, arms long, shake out one hand.'); }
-  if (s.wallAuto) add('info', `Wall: ${s.wall}, worked out from your body`, `Your upper body leaned ${s.wallPitch >= 0 ? 'back' : 'in'} about ${Math.abs(s.wallPitch ?? 0)}° on average${s.wallSure ? '' : '. This is a best guess: slab and overhang detection has not been checked on enough videos yet'}. If it is wrong, tap the right wall above and this try is checked again.`, '');
-  if (s.wall === 'overhang' || s.wall === 'roof') add('info', 'Weight over feet: not judged here', `On ${s.wall === 'roof' ? 'a roof' : 'an overhang'} your body hangs out from your feet by design, so this cue would mark good climbing as wrong. Set the wall to Slab or Vertical for walls where it applies.`, '');
+  if (s.camMoved && s.straightArms != null) add('info', `Arms straight ${s.straightArms}% of the time`, 'Measured from joint angles, which a moving camera does not change. Compare it with your other tries: more time on straight arms usually means less arm effort.', '');
+  const notes = [];
+  if (s.wallAuto) notes.push(`Wall worked out from your body: your upper body leaned ${s.wallPitch >= 0 ? 'back' : 'in'} about ${Math.abs(s.wallPitch ?? 0)}° on average${s.wallSure ? '' : ' (a best guess: slab and overhang detection has not been checked on enough videos yet)'}. If it is wrong, tap the right wall and this try is checked again.`);
+  if (s.wall === 'overhang' || s.wall === 'roof') notes.push(`Weight over feet is not judged on ${s.wall === 'roof' ? 'a roof' : 'an overhang'}: your body hangs out from your feet there by design.`);
   else if (s.overKnown >= 10 && s.overPct != null) { const g = s.overPct >= 60; add(g ? 'ok' : 'fix', `Weight over your feet ${s.overPct}% of the time`, g ? 'Your body weight stayed over your feet, so your legs could do the work.' : `Your body weight hung outside your feet${s.overRuns ? ` in ${s.overRuns} long stretch${s.overRuns > 1 ? 'es' : ''}` : ''}, so your arms had to hold the swing.`, g ? '' : 'Silent-feet drill: place each foot, then move your weight over it before you reach.'); }
   if (s.holdsKnown >= 20 && s.handMoves + s.footMoves >= 4) add('info', `${s.handMoves} hand moves, ${s.footMoves} foot moves`, `Counted when a hand or foot settled in a new place.${s.feetOffPct >= 20 ? ` Your feet were off the wall while your hands held on for ${s.feetOffPct}% of the climb.` : ''}`, '');
-  if (s.wall === 'roof') add('info', 'Legs vs arms: not judged on a roof', 'On a roof you travel sideways, so "standing up on your legs" cannot be measured from height.', '');
+  if (s.wall === 'roof') notes.push('Legs vs arms is not judged on a roof: you travel sideways, so standing up on your legs cannot be measured from height.');
   else if (s.ups) { const g = s.legUps / s.ups >= .6; add(g ? 'ok' : 'fix', `Legs led ${s.legUps} of ${s.ups} upward moves`, g ? 'Your legs did the lifting.' : 'You pulled with your arms more than you pushed with your legs.', g ? '' : 'Quiet feet, push first: stand up on the foot before the hand goes.'); }
 
-  return { head: headline(s), lines, html: `<h4>Moment by moment</h4><ul class="tl">${tl}</ul><h4>Overall</h4><ul class="coach">${pts.join('')}</ul>${RESEARCH}` };
+  if (s.camMoved) notes.unshift(`The camera moved in about ${s.camPct}% of the video, so the hip path, flow and balance were skipped. Only joint angles, and stops and moves made while the camera was still, were judged.`);
+
+  // the short version: one verdict, a coloured dot per point, the one thing to try next
+  const fixes = lines.filter(l => l.kind === 'fix'), goods = lines.filter(l => l.kind === 'ok');
+  const word = !lines.some(l => l.kind !== 'info') ? (s.camMoved ? 'Camera moved: arm and leg angles only' : 'Not much to judge') : !fixes.length ? 'Clean climb' : fixes.length === 1 ? 'Good climb, one thing to work on' : goods.length >= fixes.length ? `Good base, ${fixes.length} things to work on` : `${fixes.length} things to work on`;
+  const wallW = s.wall ? `${s.wall[0].toUpperCase() + s.wall.slice(1)} wall${s.wallAuto ? (s.wallSure ? '' : ' (best guess)') : ''}` : '';
+  const meta = [wallW, `${s.climbSec} s`, s.stops ? `${s.stops} stop${s.stops > 1 ? 's' : ''}` : 'no long stops'].filter(Boolean).join(' · ');
+  const next = fixes.find(l => l.drill);
+  const RATE = { ok: 'Good', fix: 'Work on it', info: 'Note' };
+  const dots = lines.filter(l => l.kind !== 'info').map(l => `<i class="${l.kind}"></i>`).join('');
+  const html = `<div class="sum"><div class="dots" aria-hidden="true">${dots}</div><p class="word">${esc(word)}</p><p class="meta">${esc(meta)}</p>${next ? `<p class="next"><b>Next try:</b> ${esc(next.drill)}</p>` : ''}</div>
+    <ul class="pts">${lines.map(l => `<li class="${l.kind}"><details><summary><span class="pill">${RATE[l.kind]}</span><span>${esc(l.title)}</span></summary><p>${esc(l.text)}</p>${l.drill ? `<p class="drill">${esc(l.drill)}</p>` : ''}</details></li>`).join('')}</ul>
+    ${notes.length ? `<p class="hint">${notes.map(esc).join(' ')}</p>` : ''}`;
+  const more = `<details class="more"><summary>Moment by moment (${ms.length})</summary><ul class="tl">${tl}</ul></details>${RESEARCH}`;
+  return { head: `${word}. ${meta}.${next ? ' Next try: ' + next.drill : ''}`, numbers: headline(s), lines, html, more };
 }
 
 // Compare this try with a saved reference climb (a stronger climber on the same problem).

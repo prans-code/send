@@ -1,20 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
- <rect width="512" height="512" fill="#f4eee3"/>
- <g fill="none" stroke="#1f1d1a" stroke-linecap="round" stroke-linejoin="round">
-  <!-- ground -->
-  <path d="M56 404H456" stroke-width="16"/>
-  <!-- boulder -->
-  <path d="M100 404C112 270 178 150 276 132C366 116 420 214 428 404" stroke-width="22"/>
-  <!-- crack and a facet line -->
-  <path d="M184 404C194 360 186 330 204 296" stroke-width="10"/>
-  <path d="M352 182C336 214 342 250 330 282" stroke-width="10"/>
- </g>
- <!-- the route: holds climbing up and right, top hold ringed (the send) -->
- <g fill="#bf5a3f">
-  <circle cx="246" cy="340" r="17"/>
-  <circle cx="290" cy="278" r="17"/>
-  <circle cx="246" cy="222" r="17"/>
-  <circle cx="300" cy="176" r="19"/>
- </g>
- <circle cx="300" cy="176" r="38" fill="none" stroke="#bf5a3f" stroke-width="9"/>
+ <rect width="512" height="512" fill="#191817"/>
+ <!-- a big climbing hold, the app's accent colour, with its bolt hole -->
+ <path d="M104 214C128 128 214 86 304 98c92 12 140 78 124 158-14 72-62 150-160 164-96 14-176-36-182-110-3-34 6-66 18-96z" fill="#ff4f1f"/>
+ <path d="M150 206c22-52 78-78 136-72" fill="none" stroke="#ff8a5c" stroke-width="18" stroke-linecap="round" opacity=".7"/>
+ <circle cx="262" cy="262" r="34" fill="#191817"/>
+ <circle cx="262" cy="262" r="14" fill="#3a3733"/>
+ <!-- chalk smudges -->
+ <path d="M176 330c18 10 40 14 62 12M318 318c14-4 26-12 34-22" fill="none" stroke="#f2f0eb" stroke-width="10" stroke-linecap="round" opacity=".55"/>
 </svg>

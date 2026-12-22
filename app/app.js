@@ -86,8 +86,7 @@ function route() {
   VIEWS.forEach(x => $('v-' + x).hidden = x !== v);
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === v));
   $('title').textContent = TITLES[v]; window.scrollTo(0, 0);
-  $('h-date').hidden = v !== 'home'; $('hd-art').style.visibility = v === 'home' ? 'hidden' : '';
-  $('hd-art').firstElementChild.setAttribute('href', '#art-' + v);
+  $('h-date').hidden = v !== 'home'; document.body.dataset.view = v;
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -95,24 +94,83 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-go]'
 $('gear').onclick = () => location.hash = 'set';
 
 /* ================= CLIMB ================= */
-const C = { day: today(), type: 'Gym bouldering', min: 90, rpe: 6, sends: [] };
-const cWhen = chips($('c-when'), whenOpts(), () => C.day, v => C.day = v);
-chips($('c-type'), ['Gym bouldering', 'Outdoor bouldering', 'Board', 'Limit bouldering', 'Volume', 'Technique'].map(x => [x, x]), () => C.type, v => C.type = v);
-chips($('c-min'), minOpts, () => C.min, v => C.min = +v);
-function effort(rangeId, valId, wordId, obj) { const r = $(rangeId); const show = () => { $(valId).textContent = r.value; $(wordId).textContent = EFFORT[r.value]; obj.rpe = +r.value; }; r.oninput = show; show(); }
-effort('c-rpe', 'c-rpe-v', 'c-rpe-w', C);
-$('c-grades').innerHTML = GR.map((g, i) => `<button type="button" data-g="${i}">${g}</button>`).join('');
-$('c-grades').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; C.sends.push(+b.dataset.g); drawSends(); };
-function drawSends() {
-  const cnt = {}; C.sends.forEach(g => cnt[g] = (cnt[g] || 0) + 1);
-  $('c-sends').innerHTML = Object.keys(cnt).sort((a, b) => b - a).map(g => `<button type="button" data-rm="${g}" aria-label="Remove one ${GR[g]}">${GR[g]} × ${cnt[g]}</button>`).join('') || '<span class="hint">No sends yet.</span>';
+// One session per day: tapping a grade saves straight away, so a long session can be logged problem by problem.
+// A climbing workout from the watch (Apple Health) and the problems you tapped are joined into one session:
+// the manual record keeps its own id and is hidden (deleted: true, joinedTo: watch id), and its sends are copied
+// onto the watch record with a note in 'joined', so Split can undo it. Load is then counted once, with the watch's minutes.
+const C = { day: today(), type: 'Gym bouldering', min: 90, rpe: 6 };
+const isWatch = x => x.src === 'Apple Health';
+const startOf = x => x.start || /^health-(\d{4}-\d\d-\d\dT\d\d:\d\d)/.exec(x.id || '')?.[1] || null;
+const hm = ms => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const durTxt = m => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + pad(m % 60) : '') : m + ' min';
+function sessOf(d) {
+  const xs = live('climb').filter(x => x.day === d), w = xs.filter(isWatch).sort((a, b) => String(startOf(b)).localeCompare(String(startOf(a))))[0];
+  return w || xs.sort((a, b) => b.upd - a.upd)[0] || null;
 }
-$('c-sends').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const i = C.sends.indexOf(+b.dataset.rm); if (i >= 0) C.sends.splice(i, 1); drawSends(); };
-drawSends();
-$('c-save').onclick = () => {
-  put({ kind: 'climb', day: C.day, type: C.type, min: C.min, rpe: C.rpe, sends: [...C.sends], hard: C.sends.length ? Math.max(...C.sends) : null, notes: $('c-notes').value.trim() });
-  C.sends = []; $('c-notes').value = ''; drawSends(); toast('Session saved'); location.hash = 'home';
-};
+function joinable(w) {
+  const s = startOf(w); if (!s) return [];
+  const a = new Date(s).getTime(), b = a + (+w.min || 0) * 6e4;
+  return live('climb').filter(m => !isWatch(m) && m.day === w.day && m.t0 && m.t0 >= a - 18e5 && m.t0 <= b + 18e5);
+}
+function joinInto(w, m) {
+  if ((w.joined || []).some(j => j.id === m.id)) return;
+  const sends = [...(w.sends || []), ...(m.sends || [])];
+  put({ ...m, deleted: true, joinedTo: w.id });
+  put({ ...w, wType: w.wType || w.type, type: m.type || w.type, sends, hard: sends.length ? Math.max(...sends) : null, rpe: w.rpe ?? m.rpe ?? null,
+    notes: [w.notes, m.notes].filter(Boolean).join(' · '), joined: [...(w.joined || []), { id: m.id, sends: m.sends || [], notes: m.notes || '' }] });
+}
+function splitJoin(w) {
+  let sends = [...(w.sends || [])], notes = w.notes || '';
+  for (const j of w.joined || []) {
+    for (const g of j.sends) { const i = sends.lastIndexOf(g); if (i >= 0) sends.splice(i, 1); }
+    if (j.notes) notes = notes.replace(j.notes, '').replace(/^ · | · $/g, '').replace(' ·  · ', ' · ');
+    const m = db.items.find(x => x.id === j.id); if (m) put({ ...m, deleted: false, joinedTo: null });
+  }
+  put({ ...w, type: w.wType || w.type, sends, hard: sends.length ? Math.max(...sends) : null, notes, joined: [] });
+}
+function autoJoin() { for (const w of live('climb').filter(isWatch)) for (const m of joinable(w)) joinInto(w, m); }
+function editSess(patch) {
+  const x = sessOf(C.day);
+  put(x ? { ...x, ...patch } : { kind: 'climb', day: C.day, type: C.type, min: C.min, rpe: C.rpe, sends: [], hard: null, notes: '', t0: Date.now(), ...patch });
+}
+const cWhen = chips($('c-when'), whenOpts(), () => C.day, v => { C.day = v; drawClimb(); });
+const cType = chips($('c-type'), ['Gym bouldering', 'Outdoor bouldering', 'Board', 'Limit bouldering', 'Volume', 'Technique'].map(x => [x, x]), () => sessOf(C.day)?.type || C.type, v => { C.type = v; if (sessOf(C.day)) editSess({ type: v }); });
+const cMin = chips($('c-min'), minOpts, () => sessOf(C.day)?.min ?? C.min, v => { C.min = +v; if (sessOf(C.day)) editSess({ min: +v }); });
+function effort(rangeId, valId, wordId, obj) { const r = $(rangeId); const show = () => { $(valId).textContent = r.value; $(wordId).textContent = EFFORT[r.value]; obj.rpe = +r.value; }; r.oninput = show; show(); return show; }
+const cEff = effort('c-rpe', 'c-rpe-v', 'c-rpe-w', C);
+$('c-rpe').onchange = () => { if (sessOf(C.day)) editSess({ rpe: C.rpe }); };
+$('c-grades').innerHTML = GR.map((g, i) => `<button type="button" data-g="${i}">${g}</button>`).join('');
+$('c-grades').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const x = sessOf(C.day), sends = [...(x?.sends || []), +b.dataset.g]; editSess({ sends, hard: Math.max(...sends) }); toast(GR[b.dataset.g] + ' sent'); };
+$('c-sends').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const x = sessOf(C.day); if (!x) return; const sends = [...(x.sends || [])], i = sends.lastIndexOf(+b.dataset.rm); if (i >= 0) sends.splice(i, 1); editSess({ sends, hard: sends.length ? Math.max(...sends) : null }); };
+$('c-notes').onchange = () => editSess({ notes: $('c-notes').value.trim() });
+$('c-save').onclick = () => { editSess({}); toast('Session saved'); };
+$('c-head').onclick = e => { const j = e.target.closest('[data-join]'); if (j) { const w = sessOf(C.day), m = db.items.find(x => x.id === j.dataset.join); if (w && m) { joinInto(w, m); toast('Joined into the watch session'); } } };
+function drawClimb() {
+  const x = sessOf(C.day), cnt = {}; (x?.sends || []).forEach(g => cnt[g] = (cnt[g] || 0) + 1);
+  const dayName = C.day === today() ? 'Today' : C.day === dayAdd(today(), -1) ? 'Yesterday' : fmtD(C.day);
+  let h;
+  if (!x) h = `<b>${dayName}: no session yet</b><small>Tap a grade each time you send a problem. It saves as you go.</small>`;
+  else if (isWatch(x)) {
+    const s = startOf(x);
+    h = `<span class="badge">Watch</span><b>${esc(x.type === 'Climbing (watch)' ? 'Climbing' : x.type)} · ${durTxt(+x.min || 0)}</b><small>${[s && s.slice(11, 16), x.hr && x.hr + ' bpm average', x.kcal && x.kcal + ' kcal'].filter(Boolean).join(' · ')}${x.joined?.length ? ' · joined with your taps' : ''}</small>${x.rpe ? '' : `<p class="ask1">How hard was it?</p>${rateChips(x)}`}`;
+    const loose = live('climb').filter(m => !isWatch(m) && m.day === C.day);
+    h += loose.map(m => `<div class="join"><span>You also logged ${m.sends?.length || 0} send${m.sends?.length === 1 ? '' : 's'}${m.t0 ? ' from ' + hm(m.t0) : ''}. Same session?</span><button type="button" class="small" data-join="${esc(m.id)}">Join</button></div>`).join('');
+  } else h = `<b>${esc(x.type)} · ${durTxt(+x.min || 0)}</b><small>Saving as you go${x.t0 ? ' · started ' + hm(x.t0) : ''}. A watch workout pasted later joins this session.</small>`;
+  $('c-head').innerHTML = h;
+  $('c-sends').innerHTML = Object.keys(cnt).sort((a, b) => b - a).map(g => `<button type="button" data-rm="${g}" aria-label="Remove one ${GR[g]}">${GR[g]}<i>× ${cnt[g]}</i></button>`).join('') + (x?.sends?.length ? `<span class="hint">${x.sends.length} send${x.sends.length > 1 ? 's' : ''}. Tap one to take it off.</span>` : '');
+  $('c-rpe-f').hidden = !!(x && isWatch(x) && !x.rpe);
+  if (x?.rpe && document.activeElement !== $('c-rpe')) { $('c-rpe').value = x.rpe; cEff(); }
+  $('c-min-f').hidden = !!(x && isWatch(x));
+  if (document.activeElement !== $('c-notes')) $('c-notes').value = x?.notes || '';
+  $('c-save').hidden = !!x; cType(); cMin();
+  [...$('c-grades').children].forEach((b, i) => b.classList.toggle('goal', db.me.goal === i));
+}
+function climbLi(x) {
+  const parts = [isWatch(x) ? 'Watch' : '', durTxt(+x.min || 0), x.rpe ? 'effort ' + x.rpe + (x.rpeAuto ? ' (heart rate)' : '') : '', x.hr ? x.hr + ' bpm' : '', x.sends?.length ? x.sends.length + ' sends, best ' + GR[x.hard] : '', x.notes ? esc(x.notes) : ''].filter(Boolean).join(' · ');
+  const extra = (isWatch(x) && !x.rpe ? rateChips(x) : '') + (x.joined?.length ? `<button type="button" class="link" data-split="${esc(x.id)}">Split the watch workout and taps again</button>` : '');
+  return `<li><div><b>${esc(fmtD(x.day))} · ${esc(x.type === 'Climbing (watch)' ? 'Climbing' : x.type)}</b><small>${parts}</small>${extra}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`;
+}
+$('l-climb').onclick = e => { const b = e.target.closest('[data-split]'); if (!b) return; const w = db.items.find(x => x.id === b.dataset.split); if (w) { splitJoin(w); toast('Split'); } };
 
 /* ================= HANG timer ================= */
 const H = { on: 10, off: 180, reps: 1, sets: 5, setRest: 180 };
@@ -208,7 +266,8 @@ chips($('o-tpl'), Object.keys(TPL).map(k => [k, k]), () => O.focus, v => { O.foc
 chips($('o-min'), minOpts.slice(0, 5), () => O.min, v => O.min = +v);
 effort('o-rpe', 'o-rpe-v', 'o-rpe-w', O);
 function drawRows() {
-  $('o-rows').innerHTML = O.rows.length ? `<div class="exhead"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+kg</span><span></span></div>` + O.rows.map((r, i) => `<div class="ex"><input data-r="${i}" data-c="0" value="${esc(r[0])}" aria-label="Exercise"><input data-r="${i}" data-c="1" value="${esc(r[1])}" inputmode="numeric" aria-label="Sets"><input data-r="${i}" data-c="2" value="${esc(r[2])}" inputmode="numeric" aria-label="Reps"><input data-r="${i}" data-c="3" value="${esc(r[3])}" inputmode="decimal" aria-label="Added kg"><button type="button" data-del="${i}" aria-label="Remove">✕</button></div>`).join('') : '<p class="hint">Pick a session above or add exercises.</p>';
+  $('o-fin').hidden = !O.rows.length;
+  $('o-rows').innerHTML = O.rows.length ? `<div class="exhead"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+kg</span><span></span></div>` + O.rows.map((r, i) => `<div class="ex"><input data-r="${i}" data-c="0" value="${esc(r[0])}" aria-label="Exercise"><input data-r="${i}" data-c="1" value="${esc(r[1])}" inputmode="numeric" aria-label="Sets"><input data-r="${i}" data-c="2" value="${esc(r[2])}" inputmode="numeric" aria-label="Reps"><input data-r="${i}" data-c="3" value="${esc(r[3])}" inputmode="decimal" aria-label="Added kg"><button type="button" data-del="${i}" aria-label="Remove">✕</button></div>`).join('') : '<p class="hint">Pick one above to fill in the exercises, or add your own.</p>';
 }
 $('o-rows').oninput = e => { const t = e.target; if (t.dataset.r != null) O.rows[t.dataset.r][t.dataset.c] = t.value; };
 $('o-rows').onclick = e => { const b = e.target.closest('[data-del]'); if (b) { O.rows.splice(+b.dataset.del, 1); drawRows(); } };
@@ -482,7 +541,7 @@ const showS = steppers($('s-steps'), [
   { id: 'skc', label: 'Calories target (kcal)', get: () => +db.me.kcal || 0, set: v => setMe({ kcal: v }), step: 50, min: 0 },
   { id: 'sag', label: 'Age (for heart-rate effort)', get: () => +db.me.age || 0, set: v => setMe({ age: v }), step: 1, min: 0, max: 99 },
 ]);
-chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }));
+const sGoal = chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }));
 // Your own Supabase project. The publishable key is meant to be public: your rows are protected by sign-in and row-level security.
 const SB = { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY };
 try { localStorage.setItem('send.sb.url', SB.url); localStorage.setItem('send.sb.key', SB.key); } catch { }
@@ -522,10 +581,10 @@ function drawReady() {
   const t = today(), checks = live('check'), check = checks.find(c => c.day === t);
   if (!check || ckEdit) {
     if (check && !Object.keys(CK).length) ITEMS.forEach(([k]) => CK[k] = check[k]);
-    $('hg-ready').innerHTML = 'Check in on Home to see if you are ready to hang <span>›</span>';
+    $('hg-ready').innerHTML = '<div><b>Ready to hang?</b><small>Answer 5 quick questions on Home to see your finger score.</small></div><span>›</span>';
     $('r-card').innerHTML = `<h3>How do you feel?</h3>` +
-      ITEMS.map(([k, label, words]) => `<div class="ck"><span>${label}</span><div class="dots" data-ck="${k}">${words.map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${CK[k] == i + 1}" aria-label="${label}: ${w}"></button>`).join('')}</div><em${CK[k] ? '' : ' class="rng"'}>${CK[k] ? words[CK[k] - 1] : words[0] + ' … ' + words[4]}</em></div>`).join('') +
-      `<button class="save small" id="r-save">Today's plan</button>`;
+      ITEMS.map(([k, label, words]) => `<div class="ck"><div><span>${label}</span><em${CK[k] ? '' : ' class="rng"'}>${CK[k] ? words[CK[k] - 1] : words[0] + ' … ' + words[4]}</em></div><div class="dots" data-ck="${k}">${words.map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${CK[k] == i + 1}" aria-label="${label}: ${w}"></button>`).join('')}</div></div>`).join('') +
+      `<button class="save" id="r-save">See today's plan</button>`;
     return;
   }
   const acts = live('act'), climbs = live('climb'), sessions = [...climbs, ...live('train'), ...acts, ...live('hangs')].filter(x => x.rpe);
@@ -536,26 +595,27 @@ function drawReady() {
   // keep the morning's scores with the check-in, so Send can later see how scores relate to your sessions
   if (!check.sc) { check.sc = [r.score, fr.score]; check.upd = Date.now(); check.dirty = true; saveLocal(); pushSoon(); }
   const conf = w => w >= .6 ? 'fairly sure' : w >= .3 ? 'getting there' : 'early guess';
-  const LEARN = `<details class="more learned"><summary>What Send has learned about you</summary>
+  const LEARN = `<div class="learned"><h4>What Send has learned about you</h4>
     <p class="hint">${learned.n < 14 ? `Learning from your check-ins: ${learned.n} of 14 before it starts adjusting to you. Until then it uses the research defaults.` : `Based on ${learned.n} check-ins. Your own data now counts for ${Math.round(learned.weight * 100)}% and grows as you log.`}</p>
     ${learned.facts.length ? `<ul class="facts">${learned.facts.map(([a, b, w]) => `<li><b>${esc(a)}</b><small>${esc(b)} · ${conf(w)}</small></li>`).join('')}</ul>` : '<p class="hint">Log climbs and check in daily; patterns show here after about 3 weeks.</p>'}
-    <p class="hint">Finger fatigue now: ${fr.fatigue} points (a big session for you ≈ ${fr.ref}; it halves every ${fr.half} h).</p></details>`;
-  $('hg-ready').innerHTML = `Finger readiness <b>${fr.score}</b> · ${esc(fr.title)} <span>›</span>`;
+    <p class="hint">Finger fatigue now: ${fr.fatigue} points (a big session for you ≈ ${fr.ref}; it halves every ${fr.half} h).</p></div>`;
+  $('hg-ready').innerHTML = `<i class="sc ${fr.band}">${fr.score}</i><div><b>${esc(fr.title)}</b><small>${esc(fr.plan[0]?.[1] || '')}</small></div><span>›</span>`;
+  $('hg-ready').className = 'hg-ready ' + fr.band;
   const lab = x => x.kind === 'act' ? actLabel(x) : x.kind === 'climb' ? x.type : x.focus;
   const recent = sessions.filter(x => x.day >= dayAdd(t, -1)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 3)
     .map(x => `${x.day === t ? 'Today' : 'Yesterday'}: ${lab(x)}, ${x.min} min, ${EFFORT[x.rpe]}.`);
   r.why.unshift(...recent);
   const unrated = [...acts, ...live('hangs'), ...live('climb').filter(x => x.src === 'Apple Health')].filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
   const ask = unrated.map(x => `<div class="ask"><span>How hard was <b>${esc(actLabel(x))}</b>, ${esc(fmtD(x.day))}, ${x.min} min?</span>${rateChips(x)}</div>`).join('');
-  const C = 2 * Math.PI * 30;
-  const ring = (x, lab) => `<div class="rcol"><svg viewBox="0 0 72 72" class="rring ${x.band}" aria-hidden="true"><circle cx="36" cy="36" r="30" class="tr"/><circle cx="36" cy="36" r="30" class="pr" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - x.score / 100}"/><text x="36" y="42" text-anchor="middle">${x.score}</text></svg><span class="lab mut">${lab}</span><h3>${esc(x.title)}</h3><p class="hint">${esc(x.why.join(' '))}</p></div>`;
+  const ring = (x, lab) => `<div class="rcol ${x.band}"><span class="lab">${lab}</span><b class="big">${x.score}</b><span class="bar"><i style="width:${x.score}%"></i></span><h3>${esc(x.title)}</h3></div>`;
   const plan = p => `<ul class="plan">${p.map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span>›</span>' : ''}</li>`).join('')}</ul>`;
-  $('r-card').innerHTML = `<div class="rtwo">${ring(r, 'Climb')}${ring(fr, 'Fingers')}</div>${ask}${plan([...r.plan, ...fr.plan])}
-    <button class="ghost small" id="r-edit">Change check-in</button>${LEARN}${R_RESEARCH}`;
+  $('r-card').innerHTML = `<div class="rtwo">${ring(r, 'Climb')}${ring(fr, 'Fingers')}</div>${ask}<h4 class="today">Today</h4>${plan([...r.plan, ...fr.plan])}
+    <div class="rfoot"><button class="link" id="r-edit" type="button">Change check-in</button></div>
+    <details class="more why"><summary>Why these scores</summary><p><b>Climb ${r.score}.</b> ${esc(r.why.join(' ') || 'From your check-in.')}</p><p><b>Fingers ${fr.score}.</b> ${esc(fr.why.join(' '))}</p>${LEARN}${R_RESEARCH}</details>`;
 }
 $('r-card').addEventListener('click', e => {
   const b = e.target.closest('[data-ck] button');
-  if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); const em = b.parentElement.nextElementSibling; em.className = ''; em.textContent = ITEMS.find(i => i[0] === k)[2][CK[k] - 1]; return; }
+  if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); const em = b.closest('.ck').querySelector('em'); em.className = ''; em.textContent = ITEMS.find(i => i[0] === k)[2][CK[k] - 1]; return; }
   if (e.target.closest('#r-save')) {
     if (ITEMS.some(([k]) => !CK[k])) { toast('Tap one answer on each line'); return; }
     const old = live('check').find(c => c.day === today());
@@ -631,14 +691,15 @@ async function importHealth(text) {
     if (old?.deleted) { Object.assign(old, { deleted: false, min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, rpe: isClimb(a.sport) ? null : hrEffort(a.hr), rpeAuto: !isClimb(a.sport) && !!hrEffort(a.hr), rpeManual: false, upd: Date.now(), dirty: true }); n++; continue; }
     if (old) { if (old.min !== a.min || old.km !== a.km || old.kcal !== a.kcal || old.hr !== a.hr) { Object.assign(old, { min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, upd: Date.now(), dirty: true }); if (old.rpeAuto) { old.rpe = null; old.rpeAuto = false; } fixed++; } continue; }
     // climbing: average heart rate is diluted by rests between attempts and does not reflect finger load, so you rate those
-    const r = isClimb(a.sport) ? null : hrEffort(a.hr), base = { id, day: a.day, src: 'Apple Health', name: a.sport, sport: a.sport, min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, rpe: r, rpeAuto: !!r, upd: Date.now(), dirty: true };
+    const r = isClimb(a.sport) ? null : hrEffort(a.hr), base = { id, day: a.day, start: a.start, src: 'Apple Health', name: a.sport, sport: a.sport, min: a.min, km: a.km, kcal: a.kcal, hr: a.hr, rpe: r, rpeAuto: !!r, upd: Date.now(), dirty: true };
     db.items.push(isClimb(a.sport) ? { ...base, kind: 'climb', type: 'Climbing (watch)', sends: [], hard: null, notes: '' } : { ...base, kind: 'act' }); n++;
   }
   localStorage.setItem('send.healthAt', Date.now());
-  saveLocal(); pushSoon(); render();
+  saveLocal(); pushSoon(); render(); autoJoin();
   autoEffort(); const left = db.items.filter(x => x.src === 'Apple Health' && !x.deleted && x.rpe == null).length;
   toast(n ? `${n} new workout${n > 1 ? 's' : ''}${fixed ? `, ${fixed} corrected` : ''}${left ? '. Rate the ones without heart rate.' : ', effort from heart rate.'}` : fixed ? `${fixed} workout${fixed > 1 ? 's' : ''} corrected` : 'Already up to date');
-  if (n) { location.hash = 'train'; setTimeout(() => $('l-act-h').scrollIntoView({ behavior: 'smooth' }), 150); }
+  if (n && items.every(a => isClimb(a.sport))) location.hash = 'climb';
+  else if (n) { location.hash = 'train'; setTimeout(() => $('l-act-h').scrollIntoView({ behavior: 'smooth' }), 150); }
   return true;
 }
 async function pasteHealth() {
@@ -683,7 +744,8 @@ export function render() {
   const mx = Math.max(1, ...days.map(x => x[1]));
   const hot = (i, v) => { const prior = days.slice(Math.max(0, i - 7), i).map(x => x[1]).filter(Boolean); const a = prior.reduce((s, x) => s + x, 0) / (prior.length || 1); return prior.length >= 2 && v > 1.5 * a; };
   drawDays(days, mx, hot);
-  $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => x.src === 'Apple Health' && !x.rpe ? `<li><div><b>${esc(fmtD(x.day))} · ${esc(x.type)}</b><small>Health · ${x.min} min${x.hr ? ' · ' + x.hr + ' bpm' : ''}</small>${rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>` : li(x, `${esc(fmtD(x.day))} · ${esc(x.type)}`, `${x.min} min · effort ${x.rpe}${x.rpeAuto ? ' (heart rate)' : ''}${x.sends?.length ? ' · ' + x.sends.length + ' sends, best ' + GR[x.hard] : ''}${x.notes ? ' · ' + esc(x.notes) : ''}`)).join('') || '<li class="hint">No sessions yet.</li>';
+  $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(climbLi).join('') || '<li class="hint">No sessions yet.</li>';
+  drawClimb();
   $('l-hang').innerHTML = [...live('hang'), ...live('hangs')].sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => x.kind === 'hangs'
     ? (x.rpe ? li(x, `${esc(fmtD(x.day))} · ${esc(x.name)}`, `${x.sets} × ${x.reps} · ${x.on} s on · ${x.min} min · ${EFFORT[x.rpe]}`) : `<li><div><b>${esc(fmtD(x.day))} · ${esc(x.name)}</b><small>${x.sets} × ${x.reps} · ${x.on} s on · how hard was it?</small>${rateChips(x)}</div></li>`)
     : li(x, `${esc(fmtD(x.day))} · ${round(pct(x))}%`, `${x.edge} mm ${esc(x.grip.toLowerCase())} · ${esc(x.hand.toLowerCase())} · ${x.time} s · ${x.add > 0 ? '+' : ''}${x.add} kg at ${x.bw} kg`)).join('') || '<li class="hint">No tests yet.</li>';
@@ -702,7 +764,7 @@ export function render() {
   $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.src === 'Apple Health' ? 'Health' : x.name)} · ${x.min} min${x.kcal ? ' · ' + x.kcal + ' kcal' : ''}${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · effort ' + x.rpe + (x.rpeAuto ? ' from heart rate <button class="link" data-rerate="' + esc(x.id) + '">change</button>' : '') : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
   $('m-names').innerHTML = [...new Set(live('move').map(x => x.what).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}${x.ref ? ' · ' + esc(x.who || 'reference') : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
-  drawReady(); drawStrava(); drawData(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
+  drawReady(); drawStrava(); drawData(); sGoal(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
 
 // Safe start: if the last start never finished (the phone froze or was closed on a white screen), don't try again

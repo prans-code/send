@@ -3,6 +3,8 @@
 - Food figures come only from `app/data/fctb.json` (FCTB 2013) or ingredients the user enters. Never add nutrient values without a cited source.
 - The Supabase URL and PUBLISHABLE key are built into app/app.js (user agreed 19 Dec 2026; public by design, rows protected by sign-in + RLS). Never put the secret key, passwords or other keys in code, and never ask for the password.
 
+- The to-do list is PLAN.md. Whenever a task is finished, tick it there and remind the user what was planned next ("we were planning X, so now we do X").
+
 ## Current state
 - Done: live at https://send-iota-six.vercel.app (Vercel project pran16/send, auto-deploys on push to prans-code/send main). Supabase project "send" (ref wskrqayrfneuoefqdtzm, Asia-Pacific) has the entries table, RLS and grants; Site URL set to the live site.
 - 19 Dec 2026: line-art redesign live; meal photo -> /api/food (Gemini picks FCTB codes + grams, app computes macros). GEMINI_API_KEY set; tested live on 2 Commons photos (fish curry, khichuri): correct dishes, 30-45 s; falls back across free models when busy.
@@ -17,4 +19,5 @@
 - Food portions (20 Dec 2026, app/portions.js): saved servings (kind 'serving', shown first, sent to /api/food as size hints); raw rice/lentil codes swapped to boiled (search also ranked raw parboiled rice first, now penalised + warning); oil capped 20 g per photo meal (app rule); 'Ate all/¾/½/¼' per dish; photo grams learn from meals you edited (per food, shrunk to food group, ±50% cap). Prompt no longer anchors on heaped plates. Not tested on iPhone or with a real photo. Next idea: body-weight trend check of logged intake.
 - Move v2 (20 Dec 2026, branch move-v2, NOT yet checked on iPhone or real climbs): full/heavy pose model, One Euro smoothing, 3-D angles with bone-length check, centre of mass + hold detection + 'weight over feet' green/red cue, climb gate (non-climbs are refused with numbers), evidence-based coaching text, review player (speed, frame step, jump to moments), annotated video download. Thresholds are the app's own and need tuning on real footage.
 - Food help (20 Dec 2026): protein target auto 1.6 g/kg if Settings pk=0 (ISSN 2017: 1.4-2.0); suggestions to fill the protein gap from your own frequent foods + FCTB staples (portions are Send's guesses), one per food group; recent-food chips; 'same meal as yesterday'. Carb targets NOT added (ACSM 3-5 g/kg not verified). Tracking: joints held 0.5 s through drop-outs; uploads tracked up to 30 fps.
+- Move fixes (22 Dec 2026): wall chip slab/vertical/overhang/roof (db.me.wall; steep = no weight-over-feet; roof = any-direction climb check, no legs-vs-arms); camera-motion check (background vs 0.5 s earlier, >20% moving -> not coached, camPct saved); arm-pull only when clear (15/10 degree cut-offs). Tested on Commons videos in the in-app browser; roof mode untested on a still-camera video.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

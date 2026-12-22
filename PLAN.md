@@ -2,16 +2,18 @@
 
 What we agreed to work on, in order. When one item is done, tick it, and Claude reminds you which item is next.
 
+## Goals for every change
+- **Stay cheap:** free tiers only (Vercel, Supabase, Gemini free); no paid APIs or subscriptions.
+- **Really easy to use:** Send should work things out itself instead of asking, e.g. detect the wall rather than making you tap it. Fewer taps, plainer words, and a better-looking, clearer interface.
+
 ## Now
 1. ~~Fix what the video tests found.~~ **Done 22 December 2026**, checked on the same videos:
    - Move now has a **wall chip (Slab / Vertical / Overhang / Roof)**. On overhangs and roofs, "weight over feet" is switched off. On roofs, the climb check uses travel in any direction, and legs-versus-arms isn't judged. Changing the chip re-checks the last try.
    - **Moving-camera check:** if the camera pans, zooms or cuts for more than 20% of the video, Move refuses to coach it and says why. The competition video (68%) and the roof video (29%) are now refused. A contact sheet of the roof video confirmed that its camera follows the climber.
    - **Arm-pull bug fixed:** a move is only called "arms" or "legs" when the change is clear. The false call on the V3 video is gone.
    - **Not yet checked:** roof mode on a video filmed with a still camera; none was available. The V3 path is still 6.5×: partly real sideways movement, possibly some camera shake.
-2. **Make Move aware of wall angle and style** (the wall chip is done; still to do: hips in/out from a side view, and per-style cut-offs). Right now one set of rules covers every climb:
-   - The "weight over feet" cue assumes a vertical or slab wall. On steep walls and roofs, hanging out from the feet is normal, so it would wrongly flag good climbing.
-   - Hips in versus hips out is not judged at all. A camera behind you can't see your distance from the wall.
-   - Idea: before each try, tap the wall angle (slab / vertical / overhang / roof). Each cue then turns on, off or changes its cut-off to suit.
+2. **Make Move aware of wall angle and style.** Done so far: Auto wall detection from body lean (22 December 2026), with buttons to override it. Results on the test videos: both vertical walls were detected as vertical, and the roof as roof (best guess). The roof rule was tuned on only one roof video, and the slab and overhang limits are untested guesses. Your own videos will tell us more. Still to do: hips in versus hips out from a side view, and per-style limits.
+2b. **Interface and ease-of-use pass:** go through every screen, cut taps, auto-fill what Send can work out, and make it look better. Ask the user for the examples that bother them most.
 3. **Be honest about force.** Send does not measure force. It tracks body joints in the video and works out a centre of mass from body proportions. "Weight over feet" is a balance estimate, not a force reading. Reword the screen so it never sounds like force. Measuring real force needs sensors in the holds, or a hangboard on a scale.
 4. **The other fix you mentioned.** You haven't told me what it is yet.
 

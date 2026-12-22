@@ -1,5 +1,5 @@
 // Portion fixes for meal photos, and learning from the grams you correct.
-// Pure functions: no screen code. All nutrient numbers still come only from fctb.json; this file only changes grams.
+// Pure functions: no screen code. All nutrient numbers still come only from the food tables; this file only changes grams.
 //
 // What is the app's own rule (not a measured figure) is marked "app rule".
 

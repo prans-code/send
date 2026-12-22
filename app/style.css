@@ -313,3 +313,5 @@ button.link{background:none;border:0;padding:0;min-height:0;color:var(--ac);font
 #f-recent{margin:8px 0}
 #f-recent .recent{margin-top:8px}
 #f-recent #f-again{width:100%}
+/* food */
+.results .ftab{opacity:.6;font-size:11px;letter-spacing:.02em}

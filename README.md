@@ -51,9 +51,11 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 | `app/sw.js` | Offline copy, so the app opens on a bad connection |
 | `app/portions.js` | Photo portion fixes and learning from your gram corrections |
 | `app/data/fctb.json` | 380 foods from the Food Composition Table for Bangladesh |
+| `app/data/usda.json` | 5,002 foods as eaten (cooked dishes too) from USDA FoodData Central, FNDDS 2021-2023 |
+| `app/foodsearch.js` | Food search across both tables: local-name synonyms (bhat, dal, ruti…), cooked dishes first |
 | `api/` | Vercel functions: `food.js` (meal photo), `climb.js` (AI breakdown), `strava.js` |
 | `supabase/schema.sql` | The sync table, with row-level security |
-| `research/` | The script that extracts and cross-checks the food table |
+| `research/` | Scripts that build the food tables (`fctb/`, `usda/build_usda.py`) |
 
 ## Data and privacy
 
@@ -63,7 +65,9 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 
 ## Sources
 
-- Food values: *Food Composition Table for Bangladesh*, 1st edition, June 2013, Institute of Nutrition and Food Science, University of Dhaka. Values are per 100 g edible portion. The app never adds nutrient values without a source.
+- Food values: *Food Composition Table for Bangladesh*, 1st edition, June 2013, Institute of Nutrition and Food Science, University of Dhaka. Values are per 100 g edible portion.
+- Food values: U.S. Department of Agriculture, Agricultural Research Service. *FoodData Central*, Food and Nutrient Database for Dietary Studies (FNDDS) 2021-2023, survey foods released 31 October 2024. fdc.nal.usda.gov. Values are per 100 g of the food as eaten. Public domain, published under CC0 1.0 Universal ([FDC API guide](https://fdc.nal.usda.gov/api-guide/)); built by `research/usda/build_usda.py`, which only filters, shortens names and rounds to 1 decimal.
+- The app never adds nutrient values without a source.
 - Pose tracking: Google MediaPipe Pose Landmarker 0.10.14.
 - Training research is cited inside the app next to each rule.
 
@@ -72,3 +76,5 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 © 2026 Prangon Sarwar. **All rights reserved.** This code is public to read only. You may not use, copy, change, host or sell it without written permission. See [LICENSE](LICENSE).
 
 The Food Composition Table for Bangladesh, its PDF in `research/fctb/` and the data taken from it belong to the Institute of Nutrition and Food Science, University of Dhaka.
+
+The USDA FoodData Central data in `app/data/usda.json` are in the public domain (CC0 1.0); the All-rights-reserved notice above does not cover them.

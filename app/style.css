@@ -376,3 +376,5 @@ nav#tabs a[aria-current]::before{content:"";position:absolute;top:7px;left:50%;w
 nav#tabs a[aria-current] svg{color:var(--on-ac);stroke-width:2.2}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 small button.link{min-height:0;display:inline;font-size:inherit;padding:4px 0}
+/* food */
+.results .ftab{opacity:.6;font-size:11px;letter-spacing:.02em}

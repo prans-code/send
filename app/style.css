@@ -378,3 +378,49 @@ nav#tabs a[aria-current] svg{color:var(--on-ac);stroke-width:2.2}
 small button.link{min-height:0;display:inline;font-size:inherit;padding:4px 0}
 /* food */
 .results .ftab{opacity:.6;font-size:11px;letter-spacing:.02em}
+/* review player (Move) */
+.pl{margin:0 0 16px}
+.pl .plv{position:relative;border-radius:14px;overflow:hidden;background:#000}
+.pl canvas{display:block;width:100%;height:auto;max-height:72vh;object-fit:contain;touch-action:manipulation;cursor:pointer}
+.pl .pbar{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.pl button{font:inherit;font-size:14px;color:inherit;background:transparent;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:8px 14px;min-height:40px}
+.pl .pbar #pl-play{background:rgba(255,255,255,.14);font-weight:600}
+.pl .ptime{margin-left:auto;font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+.pl input[type=range]{width:100%;margin:12px 0 4px;accent-color:#f2b08f}
+.pl .pchips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.pl .pchips button{padding:6px 12px;min-height:34px;font-size:13px}
+.pl .pchips button[aria-pressed=true]{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.6)}
+.pl .pchips button.ok{border-color:#3ddc84}.pl .pchips button.fix{border-color:#c8452e}
+.pl .plab{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.6;margin-right:2px}
+
+/* food help */
+.fhelp h4{margin:0 0 6px;font-weight:600}
+.fhelp .fh li{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fhelp .tag{font-size:11px;font-weight:500;opacity:.7;margin-left:4px}
+.fhelp .fh-done{margin:0;color:#3ddc84}
+#f-recent{margin:8px 0}
+#f-recent .recent{margin-top:8px}
+#f-recent #f-again{width:100%}
+
+/* move-internals: coaching card (fix this first, skills rated in words). Owned by the Move analysis work; keep small. */
+.mv-first{border:1px solid var(--ac);border-radius:var(--r);padding:12px 14px;margin:10px 0 4px;background:color-mix(in srgb,var(--ac) 7%,var(--paper))}
+.mv-first.good{border-color:var(--sage);background:color-mix(in srgb,var(--sage) 8%,var(--paper))}
+.mv-k{display:block;font:600 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ac)}
+.mv-first.good .mv-k{color:var(--sage)}
+.mv-first b{display:block;font:400 19px/1.25 var(--serif);margin:2px 0 4px}
+.mv-first p{margin:4px 0 0;font-size:14px}
+.mv-first .drill::before{content:"Try  ";font-weight:600;color:var(--ac)}
+.mv-jump{margin-top:8px}
+.mv-sk{list-style:none;margin:8px 0 0;padding:0}
+.mv-sk li{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.mv-sk li:first-child{border-top:0}
+.mv-sk b{font:400 16px var(--serif)}
+.mv-sk p{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.mv-sk em{font-style:normal;color:var(--ink)}
+.mv-lv{font:600 12px var(--sans);margin-left:4px}
+.mv-sk .good .mv-lv{color:var(--sage)}.mv-sk .fix .mv-lv{color:var(--ac)}.mv-sk .ok .mv-lv{color:var(--mut)}
+.mv-m{display:flex;gap:3px;margin-top:7px}
+.mv-m i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--line)}
+.mv-m.fix i:first-child{background:var(--ac);border-color:var(--ac)}
+.mv-m.ok i:nth-child(-n+2){background:var(--mut);border-color:var(--mut)}
+.mv-m.good i{background:var(--sage);border-color:var(--sage)}

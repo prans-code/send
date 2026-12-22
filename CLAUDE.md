@@ -1,6 +1,6 @@
 # Send — project rules
 - Plain static site in `app/`, no build step. Keep it that way unless the user asks.
-- Food figures come only from `app/data/fctb.json` (FCTB 2013) or ingredients the user enters. Never add nutrient values without a cited source.
+- Food figures come only from `app/data/fctb.json` (FCTB 2013), `app/data/usda.json` (USDA FoodData Central FNDDS 2021-2023, CC0) or ingredients the user enters. Never add nutrient values without a cited source.
 - The Supabase URL and PUBLISHABLE key are built into app/app.js (user agreed 19 Dec 2026; public by design, rows protected by sign-in + RLS). Never put the secret key, passwords or other keys in code, and never ask for the password.
 
 - The to-do list is PLAN.md. Whenever a task is finished, tick it there and remind the user what was planned next ("we were planning X, so now we do X").

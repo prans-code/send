@@ -53,9 +53,36 @@ const GREEN = '#3ddc84', RED = '#c8452e', YEL = '#ffd84a';
 // Set by the Move screen before or after a try. Changes which cues apply:
 // slab and vertical: "weight over feet" is judged; overhang and roof: it is not (hanging out from the feet is normal there);
 // roof: the climb check and the path look for travel in any direction, not height gained.
-export let WALL = 'vertical';
+// 'auto' (the default) guesses the wall from how your body leans; the buttons override it.
+export let WALL = 'auto';
 export const STEEP = w => w === 'overhang' || w === 'roof';
-export function setWall(w) { WALL = ['slab', 'vertical', 'overhang', 'roof'].includes(w) ? w : 'vertical'; }
+export function setWall(w) { WALL = ['auto', 'slab', 'vertical', 'overhang', 'roof'].includes(w) ? w : 'auto'; }
+// Wall guess from body lean. pitch: how far the torso tips back towards the camera, from MediaPipe's 3-D points
+// (0 = upright, + = shoulders closer to the camera than the hips, as when hanging under steep rock; - = leaning in, as on a slab).
+// tilt: angle of the torso from upright in the picture (a roof filmed from the side shows the body near horizontal).
+// Checked on 3 Commons videos (22 Dec 2026, heavy model over every frame): two near-vertical walls had median pitch -1 and -3 degrees and
+// tilt 12-27; a roof had pitch 16 and tilt 41. The roof rule needs both a back lean and a tilted torso. Tuned on ONE roof video; the slab and overhang cut-offs are this app's own guesses, not yet checked on video.
+export function guessWall(rs) {
+  const p = rs.map(r => r.pitch).filter(x => x != null).sort((a, b) => a - b), t = rs.map(r => r.tilt).filter(x => x != null).sort((a, b) => a - b);
+  if (p.length < 15) return null;
+  const pm = p[p.length >> 1], tm = t.length ? t[t.length >> 1] : 0;
+  const wall = (pm >= 15 && tm >= 35) || pm >= 25 || tm >= 50 ? 'roof' : pm >= 9 ? 'overhang' : pm <= -9 ? 'slab' : 'vertical';
+  const sure = wall === 'roof' ? ((pm >= 20 && tm >= 40) || tm >= 55) : wall === 'vertical' ? Math.abs(pm) <= 5 : false;
+  return { wall, sure, pitch: Math.round(pm), tilt: Math.round(tm), n: p.length };
+}
+let effCache = { n: -1, w: 'vertical' };
+export function effWall() {   // the wall in use right now: the button, or the running guess from the last few seconds
+  if (WALL !== 'auto') return WALL;
+  if (rows.length - effCache.n >= 15 || rows.length < effCache.n) effCache = { n: rows.length, w: guessWall(rows.slice(-90))?.wall || 'vertical' };
+  return effCache.w;
+}
+
+function lean(row, P, W) {
+  const ok = i => (P(i).v ?? 1) > VIS; if (!(ok(11) && ok(12) && ok(23) && ok(24))) return;
+  const sx = (P(11).x + P(12).x) / 2, sy = (P(11).y + P(12).y) / 2, hx = (P(23).x + P(24).x) / 2, hy = (P(23).y + P(24).y) / 2;
+  row.tilt = Math.round(Math.abs(Math.atan2(sx - hx, hy - sy)) * 180 / Math.PI);
+  if (W) { const m = (a, b, k) => (W[a][k] + W[b][k]) / 2, vy = m(11, 12, 'y') - m(23, 24, 'y'), vz = m(11, 12, 'z') - m(23, 24, 'z'); row.pitch = Math.round(Math.atan2(-vz, -vy) * 180 / Math.PI); }
+}
 
 /* ---------- did the camera move? ---------- */
 // Positions are measured in the picture, so a panning, zooming or cut video moves "you" even when you are still.
@@ -125,7 +152,7 @@ function overlay(cx, W, H, L, row, o = {}) {
   for (const i of LIMBS) if (row.con?.[i] && ok(i)) { cx.strokeStyle = '#fff'; cx.lineWidth = lw * .9; cx.beginPath(); cx.arc(L(i).x, L(i).y, lw * 3.2, 0, 7); cx.stroke(); } // on a hold
   if (row.hip) { cx.fillStyle = YEL; cx.beginPath(); cx.arc(row.hip.x, row.hip.y, lw * 1.4, 0, 7); cx.fill(); }
   if (row.com) {
-    const good = row.over == null || STEEP(WALL) ? null : row.over <= OVER, col = good == null ? YEL : good ? GREEN : RED, fy = row.ank ?? row.com.y;
+    const good = row.over == null || STEEP(effWall()) ? null : row.over <= OVER, col = good == null ? YEL : good ? GREEN : RED, fy = row.ank ?? row.com.y;
     if (row.sp) { // the standing base: from the outer foot to the other, at foot level
       cx.save(); cx.strokeStyle = col; cx.lineCap = 'round'; cx.lineWidth = lw * 1.8; cx.beginPath(); cx.moveTo(row.sp[0], fy); cx.lineTo(row.sp[1], fy); cx.stroke();
       cx.strokeStyle = col; cx.lineWidth = lw * .8; cx.setLineDash([lw * 2, lw * 2]); cx.beginPath(); cx.moveTo(row.com.x, row.com.y); cx.lineTo(row.com.x, fy); cx.stroke(); cx.restore();
@@ -195,7 +222,7 @@ function frame(v, cv, t, kind) {
     else { S[i] = smooth(i, raw[i], ts); if (vis >= VIS) held[i] = { p: S[i], t: ts }; }
   }
   const P = i => ({ x: S[i].x * W, y: S[i].y * H, v: S[i].v });
-  const row = measure(P); row.t = t; row.cam = camCheck(v, raw, t);
+  const row = measure(P); row.t = t; row.cam = camCheck(v, raw, t); lean(row, P, wraw);
   if (wraw) apply3d(row, wraw, ts);
   limbs(row, P, t);
   row.k = IDX.map(i => [Math.round(S[i].x * 1e4) / 1e4, Math.round(S[i].y * 1e4) / 1e4, Math.round(S[i].v * 100) / 100]); // for the replay video
@@ -205,8 +232,8 @@ function frame(v, cv, t, kind) {
   lastDraw = { ts, row, P: i => ({ ...P(i) }) }; { const snap = {}; for (const i of IDX) snap[i] = P(i); lastDraw.P = i => snap[i]; }
   // a small snapshot about once a second, for the timeline of key moments
   const f = x => x == null ? '–' : Math.round(x) + '°';
-  const ovr = STEEP(WALL) ? null : row.over, hc = ovr == null ? '#fff' : ovr <= OVER ? GREEN : '#ff7a62';
-  $('m-live-v').innerHTML = `<span>Elbows ${f(row.le)} / ${f(row.re)}</span><span style="color:${hc}">Weight over feet ${ovr == null ? (STEEP(WALL) ? 'not judged on steep walls' : '–') : ovr <= OVER ? 'yes' : 'no'}</span><span>Knees ${f(row.lk)} / ${f(row.rk)}</span><span>Tracking ${row.q}%</span>`;
+  const ovr = STEEP(effWall()) ? null : row.over, hc = ovr == null ? '#fff' : ovr <= OVER ? GREEN : '#ff7a62';
+  $('m-live-v').innerHTML = `<span>Elbows ${f(row.le)} / ${f(row.re)}</span><span style="color:${hc}">Weight over feet ${ovr == null ? (STEEP(effWall()) ? 'not judged on steep walls' : '–') : ovr <= OVER ? 'yes' : 'no'}</span><span>Knees ${f(row.lk)} / ${f(row.rk)}</span><span>Tracking ${row.q}%</span>`;
 }
 
 function prep() { closePlayer(); rows = []; thumbs = []; filt = {}; WF = {}; bl = {}; hist = []; held = {}; lastDraw = null; gring = []; srcBlob = null; srcIsFile = false; detBase = detLast + 1000; $('m-res').hidden = true; $('m-stage').hidden = false; $('m-ctl').hidden = false; $('m-vid-out').innerHTML = ''; $('m-vid-st').textContent = ''; }
@@ -263,7 +290,8 @@ function report(good) {
   const share = (a, th) => a.length ? Math.round(a.filter(x => x > th).length / a.length * 100) : 0;
   const avg = a => a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : null;
   const el = pick(['le', 're']), hp = pick(['lh', 'rh']), kn = pick(['lk', 'rk']);
-  const s = { wall: WALL, frames: good.length, straightArms: share(el, 155), openHips: share(hp, 150), elbowAvg: avg(el), hipAvg: avg(hp), kneeAvg: avg(kn), track: avg(good.map(r => r.q)) };
+  const wgA = WALL === 'auto' ? guessWall(good) : null;
+  const s = { wall: WALL === 'auto' ? (wgA?.wall || 'vertical') : WALL, wallAuto: WALL === 'auto', wallSure: wgA ? wgA.sure : null, wallPitch: wgA?.pitch ?? null, wallTilt: wgA?.tilt ?? null, frames: good.length, straightArms: share(el, 155), openHips: share(hp, 150), elbowAvg: avg(el), hipAvg: avg(hp), kneeAvg: avg(kn), track: avg(good.map(r => r.q)) };
   const cv = $('m-cv'), res = analyse(rows);
   if (res && !res.fail) { Object.assign(s, res.save); drawPath(cv, res); }
   window.__poseSummary = s; window.__poseRes = res;
@@ -361,7 +389,7 @@ async function makeKit(v, cv, sc) {
         const row = scaleRow(r, sc); overlay(cx, W, H, P, row, o);
         // HUD
         cx.fillStyle = 'rgba(15,13,10,.55)'; cx.fillRect(0, 0, W, 26 * u); cx.fillStyle = '#fff'; cx.font = font(12 * u, 600); cx.textBaseline = 'middle';
-        const hudOver = row.over == null || STEEP(WALL) ? '' : row.over <= OVER ? '   Weight over feet: yes' : '   Weight over feet: no';
+        const hudOver = row.over == null || STEEP(effWall()) ? '' : row.over <= OVER ? '   Weight over feet: yes' : '   Weight over feet: no';
         cx.fillText(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}   Elbows ${row.le != null || row.re != null ? (Math.min(row.le ?? 999, row.re ?? 999) > 155 ? 'straight' : 'bent') : '–'}${hudOver}`, 8 * u, 13 * u);
         // coaching note for the moment we are in
         const m = moms.find(x => t >= x.a && t <= x.b);
@@ -429,7 +457,7 @@ function analyse(all) {
   const R = all.filter(r => r.hip && r.torso > 0);
   if (R.length < 10) return { fail: true, kind: 'tracking', why: [`Your body was found in only ${R.length} of ${all.length} frames.`], tip: 'Film from further back, in good light, with your whole body in the picture.' };
   const qs = med(R.map(r => r.q)); if (qs != null && qs < 45) return { fail: true, kind: 'tracking', why: [`Tracking was weak (${Math.round(qs)}% of the joints seen on average).`], tip: 'Film from further back, in good light, with your whole body in the picture.' };
-  const torso = med(R.map(r => r.torso)), steep = STEEP(WALL), roof = WALL === 'roof';
+  const torso = med(R.map(r => r.torso)), wg = WALL === 'auto' ? guessWall(R) : null, wall = WALL === 'auto' ? (wg?.wall || 'vertical') : WALL, steep = STEEP(wall), roof = wall === 'roof';
   const camKnown = R.filter(r => r.cam != null), camPct = camKnown.length >= 10 ? Math.round(camKnown.filter(r => r.cam).length / camKnown.length * 100) : 0;
   if (camPct > 20) return { fail: true, kind: 'camera', stats: { camPct },
     why: [`The camera moved, zoomed or cut to another shot in about ${camPct}% of the video.`, 'Send measures your position in the picture, so a moving camera looks like you moving: the path, stops and balance would all be wrong. Your arm and leg angles below are still fine.'],
@@ -523,7 +551,7 @@ function analyse(all) {
     return st > .45 ? 'hesitant' : r > 1.8 ? 'searching' : st < .15 && r < 1.4 ? 'flowing' : 'steady'; };
   const verdict = [third(0), third(1), third(2)];
   thumbs.forEach(x => x.s = x.t / 1000);
-  const direct = Math.hypot(H.at(-1).x - H[0].x, H.at(-1).y - H[0].y), riseBL = (H[0].y - Math.min(...H.map(h => h.y))) / torso, save = { wall: WALL, camPct, moveBL: Math.round(direct / torso * 10) / 10, riseBL: Math.round(riseBL * 10) / 10, travelBL: Math.round(L / torso * 10) / 10, pathRatio: Math.round(L / Math.max(direct, torso * .5) * 10) / 10, climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
+  const direct = Math.hypot(H.at(-1).x - H[0].x, H.at(-1).y - H[0].y), riseBL = (H[0].y - Math.min(...H.map(h => h.y))) / torso, save = { wall, wallAuto: WALL === 'auto', wallSure: wg ? wg.sure : null, wallPitch: wg?.pitch ?? null, wallTilt: wg?.tilt ?? null, camPct, moveBL: Math.round(direct / torso * 10) / 10, riseBL: Math.round(riseBL * 10) / 10, travelBL: Math.round(L / torso * 10) / 10, pathRatio: Math.round(L / Math.max(direct, torso * .5) * 10) / 10, climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
     handMoves: mv.h, footMoves: mv.f, feetOffPct: hk.length ? Math.round(feetOff / hk.length * 100) : null, holdsKnown: hk.length, overPct: steep ? null : overPct, overKnown: ovKnown.length, overRuns: offRuns.length, longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps,
     // compact hip path for comparing with a reference climber: [seconds from start, x, height] in torso lengths
     t0: Math.round(ts(H[0]) * 10) / 10, path: H.filter((h, i) => !h.gap && i % Math.max(1, Math.ceil(H.length / 90)) === 0 || i === H.length - 1)

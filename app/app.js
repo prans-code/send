@@ -421,8 +421,8 @@ $('q-photo').onclick = () => { location.hash = 'food'; $('f-photo').click(); };
 $('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
 $('m-file').onchange = e => { const f = e.target.files[0]; if (f) import('./pose.js').then(m => m.runVideo(f)).catch(er => $('m-st').textContent = 'Could not start tracking: ' + er.message); e.target.value = ''; };
 // wall angle: changes which cues apply (see pose.js); remembered between tries, and changing it re-checks the last try
-const WALLS = [['slab', 'Slab'], ['vertical', 'Vertical'], ['overhang', 'Overhang'], ['roof', 'Roof']];
-const wallNow = () => db.me.wall || 'vertical';
+const WALLS = [['auto', 'Auto'], ['slab', 'Slab'], ['vertical', 'Vertical'], ['overhang', 'Overhang'], ['roof', 'Roof']];
+const wallNow = () => db.me.wall || 'auto';
 import('./pose.js').then(m => m.setWall(wallNow())).catch(() => { });
 chips($('m-wall'), WALLS, wallNow, v => { setMe({ wall: v }); import('./pose.js').then(m => { m.setWall(v); if (!$('m-res').hidden) m.reanalyse(); }); });
 $('m-vid-go').onclick = () => import('./pose.js').then(m => m.makeVideo());

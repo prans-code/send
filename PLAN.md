@@ -22,6 +22,11 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - **Climb + watch: merge them.** Link the watch workout from Health with the problems you tap in (V1, V2, V3) into one session.
    - **Look: it looks Claude-made.** Give Send its own distinct, human-designed look.
    - Off-wall training: OK as it is for now.
+   - **Built 22 December 2026 (branch `combined`, not live yet; not tested on iPhone):**
+     - Move follows a moving camera (app/stab.js); fix-first card, skills rated in words, "Watch it at" button. All 3 test videos coached.
+     - Food: USDA FoodData Central (FNDDS, public domain/CC0) cooked dishes + smarter search with Bangla names.
+     - New look: living wall on Home, chalk on slate, volt accent, drawn-in lines; simple Fingers view; Climb saves on tap and joins watch workouts.
+     - Open question: soften the "Searching" verdict on traverses?
    - **Decisions, 22 December 2026:**
      - Order is up to Claude: Move first, then food, then climb + watch, then fingers, then the new look.
      - Look: "climbing gym, bold" (chalk-white and rock tones, one strong accent colour, chunky type, hold-shape details).

@@ -13,7 +13,19 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - **Arm-pull bug fixed:** a move is only called "arms" or "legs" when the change is clear. The false call on the V3 video is gone.
    - **Not yet checked:** roof mode on a video filmed with a still camera; none was available. The V3 path is still 6.5×: partly real sideways movement, possibly some camera shake.
 2. **Make Move aware of wall angle and style.** Done so far: Auto wall detection from body lean (22 December 2026), with buttons to override it. Results on the test videos: both vertical walls were detected as vertical, and the roof as roof (best guess). The roof rule was tuned on only one roof video, and the slab and overhang limits are untested guesses. Your own videos will tell us more. Still to do: hips in versus hips out from a side view, and per-style limits.
-2b. **Interface and ease-of-use pass:** go through every screen, cut taps, auto-fill what Send can work out, and make it look better. Ask the user for the examples that bother them most.
+2b. **Interface and ease-of-use pass.** Your feedback, 22 December 2026:
+   - **Move: a moving camera blocks coaching.** Coach anyway: joint angles don't depend on the camera, so keep those, and skip only path/flow when the camera moved.
+   - **Move: too much text, too much scrolling.** Show one short verdict first; fold research and details away.
+   - **Move: numbers mean nothing alone.** Give each number a plain label (good / OK / work on it), compared with your own past tries. Keep the Gemini breakdown as it is (you like it).
+   - **Food: cooked dishes missing.** FCTB 2013 has almost only raw foods (a search for "curry" or "cooked" finds 2 entries). Searching "beef" should offer beef curry and similar. Searching "bhat" shows too much clutter.
+   - **Fingers: too complicated.** Simple view by default, with full detail one tap away for climbers who want it.
+   - **Climb + watch: merge them.** Link the watch workout from Health with the problems you tap in (V1, V2, V3) into one session.
+   - **Look: it looks Claude-made.** Give Send its own distinct, human-designed look.
+   - Off-wall training: OK as it is for now.
+   - **Decisions, 22 December 2026:**
+     - Order is up to Claude: Move first, then food, then climb + watch, then fingers, then the new look.
+     - Look: "climbing gym, bold" (chalk-white and rock tones, one strong accent colour, chunky type, hold-shape details).
+     - Food goes **global**: first look for a published, free table of cooked dishes; if there isn't one, build recipes from table ingredients (labelled as Send's own recipes). This needs a change to the "FCTB only" rule in CLAUDE.md.
 3. **Be honest about force.** Send does not measure force. It tracks body joints in the video and works out a centre of mass from body proportions. "Weight over feet" is a balance estimate, not a force reading. Reword the screen so it never sounds like force. Measuring real force needs sensors in the holds, or a hangboard on a scale.
 4. **The other fix you mentioned.** You haven't told me what it is yet.
 

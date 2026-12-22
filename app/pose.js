@@ -135,6 +135,7 @@ function measure(P) {
     }
     if (hip) { row.hip = hip; row.torso = Math.hypot(sh.x - hip.x, sh.y - hip.y); row.sh = sh; }
   }
+  if (row.sh) { const w = [15, 16].filter(ok); row.hup = w.length ? w.some(i => P(i).y < row.sh.y) : null; }   // a hand above the shoulders
   const ak = [27, 28].filter(ok); row.ank = ak.length ? ak.reduce((s, i) => s + P(i).y, 0) / ak.length : null;
   row.com = centreOfMass(P, ok, row);
   row.q = Math.round(IDX.reduce((s, i) => s + Math.min(1, P(i).v ?? 1), 0) / IDX.length * 100);
@@ -293,11 +294,9 @@ function report(good) {
   const wgA = WALL === 'auto' ? guessWall(good) : null;
   const s = { wall: WALL === 'auto' ? (wgA?.wall || 'vertical') : WALL, wallAuto: WALL === 'auto', wallSure: wgA ? wgA.sure : null, wallPitch: wgA?.pitch ?? null, wallTilt: wgA?.tilt ?? null, frames: good.length, straightArms: share(el, 155), openHips: share(hp, 150), elbowAvg: avg(el), hipAvg: avg(hp), kneeAvg: avg(kn), track: avg(good.map(r => r.q)) };
   const cv = $('m-cv'), res = analyse(rows);
-  if (res && !res.fail) { Object.assign(s, res.save); drawPath(cv, res); }
+  if (res && !res.fail) { Object.assign(s, res.save); if (!res.save.camMoved) drawPath(cv, res); }
   window.__poseSummary = s; window.__poseRes = res;
   window.dispatchEvent(new CustomEvent('send:coach', { detail: res }));
-  const bar = (n, v, u) => `<div class="b"><span>${n}</span><div class="t"><i style="width:${u === '%' ? v : (v || 0) / 1.8}%"></i></div><span>${v ?? '–'}${u}</span></div>`;
-  $('m-bars').innerHTML = bar('Straight arms', s.straightArms, '%') + (s.overKnown && s.overPct != null ? bar('Weight over feet', s.overPct, '%') : '') + bar('Open hips', s.openHips, '%') + bar('Elbow avg', s.elbowAvg, '°') + bar('Hip avg', s.hipAvg, '°') + bar('Knee avg', s.kneeAvg, '°') + bar('Tracking quality', s.track, '%');
   $('m-vid-go').hidden = !srcBlob;
   if (srcBlob) { $('m-stage').hidden = true; openPlayer(); }
   $('m-res').hidden = false; $('m-st').textContent = `Tracked ${good.length} frames${s.track != null && s.track < 70 ? '. Tracking was weak: film from further back, in good light, with your hips in view' : ''}.`;
@@ -459,9 +458,16 @@ function analyse(all) {
   const qs = med(R.map(r => r.q)); if (qs != null && qs < 45) return { fail: true, kind: 'tracking', why: [`Tracking was weak (${Math.round(qs)}% of the joints seen on average).`], tip: 'Film from further back, in good light, with your whole body in the picture.' };
   const torso = med(R.map(r => r.torso)), wg = WALL === 'auto' ? guessWall(R) : null, wall = WALL === 'auto' ? (wg?.wall || 'vertical') : WALL, steep = STEEP(wall), roof = wall === 'roof';
   const camKnown = R.filter(r => r.cam != null), camPct = camKnown.length >= 10 ? Math.round(camKnown.filter(r => r.cam).length / camKnown.length * 100) : 0;
-  if (camPct > 20) return { fail: true, kind: 'camera', stats: { camPct },
-    why: [`The camera moved, zoomed or cut to another shot in about ${camPct}% of the video.`, 'Send measures your position in the picture, so a moving camera looks like you moving: the path, stops and balance would all be wrong. Your arm and leg angles below are still fine.'],
-    tip: 'Prop the phone against something, or ask a friend to hold it still, and film the whole climb in one shot.' };
+  // Camera moved for more than a fifth of the video: positions in the picture can't be trusted, but joint angles can.
+  // Then Send coaches only what the camera can't fake: angles, and stops and moves made while the camera was still.
+  const camMoved = camPct > 20;
+  if (camMoved) {
+    const hu = R.filter(r => r.hup != null), up = hu.length ? hu.filter(r => r.hup).length / hu.length : 0;
+    // with a moving camera, height can't show a climb; hands above the shoulders for 40%+ of the time can (app's own rule)
+    if (hu.length < 10 || up < .4) return { fail: true, kind: 'camera', stats: { camPct },
+      why: [`The camera moved, zoomed or cut to another shot in about ${camPct}% of the video.`, `Your hands were above your shoulders in only ${Math.round(up * 100)}% of it, so I can't tell that this is a climb.`],
+      tip: 'Prop the phone against something, or ask a friend to hold it still, and film the whole climb in one shot.' };
+  }
   // climbing window: from feet leaving the start level to the last frame with feet up
   // starting levels: from the first frames where the feet (and hips) were actually seen, not just the first frames of the video
   const ankSeen = R.filter(r => r.ank != null), base = med(ankSeen.slice(0, 8).map(r => r.ank)), hip0 = med(R.slice(0, 8).map(r => r.hip.y));
@@ -477,15 +483,17 @@ function analyse(all) {
   const held5 = f => R.map(f).sort((x, y) => y - x)[Math.min(4, R.length - 1)];
   const top = held5(rise), far = held5(disp), feetUp = upF.indexOf(true) >= 0 && upF.lastIndexOf(true) - upF.indexOf(true) >= 6;
   // a climb: hips rose 1.2+ torso lengths; or, on a roof or a traverse, hips travelled 1.5+ in any direction with the feet off the start
-  const isClimb = top >= 1.2 || (far >= 1.5 && (roof || feetUp));
-  if (!(a >= 0 && b - a >= 6) || !isClimb) return { fail: true, kind: 'notclimb', stats: { rise: Math.round(top * 10) / 10, lift: Math.round(lift * 10) / 10 },
+  const isClimb = camMoved || top >= 1.2 || (far >= 1.5 && (roof || feetUp));
+  if (!camMoved && (!(a >= 0 && b - a >= 6) || !isClimb)) return { fail: true, kind: 'notclimb', stats: { rise: Math.round(top * 10) / 10, lift: Math.round(lift * 10) / 10 },
     why: [roof ? `Your hips moved ${Math.max(0, far).toFixed(1)} torso lengths from where they started. A roof climb needs about 1.5 or more (a torso length is shoulder to hip, roughly half a metre).` : `Your hips rose ${Math.max(0, top).toFixed(1)} torso lengths and moved ${Math.max(0, far).toFixed(1)} in all. A climb needs a rise of about 1.2, or 1.5 of travel with your feet off the ground (a torso length is shoulder to hip, roughly half a metre).`, `Your feet ${lift >= .25 ? 'left' : 'never left'} their starting height${lift >= .25 ? ' for only a moment' : ` (most they rose: ${lift.toFixed(1)} torso lengths; a climb needs about 0.25 for a sustained stretch)`}.`],
     tip: roof ? 'Film the whole roof from the side, full body in view, from the start holds.' : 'Film the whole climb from behind, full body in view, starting with both feet on the ground. If it was a roof, set the wall to Roof and it will be checked again.' };
-  const W = R.slice(Math.max(0, a - 1), b + 2);
+  const W = camMoved ? R : R.slice(Math.max(0, a - 1), b + 2);
   let H = W.map((r, i) => { const s = W.slice(Math.max(0, i - 1), i + 2); return { t: r.t / 1000, x: mean(s.map(q => q.hip.x)), y: mean(s.map(q => q.hip.y)), r }; });
   // drop the descent at the end (jumping or climbing down), when the hips fall more than a torso length
   let e = H.length - 1; while (e > 1 && H[e].y >= H[e - 1].y - .05 * torso) e--;
-  if (!roof && H.at(-1).y - H[e].y > torso && e > 5) H = H.slice(0, e + 1);
+  if (!roof && !camMoved && H.at(-1).y - H[e].y > torso && e > 5) H = H.slice(0, e + 1);
+  // frames where the camera was known to be still (all of them if it never moved)
+  const fixed = (i, j) => { if (!camMoved) return true; for (let k = i; k <= j; k++) if (H[k].r.cam !== 0) return false; return true; };
   // a jump of more than 4 torso lengths per second is a tracking glitch or a fall: not part of the path
   H.forEach((h, i) => { h.gap = i > 0 && Math.hypot(h.x - H[i - 1].x, h.y - H[i - 1].y) / torso / Math.max(.02, h.t - H[i - 1].t) > 4; });
   const dur = H.at(-1).t - H[0].t; if (dur < 3) return { fail: true, kind: 'short', why: [`The climbing part lasted only ${dur.toFixed(1)} s.`], tip: 'Film the whole climb, from the first foot leaving the ground to the top.' };
@@ -497,7 +505,7 @@ function analyse(all) {
   const stops = []; let i0 = null;
   for (let i = 0; i <= H.length; i++) {
     if (i < H.length && still[i]) { if (i0 == null) i0 = i - 1; continue; }
-    if (i0 != null) { const d = H[i - 1].t - H[i0].t; if (d >= MIN_STOP) stops.push({ a: i0, b: i - 1, d }); i0 = null; }
+    if (i0 != null) { const d = H[i - 1].t - H[i0].t; if (d >= MIN_STOP && fixed(i0, i - 1)) stops.push({ a: i0, b: i - 1, d }); i0 = null; }
   }
   const stopTime = stops.reduce((s, x) => s + x.d, 0);
   // 3. arms while stopped: straight (hanging on the skeleton) or bent
@@ -507,7 +515,7 @@ function analyse(all) {
   // 4. what drives the upward moves: knees extending (legs) or elbows bending (arms)
   const edges = [0, ...stops.flatMap(st => [st.a, st.b]), H.length - 1], ups = [];
   for (let k = 0; k < edges.length - 1; k++) {
-    const s0 = edges[k], s1 = edges[k + 1]; if (s1 - s0 < 2) continue;
+    const s0 = edges[k], s1 = edges[k + 1]; if (s1 - s0 < 2 || !fixed(s0, s1)) continue;
     const rise = (H[s0].y - H[s1].y) / torso; if (rise < .25) continue;
     const at = (i, f) => mean(H.slice(Math.max(0, i - 1), i + 2).map(h => f(h.r)));
     // dK: how much the knees straightened; dE: how much the elbows bent (degrees; negative = the opposite)
@@ -530,31 +538,31 @@ function analyse(all) {
   stops.forEach((st, k) => moments.push({ t: ts(H[st.a]), kind: stopArms[k] == null ? 'info' : stopArms[k] >= 150 ? 'ok' : 'fix', key: 'stop', d: st.d, arms: stopArms[k], ht: ht(st.a), over: steep ? null : avgOf(st, r => r.over), side: avgOf(st, r => r.sgn) }));
   if (!roof) for (const up of ups) if (!up.legs) moments.push({ t: ts(H[up.s0]), end: ts(H[up.s1]), kind: 'fix', key: 'armpull', rise: up.rise, dE: up.dE, dK: up.dK });
   const moving = segs.filter(x => x.l > .5);
-  if (moving.length >= 2) {
+  if (moving.length >= 2 && !camMoved) {
     const worst = moving.reduce((a, b) => b.ratio > a.ratio ? b : a), best = moving.reduce((a, b) => b.ratio < a.ratio ? b : a);
     if (worst.ratio > 1.6) moments.push({ t: ts(H[worst.a]), end: ts(H[worst.b]), kind: 'fix', key: 'crux', l: worst.l, ratio: worst.ratio, rise: (H[worst.a].y - H[worst.b].y) / torso });
     if (best !== worst && best.ratio < 1.4) moments.push({ t: ts(H[best.a]), end: ts(H[best.b]), kind: 'ok', key: 'clean', l: best.l, ratio: best.ratio, rise: (H[best.a].y - H[best.b].y) / torso });
   }
   // 5. hips over feet: sideways gap between hip centre and feet, in torso lengths (OVER, this app's own rule)
-  const ov = H.map(h => steep ? null : h.r.over), ovKnown = ov.filter(x => x != null), overPct = ovKnown.length ? Math.round(ovKnown.filter(x => x <= OVER).length / ovKnown.length * 100) : null;
+  const ov = H.map(h => steep || camMoved ? null : h.r.over), ovKnown = ov.filter(x => x != null), overPct = ovKnown.length ? Math.round(ovKnown.filter(x => x <= OVER).length / ovKnown.length * 100) : null;
   const offRuns = []; { let i0 = null; for (let i = 0; i <= H.length; i++) { const bad = i < H.length && ov[i] != null && ov[i] > OVER; if (bad && i0 == null) i0 = i; if (!bad && i0 != null) { const d = H[i - 1].t - H[i0].t; if (d >= 1.5) offRuns.push({ a: i0, b: i - 1, d, m: Math.max(...ov.slice(i0, i).filter(x => x != null)) }); i0 = null; } } }
   offRuns.sort((x, y) => y.d - x.d).slice(0, 2).forEach(o => moments.push({ t: ts(H[o.a]), end: ts(H[o.b]), kind: 'fix', key: 'hipsoff', d: o.d, gap: o.m, side: mean(ov.slice(o.a, o.b + 1).map((x, q) => H[o.a + q].r.sgn)) }));
   // 6. holds: a hand or foot counts as a new move when it settles somewhere more than 0.3 torso lengths from its last settled spot
   const mv = { h: 0, f: 0 };
-  for (const [ids, g] of [[[15, 16], 'h'], [[27, 28], 'f']]) for (const i of ids) { let prev = null, was = false; for (const h of H) { const c = !!h.r.con?.[i], p = h.r.lp?.[i]; if (c && !was && p) { if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) > .3 * torso) mv[g]++; prev = p; } was = c; } }
-  const hk = H.filter(h => h.r.con && Object.keys(h.r.con).length), feetOff = hk.filter(h => (h.r.con[15] || h.r.con[16]) && !h.r.con[27] && !h.r.con[28] && (h.r.lp?.[27] || h.r.lp?.[28])).length;
+  if (!camMoved) for (const [ids, g] of [[[15, 16], 'h'], [[27, 28], 'f']]) for (const i of ids) { let prev = null, was = false; for (const h of H) { const c = !!h.r.con?.[i], p = h.r.lp?.[i]; if (c && !was && p) { if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) > .3 * torso) mv[g]++; prev = p; } was = c; } }
+  const hk = camMoved ? [] : H.filter(h => h.r.con && Object.keys(h.r.con).length), feetOff = hk.filter(h => (h.r.con[15] || h.r.con[16]) && !h.r.con[27] && !h.r.con[28] && (h.r.lp?.[27] || h.r.lp?.[28])).length;
   moments.push({ t: ts(H.at(-1)), kind: 'info', key: 'end' });
   moments.sort((a, b) => a.t - b.t);
   // one-line verdict: each third of the climb
   const third = k => { const t0 = H[0].t + dur * k / 3, t1 = t0 + dur / 3, idx = H.map((h, i) => i).filter(i => H[i].t >= t0 && H[i].t <= t1); if (idx.length < 3) return null;
     const st = stops.reduce((s, x) => s + Math.max(0, Math.min(t1, H[x.b].t) - Math.max(t0, H[x.a].t)), 0) / (t1 - t0), r = tort(idx[0], idx.at(-1)).ratio;
     return st > .45 ? 'hesitant' : r > 1.8 ? 'searching' : st < .15 && r < 1.4 ? 'flowing' : 'steady'; };
-  const verdict = [third(0), third(1), third(2)];
+  const verdict = camMoved ? [] : [third(0), third(1), third(2)];
   thumbs.forEach(x => x.s = x.t / 1000);
-  const direct = Math.hypot(H.at(-1).x - H[0].x, H.at(-1).y - H[0].y), riseBL = (H[0].y - Math.min(...H.map(h => h.y))) / torso, save = { wall, wallAuto: WALL === 'auto', wallSure: wg ? wg.sure : null, wallPitch: wg?.pitch ?? null, wallTilt: wg?.tilt ?? null, camPct, moveBL: Math.round(direct / torso * 10) / 10, riseBL: Math.round(riseBL * 10) / 10, travelBL: Math.round(L / torso * 10) / 10, pathRatio: Math.round(L / Math.max(direct, torso * .5) * 10) / 10, climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
+  const direct = Math.hypot(H.at(-1).x - H[0].x, H.at(-1).y - H[0].y), riseBL = (H[0].y - Math.min(...H.map(h => h.y))) / torso, save = { wall, wallAuto: WALL === 'auto', wallSure: wg ? wg.sure : null, wallPitch: wg?.pitch ?? null, wallTilt: wg?.tilt ?? null, camPct, camMoved, moveBL: camMoved ? null : Math.round(direct / torso * 10) / 10, riseBL: camMoved ? null : Math.round(riseBL * 10) / 10, travelBL: camMoved ? null : Math.round(L / torso * 10) / 10, pathRatio: camMoved ? null : Math.round(L / Math.max(direct, torso * .5) * 10) / 10, climbSec: Math.round(dur), gie: gie == null || camMoved ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
     handMoves: mv.h, footMoves: mv.f, feetOffPct: hk.length ? Math.round(feetOff / hk.length * 100) : null, holdsKnown: hk.length, overPct: steep ? null : overPct, overKnown: ovKnown.length, overRuns: offRuns.length, longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps,
     // compact hip path for comparing with a reference climber: [seconds from start, x, height] in torso lengths
-    t0: Math.round(ts(H[0]) * 10) / 10, path: H.filter((h, i) => !h.gap && i % Math.max(1, Math.ceil(H.length / 90)) === 0 || i === H.length - 1)
+    t0: Math.round(ts(H[0]) * 10) / 10, path: camMoved ? [] : H.filter((h, i) => !h.gap && i % Math.max(1, Math.ceil(H.length / 90)) === 0 || i === H.length - 1)
       .map(h => [Math.round((h.t - H[0].t) * 10) / 10, Math.round((h.x - H[0].x) / torso * 100) / 100, Math.round((H[0].y - h.y) / torso * 100) / 100]),
     stopsAt: stops.map(x => [Math.round((H[x.a].t - H[0].t) * 10) / 10, Math.round(x.d * 10) / 10]) };
   return { save, H, stops, torso, moments, verdict, thumbs };

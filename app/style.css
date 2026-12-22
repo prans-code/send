@@ -313,3 +313,22 @@ button.link{background:none;border:0;padding:0;min-height:0;color:var(--ac);font
 #f-recent{margin:8px 0}
 #f-recent .recent{margin-top:8px}
 #f-recent #f-again{width:100%}
+/* Move: short verdict, coloured points that open for detail */
+.sum{padding:12px 14px;border-radius:14px;background:var(--soft);margin:8px 0 10px}
+.sum .dots{display:flex;gap:5px;margin-bottom:8px}
+.sum .dots i{width:12px;height:12px;border-radius:50%}
+.sum .dots .ok{background:var(--sage)}.sum .dots .fix{background:var(--ac)}
+.sum .word{font:400 22px/1.2 var(--serif);margin:0}
+.sum .meta{font-size:13px;color:var(--mut);margin:4px 0 0}
+.sum .next{font-size:15px;margin:10px 0 0}.sum .next b{color:var(--ac)}
+.pts{list-style:none;margin:0 0 6px;padding:0}
+.pts li{border-top:1px solid var(--line)}.pts li:first-child{border-top:0}
+.pts summary{display:flex;gap:10px;align-items:center;padding:10px 0;cursor:pointer;list-style:none;font-size:15px}
+.pts summary::-webkit-details-marker{display:none}
+.pts .pill{flex:none;font:600 11px var(--sans);text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.pts .ok .pill{background:var(--sage);border-color:var(--sage);color:#fff}
+.pts .fix .pill{background:var(--ac);border-color:var(--ac);color:#fff}
+.pts details p{margin:0 0 8px;font-size:14px}
+.pts .drill::before{content:"Try  ";font-weight:600;color:var(--ac)}
+.bars em{grid-column:1/-1;margin-top:-6px;font:normal 12px var(--sans);color:var(--mut)}
+.bars em.ok{color:var(--sage)}.bars em.fix{color:var(--ac)}

@@ -435,7 +435,20 @@ async function drawCoach() {
   const hist = same.filter(x => x.gie != null && !x.ref);
   const c = coach(poseRes, s, isRef ? [] : hist, name);
   window.__coachLines = c.lines || [];
-  $('m-sum').textContent = c.head; $('m-coach').innerHTML = c.html;
+  $('m-sum').textContent = c.head; $('m-coach').innerHTML = c.html; $('m-more').innerHTML = c.more || ''; $('m-nums').textContent = c.numbers || '';
+  // numbers with a plain word next to each: compared with your last 10 saved tries, or a rough guide where Send has one
+  const past = live('move').filter(x => !x.ref).sort((a, b) => b.upd - a.upd).slice(0, 10);
+  const usual = k => { const v = past.map(x => x[k]).filter(x => x != null); return v.length >= 3 ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const vs = (k, v, more, less) => { const u = usual(k); if (u == null || v == null) return ['', '']; const d = v - u; return Math.abs(d) < 5 ? ['About your usual', 'info'] : d > 0 ? [more[0], more[1]] : [less[0], less[1]]; };
+  const bar = (n, v, u, [w, k]) => `<div class="b"><span>${n}</span><div class="t"><i style="width:${u === '%' ? v : (v || 0) / 1.8}%"></i></div><span>${v ?? '–'}${u}</span>${w ? `<em class="${k}">${w}</em>` : ''}</div>`;
+  const better = ['Better than your usual', 'ok'], worse = ['Below your usual', 'fix'];
+  $('m-bars').innerHTML = bar('Straight arms', s.straightArms, '%', vs('straightArms', s.straightArms, better, worse))
+    + (s.overKnown && s.overPct != null ? bar('Weight over feet', s.overPct, '%', s.overPct >= 60 ? ['Good', 'ok'] : ['Work on it', 'fix']) : '')
+    + bar('Open hips', s.openHips, '%', vs('openHips', s.openHips, ['More open than usual', 'info'], ['Less open than usual', 'info']))
+    + bar('Elbow average', s.elbowAvg, '°', vs('elbowAvg', s.elbowAvg, ['Straighter than usual', 'ok'], ['More bent than usual', 'fix']))
+    + bar('Hip average', s.hipAvg, '°', vs('hipAvg', s.hipAvg, ['Straighter than usual', 'info'], ['More bent than usual', 'info']))
+    + bar('Knee average', s.kneeAvg, '°', vs('kneeAvg', s.kneeAvg, ['Straighter than usual', 'info'], ['More bent than usual', 'info']))
+    + bar('Tracking quality', s.track, '%', s.track >= 70 ? ['Good', 'ok'] : s.track >= 45 ? ['OK', 'info'] : ['Weak', 'fix']);
   const ref = isRef ? null : same.find(x => x.ref && x.path);
   $('m-cmp').innerHTML = ref ? compare(s, ref) : !isRef && name && same.some(x => x.ref) ? '<p class="hint">Your reference for this problem was saved before paths were kept: film and save it again to compare.</p>' : '';
 }

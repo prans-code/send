@@ -18,6 +18,8 @@ const RESEARCH = `<details class="more research"><summary>The research behind th
 <p><b>Legs.</b> When a foot comes off, its load moves to the other holds, including the hands; steep walls load the arms more. "Push with your legs" is standard coaching; this exact measure has not been tested in studies.
 <small>Quaine & Martin 1999, Gait Posture, doi:10.1016/s0966-6362(99)00024-7 · Noé et al. 2001, doi:10.1016/s0966-6362(00)00098-9.</small></p>
 <p><b>Weight over feet.</b> The big dot is your centre of mass, worked out from standard body-segment proportions (de Leva 1996, after Zatsiorsky; arm values approximate, everyone's body differs). It is green while it sits over the feet on holds (a hand or foot that barely moves for half a second is counted as on a hold), with a little room each side. The cut-offs are this app's own: no study gives them, and they suit vertical and slab walls more than steep ones, where hanging out from the feet is normal. The flow score above still follows the hip path, so old tries stay comparable.\n<small>de Leva 1996, J Biomech 29(9):1223-1230.</small></p>
+<p><b>Wall angle.</b> Set it before you film. On overhangs and roofs, "weight over feet" is switched off, because hanging out from the feet is normal there. On roofs, the climb check and path use travel in any direction, and legs-versus-arms is not judged.</p>
+<p><b>Still camera needed.</b> Positions are measured in the picture, so if the camera pans, zooms or cuts for more than a fifth of the video, Send does not coach it. The check compares the background with the picture half a second earlier; its cut-offs are this app's own.</p>
 <p><b>Not measured.</b> Distance from the wall (a camera behind you can't see it; elite climbers actually kept their centre of mass slightly further out: Zampagni et al. 2011, doi:10.1111/j.1600-0838.2010.01098.x), grip, foot precision and hold choice.</p>
 </details>`;
 
@@ -28,13 +30,16 @@ const sideWord = x => x == null || Math.abs(x) < .3 ? '' : x < 0 ? 'to the left 
 function headline(s) {
   const tl = 'a torso length is shoulder to hip, roughly half a metre';
   const stop = s.stops ? `You stopped ${s.stops} time${s.stops > 1 ? 's' : ''}, ${Math.round(s.climbSec * s.stopPct / 100)} s in all (${s.stopPct}% of the climb).` : 'You never stopped for a full second.';
-  return `${s.climbSec} s of climbing. Your hips rose ${n1(s.riseBL)} torso lengths (${tl}) and travelled ${n1(s.travelBL)}, which is ${n1(s.pathRatio)}× the straight line. ${stop}`;
+  const wall = s.wall ? `${s.wall[0].toUpperCase() + s.wall.slice(1)} wall. ` : '';
+  if (s.wall === 'roof') return `${wall}${s.climbSec} s of climbing. Your hips ended ${n1(s.moveBL ?? 0)} torso lengths from where they started (${tl}) and travelled ${n1(s.travelBL)}, which is ${n1(s.pathRatio)}× the straight line. ${stop}`;
+  return `${wall}${s.climbSec} s of climbing. Your hips rose ${n1(s.riseBL)} torso lengths (${tl}) and travelled ${n1(s.travelBL)}, which is ${n1(s.pathRatio)}× the straight line. ${stop}`;
 }
 
 // What the camera did and did not see, when the video was not coachable.
 export function failCard(res) {
   const why = (res.why || []).map(w => `<li>${esc(w)}</li>`).join('');
-  return `<div class="nocoach"><h4>This doesn't look like a climb</h4><p>${res.kind === 'notclimb' ? "So I haven't coached it: coaching a video of something else would only give you made-up advice." : 'So I cannot coach it yet.'} Here is what I measured:</p><ul>${why}</ul><p><b>Try again:</b> ${esc(res.tip || '')}</p></div>`;
+  const h = res.kind === 'camera' ? 'The camera moved' : res.kind === 'notclimb' ? "This doesn't look like a climb" : 'Not enough to coach';
+  return `<div class="nocoach"><h4>${h}</h4><p>${res.kind === 'notclimb' ? "So I haven't coached it: coaching a video of something else would only give you made-up advice." : res.kind === 'camera' ? "So I haven't coached it: the numbers would describe the camera, not you." : 'So I cannot coach it yet.'} Here is what I measured:</p><ul>${why}</ul><p><b>Try again:</b> ${esc(res.tip || '')}</p></div>`;
 }
 
 // Each moment: what happened, the measured numbers, and what it means for your body.
@@ -49,7 +54,7 @@ export function momentText(m) {
       return [t, (m.arms >= 150 ? `Elbows about ${Math.round(m.arms)}°: nearly straight, so your skeleton, not your muscles, was holding you. A cheap place to shake out.` : `Elbows at ${Math.round(m.arms)}° while you stood still: your arms, not your skeleton, were holding you up. Lab hangboard tests found bent arms raise elbow and shoulder load. Sink your hips to straighten them.`) + sd];
     }
     case 'slow': return [`Slow section, to ${mmss(m.last)}`, `${m.n} short pauses (${m.d.toFixed(0)} s still in total)${m.known ? `, arms straight on ${m.straight} of ${m.known}` : ''}. Usually reading or unsure feet: plan this part from the ground.`];
-    case 'armpull': return ['Pulled up with the arms', `Between ${mmss(m.t)} and ${mmss(m.end ?? m.t)} your hips rose ${n1(m.rise ?? 0)} torso lengths. Your elbows closed by ${Math.round(m.dE ?? 0)}° while your knees changed by only ${Math.round(m.dK ?? 0)}°: that rise came from pulling, not standing. Stand up on the foot before the hand moves.`];
+    case 'armpull': return ['Pulled up with the arms', `Between ${mmss(m.t)} and ${mmss(m.end ?? m.t)} your hips rose ${n1(m.rise ?? 0)} torso lengths. Your elbows bent ${Math.round(m.dE ?? 0)}° while your knees ${(m.dK ?? 0) >= 0 ? `straightened only ${Math.round(m.dK ?? 0)}°` : `bent ${Math.round(-(m.dK ?? 0))}° as well`}: that rise came from pulling, not standing. Stand up on the foot before the hand moves.`];
     case 'hipsoff': return [`Weight off your feet, ${m.d.toFixed(1)} s`, `Your centre of mass sat up to ${n1(m.gap ?? 0)} torso lengths outside your feet ${sideWord(m.side)}. Step a foot under it, or shift over the foot you stand on, before you reach.`];
     case 'crux': return [`Slowest, most winding section: ${mmss(m.t)} to ${mmss(m.end)}`, `${(m.end - m.t).toFixed(1)} s to rise ${n1(m.rise ?? 0)} torso lengths. Your hips travelled ${n1(m.l ?? 0)} to do it, ${n1(m.ratio ?? 0)}× the straight line. Often unclear beta or a hesitant foot: rehearse this part on its own.`];
     case 'clean': return [`Smoothest section: ${mmss(m.t)} to ${mmss(m.end)}`, `${(m.end - m.t).toFixed(1)} s, hips ${n1(m.ratio ?? 0)}× the straight line: nearly direct. Make the rest of the climb feel like this.`];
@@ -61,7 +66,7 @@ const thumbAt = (thumbs, t) => thumbs?.length ? thumbs.reduce((a, b) => Math.abs
 
 // res: analysis from pose.js; s: saved summary; history: earlier tries of the SAME problem (newest first)
 export function coach(res, s, history = [], problem = '') {
-  if (res?.fail) return { head: "This doesn't look like a climb.", lines: [], html: failCard(res) };
+  if (res?.fail) return { head: res.kind === 'camera' ? 'The camera moved, so this try was not coached.' : res.kind === 'notclimb' ? "This doesn't look like a climb." : 'Not enough to coach.', lines: [], html: failCard(res) };
   if (!res || !s.climbSec) return { head: '', lines: [], html: '<p class="hint">Not enough to judge. Film the whole climb from behind, full body in view, for a few moves.</p>' };
   // group pauses less than 3 s apart into one "slow section"
   const ms = [];
@@ -87,9 +92,11 @@ export function coach(res, s, history = [], problem = '') {
   if (!s.stops) add('ok', 'No long stops', `You kept moving for all ${s.climbSec} s.`, '');
   else add(many ? 'fix' : 'ok', `${s.stops} stop${s.stops > 1 ? 's' : ''}, ${Math.round(s.climbSec * s.stopPct / 100)} s still (${s.stopPct}%)`, `Longest ${s.longStop} s. ${many ? 'Long pauses mean you were reading, unsure or nervous; skilled climbers spend less time still.' : 'Short pauses: fine, and useful for reading the next move.'}`, many ? 'Plan rests from the ground, then do one "no stops" lap: 2 s max per hold.' : '');
   if (s.stopsKnown) { const g = s.straightStops / s.stopsKnown >= .6; add(g ? 'ok' : 'fix', `Straight arms on ${s.straightStops} of ${s.stopsKnown} stops`, g ? 'You rested hanging on your skeleton.' : 'You held bent arms while still, so your muscles were working during the pause.', g ? 'Use those pauses to shake out.' : 'Each pause: hips down, arms long, shake out one hand.'); }
-  if (s.overKnown >= 10) { const g = s.overPct >= 60; add(g ? 'ok' : 'fix', `Weight over your feet ${s.overPct}% of the time`, g ? 'Your body weight stayed over your feet, so your legs could do the work.' : `Your body weight hung outside your feet${s.overRuns ? ` in ${s.overRuns} long stretch${s.overRuns > 1 ? 'es' : ''}` : ''}, so your arms had to hold the swing.`, g ? '' : 'Silent-feet drill: place each foot, then move your weight over it before you reach.'); }
+  if (s.wall === 'overhang' || s.wall === 'roof') add('info', 'Weight over feet: not judged here', `On ${s.wall === 'roof' ? 'a roof' : 'an overhang'} your body hangs out from your feet by design, so this cue would mark good climbing as wrong. Set the wall to Slab or Vertical for walls where it applies.`, '');
+  else if (s.overKnown >= 10 && s.overPct != null) { const g = s.overPct >= 60; add(g ? 'ok' : 'fix', `Weight over your feet ${s.overPct}% of the time`, g ? 'Your body weight stayed over your feet, so your legs could do the work.' : `Your body weight hung outside your feet${s.overRuns ? ` in ${s.overRuns} long stretch${s.overRuns > 1 ? 'es' : ''}` : ''}, so your arms had to hold the swing.`, g ? '' : 'Silent-feet drill: place each foot, then move your weight over it before you reach.'); }
   if (s.holdsKnown >= 20 && s.handMoves + s.footMoves >= 4) add('info', `${s.handMoves} hand moves, ${s.footMoves} foot moves`, `Counted when a hand or foot settled in a new place.${s.feetOffPct >= 20 ? ` Your feet were off the wall while your hands held on for ${s.feetOffPct}% of the climb.` : ''}`, '');
-  if (s.ups) { const g = s.legUps / s.ups >= .6; add(g ? 'ok' : 'fix', `Legs led ${s.legUps} of ${s.ups} upward moves`, g ? 'Your legs did the lifting.' : 'You pulled with your arms more than you pushed with your legs.', g ? '' : 'Quiet feet, push first: stand up on the foot before the hand goes.'); }
+  if (s.wall === 'roof') add('info', 'Legs vs arms: not judged on a roof', 'On a roof you travel sideways, so "standing up on your legs" cannot be measured from height.', '');
+  else if (s.ups) { const g = s.legUps / s.ups >= .6; add(g ? 'ok' : 'fix', `Legs led ${s.legUps} of ${s.ups} upward moves`, g ? 'Your legs did the lifting.' : 'You pulled with your arms more than you pushed with your legs.', g ? '' : 'Quiet feet, push first: stand up on the foot before the hand goes.'); }
 
   return { head: headline(s), lines, html: `<h4>Moment by moment</h4><ul class="tl">${tl}</ul><h4>Overall</h4><ul class="coach">${pts.join('')}</ul>${RESEARCH}` };
 }

@@ -15,6 +15,7 @@ For each snapshot, in order, write:
 - "see": what the climber is doing, in plain words (body position, which limbs are on, hips square or turned, arms straight or bent, technique such as heel hook, toe hook, drop knee, flag, smear, high step, deadpoint, dyno, mantle). Say "unclear" if you cannot tell.
 - "tip": one short, specific improvement for that moment, or "" if it looks good.
 Then "tips": the three most useful things for this climber to change on this problem, most important first, each one sentence a climber can act on in the next attempt.
+Use the wall angle in facts.wall: on overhangs and roofs, hanging out from the feet, cutting feet and bent arms on big moves can be correct, and hips turn in to the wall; on slabs, weight over the feet and straight posture matter most.
 Rules: never give "keep your hips close to the wall" as general advice (research found elite climbers kept their centre of mass slightly further from the wall); talk about hips only for a specific move, such as turning a hip in to reach further. Do not invent numbers or grades; tie each tip to a measured moment where one applies; do not just list the measurements back; no injury or medical advice; if the images are not climbing, return empty lists.
 Return JSON only: {"frames":[{"see":"","tip":""}],"tips":["","",""]}`;
 
@@ -26,7 +27,8 @@ export async function POST(request) {
   if (frames.length < 2) return json(400, { error: 'Not enough snapshots.' });
   const f = body.facts || {}, facts = {};
   facts.evidence = (Array.isArray(f.evidence) ? f.evidence : []).slice(0, 8).map(x => String(x).slice(0, 260));
-  for (const k of ['climbSec', 'riseBL', 'travelBL', 'pathRatio', 'stops', 'stopPct', 'longStop', 'straightStops', 'stopsKnown', 'ups', 'legUps', 'gie', 'verdict']) if (f[k] != null) facts[k] = typeof f[k] === 'string' ? f[k].slice(0, 120) : +f[k];
+  if (['slab', 'vertical', 'overhang', 'roof'].includes(f.wall)) facts.wall = f.wall;
+  for (const k of ['moveBL', 'climbSec', 'riseBL', 'travelBL', 'pathRatio', 'stops', 'stopPct', 'longStop', 'straightStops', 'stopsKnown', 'ups', 'legUps', 'gie', 'verdict']) if (f[k] != null) facts[k] = typeof f[k] === 'string' ? f[k].slice(0, 120) : +f[k];
   facts.snapshotSeconds = frames.map(x => Math.round(x.t));
   const key = geminiKey(); if (!key) return json(503, { error: 'AI is not switched on yet.' });
   try {

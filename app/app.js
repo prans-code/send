@@ -87,6 +87,7 @@ function route() {
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === v));
   $('title').textContent = TITLES[v]; window.scrollTo(0, 0);
   $('h-date').hidden = v !== 'home'; document.body.dataset.view = v;
+  const ha = $('hd-art'); ha.setAttribute('viewBox', v === 'home' ? '0 0 320 150' : '0 0 96 56'); ha.firstElementChild.setAttribute('href', '#art-' + v);
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -594,7 +595,7 @@ function drawReady() {
   r.why.unshift(...recent);
   const unrated = [...acts, ...live('hangs'), ...live('climb').filter(x => x.src === 'Apple Health')].filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
   const ask = unrated.map(x => `<div class="ask"><span>How hard was <b>${esc(actLabel(x))}</b>, ${esc(fmtD(x.day))}, ${x.min} min?</span>${rateChips(x)}</div>`).join('');
-  const ring = (x, lab) => `<div class="rcol ${x.band}"><span class="lab">${lab}</span><b class="big">${x.score}</b><span class="bar"><i style="width:${x.score}%"></i></span><h3>${esc(x.title)}</h3></div>`;
+  const ring = (x, lab) => `<div class="rcol ${x.band}"><div class="rr"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="tr" d="M50 7c24 0 43 18 43 42 1 25-19 44-44 44C25 93 7 74 7 50 7 27 26 6 52 8"/><circle class="pr" cx="50" cy="50" r="41" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - x.score / 100}"/></svg><b class="big">${x.score}</b></div><span class="lab">${lab}</span><h3>${esc(x.title)}</h3></div>`;
   const plan = p => `<ul class="plan">${p.map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span>›</span>' : ''}</li>`).join('')}</ul>`;
   $('r-card').innerHTML = `<div class="rtwo">${ring(r, 'Climb')}${ring(fr, 'Fingers')}</div>${ask}<h4 class="today">Today</h4>${plan([...r.plan, ...fr.plan])}
     <div class="rfoot"><button class="link" id="r-edit" type="button">Change check-in</button></div>

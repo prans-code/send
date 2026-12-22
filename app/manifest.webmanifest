@@ -3,8 +3,8 @@
   "short_name": "Send",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f6f4ef",
-  "theme_color": "#f6f4ef",
+  "background_color": "#1e2326",
+  "theme_color": "#1e2326",
   "icons": [
     {
       "src": "icon.svg",

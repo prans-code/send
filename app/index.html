@@ -5,26 +5,66 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Send</title>
 <meta name="description" content="Bouldering training log: climbing, hangboard, off-wall training, food macros and movement tracking.">
-<meta name="theme-color" content="#f2f0eb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#151413" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f1ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e2326" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Send">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=3">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<style>html{background:#f2f0eb;color:#191817}@media (prefers-color-scheme:dark){html{background:#151413;color:#f3f1ec}}</style>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;display=swap" rel="stylesheet"></noscript>
+<style>html{background:#f3f1ea;color:#26292c}@media (prefers-color-scheme:dark){html{background:#1e2326;color:#eceae4}}</style>
+<link href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Bricolage+Grotesque:wght@400..700&amp;family=Permanent+Marker&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Bricolage+Grotesque:wght@400..700&amp;family=Permanent+Marker&amp;display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<!-- Icons, used by <use href="#…"> -->
+<!-- Line-art drawings and icons, used by <use href="#…"> -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <defs>
+  <symbol id="art-home" viewBox="0 0 320 150">
+   <circle cx="282" cy="30" r="13" style="stroke:var(--ac)"/>
+   <path d="M40 24c4-3 8-3 11 0 3-3 7-3 10 0M62 40c3-2 6-2 8 0 2-2 5-2 7 0" style="stroke-width:1;opacity:.55"/>
+   <path d="M4 137c60-4 128 3 196-1s92 3 116-1"/>
+   <path d="M30 137C24 110 34 72 70 50S150 18 200 20s70 18 84 54c8 22 8 44 4 63"/>
+   <path d="M110 34c8 24 0 62 12 103M248 36c-4 28 10 60 2 101M62 66c14 10 22 36 20 71" style="stroke-width:1;opacity:.55"/>
+   <path d="M44 137l3-7 2 7M52 137l2-5 2 5M270 137l2-6 3 6" style="stroke-width:1;opacity:.55"/>
+   <circle cx="228" cy="30" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="174" cy="61" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="182" cy="115" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="216" cy="107" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="148" cy="44" r="3" style="fill:var(--ac);stroke:none"/><circle cx="150" cy="96" r="3" style="fill:var(--ac);stroke:none"/><circle cx="252" cy="70" r="3" style="fill:var(--ac);stroke:none"/><circle cx="240" cy="100" r="3" style="fill:var(--ac);stroke:none"/>
+   <circle cx="200" cy="41" r="7"/>
+   <path d="M199 49c-1 12-3 23-6 34M201 54c8-6 15-14 23-21M197 55c-7 2-13 4-19 6M193 83c-8 2-14 6-15 11s2 14 4 19M194 84c8 0 15 3 17 8s0 9 3 13"/>
+   <path d="M232 24l2-3M235 29l3-1M226 22l0-3" style="stroke:var(--ac);stroke-width:1"/>
+  </symbol>
+  <symbol id="art-climb" viewBox="0 0 96 56">
+   <path d="M4 52h88"/><path d="M12 52C8 34 20 14 42 8s38 4 44 22c3 9 2 16 0 22"/>
+   <circle cx="40" cy="24" r="2.6" style="fill:var(--ac);stroke:none"/><circle cx="58" cy="18" r="2.6" style="fill:var(--ac);stroke:none"/><circle cx="50" cy="38" r="2.6" style="fill:var(--ac);stroke:none"/><circle cx="70" cy="32" r="2.6" style="fill:var(--ac);stroke:none"/>
+   <path d="M30 30c4 4 6 12 6 22" style="stroke-width:1;opacity:.55"/>
+  </symbol>
+  <symbol id="art-hang" viewBox="0 0 96 56">
+   <rect x="8" y="8" width="80" height="18" rx="6"/><path d="M14 18h20M40 18h16M62 18h20" style="stroke-width:1;opacity:.55"/>
+   <path d="M32 26c0 8 1 14 3 22M40 26c0 9 0 16 1 24M48 26c0 9 0 16-1 24M56 26c0 8-1 14-3 22" style="stroke:var(--ac)"/>
+  </symbol>
+  <symbol id="art-train" viewBox="0 0 96 56">
+   <path d="M38 20c0-8 4-12 10-12s10 4 10 12"/><path d="M30 34c0-10 8-16 18-16s18 6 18 16-8 18-18 18-18-8-18-18z"/>
+   <path d="M4 52h88" style="stroke-width:1;opacity:.55"/><path d="M74 30h14M78 24h10M76 36h8" style="stroke:var(--ac);stroke-width:1"/>
+  </symbol>
+  <symbol id="art-food" viewBox="0 0 96 56">
+   <ellipse cx="48" cy="40" rx="40" ry="11"/><ellipse cx="48" cy="38" rx="28" ry="6" style="stroke-width:1;opacity:.55"/>
+   <path d="M30 37c2-9 10-13 17-13 8 0 14 5 15 12"/><path d="M36 30l1-2M44 27l1-2M52 28l1-2M40 33l1-1M49 32l1-1" style="stroke-width:1;opacity:.55"/>
+   <path d="M60 35c6-5 14-5 20 0-6 5-14 5-20 0zM80 35l5-4v8z" style="stroke:var(--ac)"/>
+   <path d="M20 18c-2-4 2-6 0-10M28 16c-2-4 2-6 0-10" style="stroke-width:1;opacity:.55"/>
+  </symbol>
+  <symbol id="art-move" viewBox="0 0 96 56">
+   <circle cx="48" cy="9" r="5"/><path d="M48 14v18M48 18l-14-6-8-6M48 18l14-4 8-8M48 32l-10 10-2 10M48 32l12 8 6 10"/>
+   <circle cx="34" cy="12" r="2" style="fill:var(--ac);stroke:none"/><circle cx="62" cy="14" r="2" style="fill:var(--ac);stroke:none"/><circle cx="38" cy="42" r="2" style="fill:var(--ac);stroke:none"/><circle cx="60" cy="40" r="2" style="fill:var(--ac);stroke:none"/>
+   <path d="M42 16a8 8 0 0 1-2 6" style="stroke:var(--ac);stroke-width:1"/>
+  </symbol>
+  <symbol id="art-set" viewBox="0 0 96 56">
+   <path d="M8 46c14-2 20-18 32-18s16 12 28 12 14-10 20-12" /><circle cx="40" cy="28" r="3" style="fill:var(--ac);stroke:none"/><circle cx="68" cy="40" r="3" style="fill:var(--ac);stroke:none"/>
+   <path d="M8 52h80" style="stroke-width:1;opacity:.55"/>
+  </symbol>
   <symbol id="i-hold" viewBox="0 0 24 24"><path d="M5.2 8.6C6.6 4.9 11 3.6 14.6 4.4c3.8.8 5.6 3.9 4.9 7.4-.6 3.3-2.6 6.9-6.6 7.6-4 .7-7.6-1.4-8.3-4.6-.4-2 0-4.3.6-6.2z"/><circle cx="12.2" cy="11.6" r="1.7" style="fill:var(--bg);stroke:none"/></symbol>
   <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></symbol>
@@ -33,12 +73,14 @@
 
 <header id="top">
  <div><h1 id="title">Send</h1><p class="date" id="h-date"></p></div>
+ <svg class="art hd" id="hd-art" aria-hidden="true" viewBox="0 0 320 150"><use href="#art-home"/></svg>
  <button id="gear" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
 </header>
 
 <main id="main">
 <!-- HOME -->
 <section id="v-home">
+ <div class="wall" id="h-wall"></div>
  <div class="ready" id="r-card"></div>
  <a class="nudge" id="h-nudge" href="#set" hidden></a>
  <div class="quick">

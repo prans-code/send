@@ -221,26 +221,23 @@ $('o-save').onclick = () => {
 };
 
 /* ================= FOOD ================= */
-let FOODS = [];
-const ALIAS = { bhat: 'rice boiled', rice: 'rice', doi: 'curd doi', dim: 'egg', murgi: 'chicken', gorur: 'beef', ilish: 'hilsha', dal: 'lentil dal', ruti: 'ruti', dudh: 'milk' };
-fetch('data/fctb.json').then(r => r.json()).then(d => { FOODS = d.map(f => ({ ...f, src: 'FCTB 2013 ' + f.code, key: (f.en + ' ' + f.bn).toLowerCase() })); if (window.__sendUp) render(); }).catch(() => toast('Food table failed to load'));
-const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ');
-function searchFoods(q) {
-  q = norm(q).trim(); if (q.length < 2) return [];
-  const words = q.split(/\s+/);
-  const dishes = live('dish').map(d => ({ ...d, en: d.name, bn: 'my dish', key: d.name.toLowerCase(), per100: false }));
-  const pool = [...dishes, ...FOODS];
-  const score = f => { let s = 0; for (const w of words) { const k = f.key; if (!k.includes(w)) { const a = ALIAS[w]; if (!(a && a.split(' ').some(x => k.includes(x)))) return -1; s += 1; } else s += k.startsWith(w) ? 4 : 2; } if (/(^|[^a-z])(boiled|cooked)|bhat|\*/.test(f.key)) s += 1; if (RAW_TO_COOKED[f.code]) s -= 3; if (f.bn === 'my dish') s += 3; return s - f.en.length / 200; };
-  return pool.map(f => [score(f), f]).filter(x => x[0] >= 0).sort((a, b) => b[0] - a[0]).slice(0, 12).map(x => x[1]);
-}
+let FOODS = [], FOODMAP = new Map();
+// Two cited tables (app/foodsearch.js): FCTB 2013 (Bangladesh, mostly raw ingredients) and USDA FNDDS (foods as eaten, cooked dishes).
+Promise.all(['data/fctb.json', 'data/usda.json'].map(u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null))).then(([fctb, usda]) => {
+  if (!fctb && !usda) { toast('Food table failed to load'); return; }
+  FOODS = buildFoods(fctb, usda); FOODMAP = new Map(FOODS.map(f => [f.code, f])); if (window.__sendUp) render();
+});
+// How often each food was logged in the last 60 days, so your usual foods rank first.
+function usedCounts() { const since = dayAdd(today(), -60), n = {}; for (const x of live('food')) if (x.day >= since) { if (x.key) n[x.key] = (n[x.key] || 0) + 1; for (const p of x.parts || []) n[p.code] = (n[p.code] || 0) + 1; } return n; }
+const searchFoods = q => findFoods(q, FOODS, { mine: live('dish'), used: usedCounts(), rawCodes: RAW_TO_COOKED });
 const kcalTxt = f => `${round(f.kcal)} kcal · P ${round(f.protein, 1)} · C ${round(f.carb, 1)} · F ${round(f.fat, 1)}`;
-function resultsHtml(list) { return list.map((f, i) => `<li data-i="${i}"><div><b>${esc(f.en)}</b><small>${esc(f.bn)}${f.bn ? ' · ' : ''}${f.per100 === false ? 'per plate' : 'per 100 g'}: ${esc(kcalTxt(f))}</small></div></li>`).join(''); }
+function resultsHtml(list) { return list.map((f, i) => `<li data-i="${i}"><div><b>${esc(f.en)}</b><small>${esc(f.bn)}${f.bn ? ' · ' : ''}${f.per100 === false ? 'per plate' : 'per 100 g'}: ${esc(kcalTxt(f))}${f.pg ? ` · ${esc(f.pl)} ≈ ${round(f.pg)} g` : ''}${f.tab ? ` · <span class="ftab">${esc(f.tab)}</span>` : ''}</small></div></li>`).join(''); }
 let fRes = [], pick = null;
 const hr = new Date().getHours();
 const F = { g: 100, meal: hr < 11 ? 'Breakfast' : hr < 16 ? 'Lunch' : hr < 19 ? 'Snack' : 'Dinner' };
 $('f-q').oninput = () => { fRes = searchFoods($('f-q').value); $('f-res').innerHTML = resultsHtml(fRes) || ($('f-q').value.length > 1 ? '<li class="hint">Nothing found. Try the English name, or take a photo.</li>' : ''); };
 $('f-res').onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; pick = fRes[li.dataset.i]; openPick(); };
-// Saved servings: records {kind:'serving', key, name, label, g}. key = FCTB code, or 'dish:'+id for my dishes (g = plates).
+// Saved servings: records {kind:'serving', key, name, label, g}. key = food code (FCTB, or 'U'+USDA food code), or 'dish:'+id for my dishes (g = plates).
 const keyOf = f => f.per100 === false ? 'dish:' + f.id : f.code;
 const unitTxt = (v, plate) => plate ? (v == 0.5 ? '½ plate' : v + (v == 1 ? ' plate' : ' plates')) : round(v) + ' g';
 const servOf = key => live('serving').filter(x => x.key === key).sort((a, b) => b.upd - a.upd);
@@ -250,13 +247,14 @@ function gOpts() {
   const add = (v, l) => { if (seen.has(+v)) return; seen.add(+v); out.push([v, l]); };
   for (const s of servOf(key)) add(s.g, `${s.label} · ${unitTxt(s.g, plate)}`);
   const last = lastOf(key); if (last) add(last.gq, 'Last time · ' + unitTxt(last.gq, plate));
+  if (!plate && pick.pg) { add(pick.pg, `${pick.pl} · ${round(pick.pg)} g`); add(round(pick.pg * 2), `2 × ${pick.pl} · ${round(pick.pg * 2)} g`); }
   (plate ? [[0.5, '½ plate'], [1, '1 plate'], [1.5, '1½'], [2, '2 plates']] : [30, 50, 100, 150, 200, 250, 300, 400].map(v => [v, v + ' g'])).forEach(([v, l]) => add(v, l));
   return out;
 }
 let drawG;
 function openPick() {
   const plate = pick.per100 === false, key = keyOf(pick);
-  F.g = servOf(key)[0]?.g ?? lastOf(key)?.gq ?? (plate ? 1 : 100);
+  F.g = servOf(key)[0]?.g ?? lastOf(key)?.gq ?? (plate ? 1 : pick.pg || 100);
   $('f-name').textContent = pick.en; $('f-per').textContent = (plate ? 'One plate: ' : 'Per 100 g: ') + kcalTxt(pick) + (pick.src ? ' · ' + pick.src : '');
   if (RAW_TO_COOKED[pick.code]) $('f-per').textContent += ' · This is dry raw grain, about 3× the calories of cooked. For cooked rice or dal pick a "boiled" one.';
   $('f-unit').textContent = plate ? 'plates' : 'g'; $('f-keepbox').hidden = true;
@@ -314,7 +312,7 @@ function drawFoodHelp(tot, pt, kt) {
       const { out, left } = foodIdeas(gap, kt ? kt - tot.k : null); ideas = out;
       html = `<h4>${round(gap)} g protein to go</h4>` + (out.length ? `<ul class="list fh">${out.map((c, i) => `<li><div><b>${esc(c.mine ? c.f.en.split(',')[0] : c.label[0].toUpperCase() + c.label.slice(1))}${c.mine ? ' <span class="tag">you eat this</span>' : ''}</b><small>${esc(c.mine ? c.label : round(c.g) + ' g')} · ${round(c.p)} g protein · ${round(c.k)} kcal</small></div><button class="ghost small" data-idea="${i}" type="button">Add</button></li>`).join('')}</ul>${left > 2 ? `<p class="hint">That still leaves about ${round(left)} g.</p>` : ''}` : '<p class="hint">No suggestion fits what is left of your calories today.</p>');
     }
-    html += `<p class="hint">Target ${pt} g = ${db.me.bw} kg × ${+db.me.pk || 1.6} g/kg${db.me.pk ? ' (your setting)' : ' (sports-nutrition guidance: 1.4–2.0 g/kg; change it in Settings)'}. Nutrients from the Bangladesh food table; portions are rough.</p>`;
+    html += `<p class="hint">Target ${pt} g = ${db.me.bw} kg × ${+db.me.pk || 1.6} g/kg${db.me.pk ? ' (your setting)' : ' (sports-nutrition guidance: 1.4–2.0 g/kg; change it in Settings)'}. Nutrients from the food tables (Bangladesh FCTB 2013, USDA FNDDS); portions are rough.</p>`;
   }
   box.innerHTML = html;
   // recent foods and "same as yesterday"
@@ -349,13 +347,13 @@ $('d-ing').oninput = e => { const i = e.target.dataset.dg; if (i == null) return
 $('d-ing').onclick = e => { const b = e.target.closest('[data-dx]'); if (b) { dish.ing.splice(+b.dataset.dx, 1); drawDish(); } };
 $('d-save').onclick = () => {
   const name = $('d-name').value.trim(); if (!name || !dish.ing.length) { toast('Give it a name and at least one ingredient'); return; }
-  put({ kind: 'dish', day: null, name, ing: dish.ing, ...dishTot(dish), src: 'my dish (FCTB ingredients)' }); dish = null; $('d-ed').hidden = true; toast('Dish saved');
+  put({ kind: 'dish', day: null, name, ing: dish.ing, ...dishTot(dish), src: 'my dish' }); dish = null; $('d-ed').hidden = true; toast('Dish saved');
 };
 
 /* ================= FOOD PHOTO ================= */
 // The photo goes to /api/food (a Vercel function that asks a vision AI). The AI only names dishes and picks
-// ingredients from the FCTB list with gram estimates; every number shown here is calculated from fctb.json.
-const byCode = c => FOODS.find(f => f.code === c);
+// dishes or ingredients from the two food tables with gram estimates; every number shown here is calculated from the tables.
+const byCode = c => FOODMAP.get(c);
 const portionFactors = () => learnPortions(live('food').filter(x => x.parts), { today: today(), dayAdd });
 let scan = null;
 function shrink(file, max = 1024) {
@@ -367,6 +365,7 @@ function shrink(file, max = 1024) {
 }
 const partsTot = parts => parts.reduce((a, x) => { const f = byCode(x.code), s = (+x.g || 0) / 100; if (f) { a.kcal += f.kcal * s; a.protein += f.protein * s; a.carb += f.carb * s; a.fat += f.fat * s; a.g += +x.g || 0; } return a; }, { kcal: 0, protein: 0, carb: 0, fat: 0, g: 0 });
 const macroTxt = t => `${round(t.kcal)} kcal · P ${round(t.protein, 1)} · C ${round(t.carb, 1)} · F ${round(t.fat, 1)}`;
+const srcOf = parts => [...new Set(parts.map(p => String(p.code).startsWith('U') ? 'USDA FNDDS' : 'FCTB 2013'))].join(' + ');
 const EAT = [[1, 'Ate all'], [0.75, '¾'], [0.5, '½'], [0.25, '¼']];
 const eaten = d => { const t = partsTot(d.parts), k = d.eat ?? 1; return { kcal: t.kcal * k, protein: t.protein * k, carb: t.carb * k, fat: t.fat * k, g: t.g * k, served: t.g }; };
 function drawScan() {
@@ -391,7 +390,7 @@ addEventListener('hashchange', () => { if (location.hash !== '#food' && !scan?.i
 $('f-scanadd').onclick = () => {
   for (const d of scan.items) {
     const t = eaten(d); if (!t.g) continue;
-    put({ kind: 'food', day: today(), meal: F.meal, name: d.name, amount: (d.eat < 1 ? `${round(t.g)} of ${round(t.served)} g` : round(t.g) + ' g') + ' (photo)', kcal: t.kcal, protein: t.protein, carb: t.carb, fat: t.fat, src: 'FCTB 2013, from photo',
+    put({ kind: 'food', day: today(), meal: F.meal, name: d.name, amount: (d.eat < 1 ? `${round(t.g)} of ${round(t.served)} g` : round(t.g) + ' g') + ' (photo)', kcal: t.kcal, protein: t.protein, carb: t.carb, fat: t.fat, src: srcOf(d.parts) + ', from photo',
       parts: d.parts.map(p => ({ code: p.code, g: p.g, ai: p.ai })), eat: d.eat ?? 1, edited: !!scan.edited });
   }
   closeScan(); toast('Added');
@@ -504,6 +503,7 @@ function drawData() {
 import { ITEMS, readiness, RESEARCH as R_RESEARCH } from './readiness.js';
 import { learn, fingerLoad, maxGrade } from './fingers.js';
 import { fixScan, learnPortions, portionFacts, RAW_TO_COOKED } from './portions.js';
+import { buildFoods, searchFoods as findFoods } from './foodsearch.js';
 const CK = {}; let ckEdit = false;
 function drawReady() {
   const t = today(), checks = live('check'), check = checks.find(c => c.day === t);

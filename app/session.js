@@ -30,7 +30,7 @@ export function restFor(g, best) {
 
 const tries = p => p.n || 0;
 // one line of advice for right now: { text, act } or null. cur = the problem you are on; probs = this session's earlier ones
-export function advice({ cur, probs, best, finger, resting }) {
+export function advice({ cur, probs, best, finger, resting, fade = null, mins = 0 }) {
   const n = tries(cur), all = [...probs, cur], usual = best == null ? null : best - 2;
   // falling on grades you nearly always send: the last three finished or tried problems at those grades went unsent
   const late = all.filter(p => tries(p) && usual != null && p.g <= usual).slice(-3);
@@ -38,6 +38,8 @@ export function advice({ cur, probs, best, finger, resting }) {
   if (n >= 6 && !cur.s) return { text: `${n} tries on this one. ${cur.p ? 'Leave it for a fresh day and climb something else.' : 'Keep it as a project and come back to it fresh.'}`, act: cur.p ? 'next' : 'proj' };
   if (finger != null && finger < 50 && cur.h === 'crimp') return { text: 'Your fingers are still tired today. Slopers or jugs would be kinder than crimps.' };
   if (n >= 3 && !cur.s) return { text: 'Change one thing this time: a foot, which way your hip faces, or the order of your hands.' };
+  // measured from when you pressed Start, so allow for the warm-up; said between problems only
+  if (!n && fade && mins >= fade + 15) return { text: 'In your log, sends usually drop off about now. Easy problems or finish here, and keep the hard one for a fresh day.', act: 'end' };
   if (resting) return { text: n === 1 ? 'Let your arms hang while you rest. Where exactly did you come off?' : 'Let your arms hang while you rest.' };
   if (!n) return { text: 'Read it from the ground first: hands, feet, then the hardest move.' };
   return null;
@@ -53,14 +55,16 @@ export function tally(probs) {
 // For each wall or hold type: how often you send, compared with your own usual rate at the same grades, so that
 // "overhangs are your weakness" can't just mean "you try harder problems on overhangs". Small samples are pulled
 // towards zero, and nothing is said below MIN problems.
-const MIN = 6, PULL = 5, CLEAR = .1;
+// SURE: how many standard errors from your usual before Send calls it. At 2.3, made-up logs with no real difference were
+// called wrongly about 1 time in 20, and a real weakness was found in most logs of 8 sessions or more.
+const MIN = 6, PULL = 5, CLEAR = .1, SURE = 2.3;
 export function suits(climbs, from = '') {
   const ps = climbs.filter(c => c.day >= from).flatMap(c => c.probs || []).filter(p => tries(p) && p.g != null);
   const rate = {}; for (const p of ps) { const r = rate[p.g] ||= [0, 0]; r[0] += p.s ? 1 : 0; r[1]++; }
   const of = key => {
     const m = {};
-    for (const p of ps) { const k = p[key]; if (!k) continue; const x = m[k] ||= { k, n: 0, sent: 0, flash: 0, top: -1, d: 0 }; x.n++; if (p.s) { x.sent++; x.top = Math.max(x.top, p.g); if (p.n === 1) x.flash++; } x.d += (p.s ? 1 : 0) - rate[p.g][0] / rate[p.g][1]; }
-    for (const x of Object.values(m)) { x.score = x.d / (x.n + PULL); x.word = x.n < MIN ? 'few' : x.score > CLEAR ? 'strong' : x.score < -CLEAR ? 'weak' : 'even'; }
+    for (const p of ps) { const k = p[key]; if (!k) continue; const x = m[k] ||= { k, n: 0, sent: 0, flash: 0, top: -1, d: 0, v: 0 }; x.n++; if (p.s) { x.sent++; x.top = Math.max(x.top, p.g); if (p.n === 1) x.flash++; } const e = rate[p.g][0] / rate[p.g][1]; x.d += (p.s ? 1 : 0) - e; x.v += e * (1 - e); }
+    for (const x of Object.values(m)) { x.score = x.d / (x.n + PULL); const clear = Math.abs(x.d) >= SURE * Math.sqrt(x.v || 1); x.word = x.n < MIN ? 'few' : clear && x.score > CLEAR ? 'strong' : clear && x.score < -CLEAR ? 'weak' : 'even'; }
     return m;
   };
   const wall = of('w'), hold = of('h'), rank = [...Object.values(wall), ...Object.values(hold)].filter(x => x.n >= MIN).sort((a, b) => a.score - b.score);
@@ -72,7 +76,7 @@ export function suitsLine(s) {
   if (s.strong && s.weak) return `${cap(NAME[s.strong])} suit you. ${cap(NAME[s.weak])} are where you have most to gain.`;
   if (s.weak) return `${cap(NAME[s.weak])} are where you have most to gain.`;
   if (s.strong) return `${cap(NAME[s.strong])} suit you best.`;
-  return 'You climb about equally well on everything you have logged.';
+  return 'No clear difference between walls or holds yet.';
 }
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -97,5 +101,6 @@ export const SESSION_RESEARCH = `<details class="more research"><summary>Why Sen
 <small>McKellar et al. 2023, J Hum Kinet, doi:10.5114/jhk/159652.</small></p>
 <p><b>Read it first.</b> Better climbers looked at problems for longer before starting, and climbers given more time chose better and sent more.
 <small>Medernach et al. 2024, Psychol Sport Exerc, doi:10.1016/j.psychsport.2024.102654 · Medernach et al. 2025, J Sports Sci, doi:10.1080/02640414.2025.2459998.</small></p>
-<p><b>What suits you.</b> Each wall and hold type is compared with your own usual rate at the same grade. Nothing is said before ${MIN} problems, and small numbers are pulled towards average.</p>
+<p><b>What suits you.</b> Each wall and hold type is compared with your own usual rate at the same grade. Nothing is said before ${MIN} problems, and small numbers are pulled towards average. A difference has to be clearly bigger than luck: on made-up logs with no real difference, Send named a weakness about 1 time in 20.</p>
+<p><b>How long you stay good.</b> The same idea by half hours: tries that were sends, against your usual at that grade.</p>
 </details>`;

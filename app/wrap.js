@@ -2,7 +2,7 @@
 // and the line is your best so far. Drawn on the phone; nothing is uploaded and your name is not on it.
 import { body } from './beta.js';
 export const PW = 1080, PH = 1350;
-const INK = { light: ['#f4eee3', '#23201b', '#b4502f', '#4d7758', '#6d6558', '#ddd2c0'], dark: ['#15171a', '#ece5d8', '#e0805f', '#8db596', '#a39c8d', '#30343a'] };
+const INK = { light: ['#f4eee3', '#23201b', '#a94826', '#4d7758', '#6d6558', '#ddd2c0'], dark: ['#15171a', '#ece5d8', '#e0805f', '#8db596', '#a39c8d', '#30343a'] };
 
 export function wrapData(climbs, projs, from, to, len) {
   const cs = climbs.filter(c => c.day >= from && c.day <= to).sort((a, b) => a.day.localeCompare(b.day)), sends = cs.flatMap(c => c.sends || []), grades = Array(len).fill(0); for (const g of sends) grades[g]++;

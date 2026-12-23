@@ -96,22 +96,22 @@ const whenOpts = () => { const t = today(); return [[t, 'Today'], [dayAdd(t, -1)
 const minOpts = [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [150, '2 h 30'], [180, '3 h']];
 
 /* ================= routing ================= */
-const VIEWS = ['home', 'climb', 'wall', 'project', 'hand', 'share', 'hang', 'train', 'food', 'move', 'set', 'plan', 'progress'];
-const TITLES = { home: 'Send', climb: 'Climbing', wall: 'At the wall', project: 'Project', hand: 'Sore finger', share: 'Your picture', hang: 'Fingers', train: 'Off-wall', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
+const VIEWS = ['home', 'climb', 'wall', 'project', 'hand', 'share', 'session', 'hang', 'train', 'food', 'move', 'set', 'plan', 'progress'];
+const TITLES = { home: 'Send', climb: 'Climbing', wall: 'At the wall', project: 'Project', hand: 'Sore finger', share: 'Your picture', session: 'One session', hang: 'Fingers', train: 'Off-wall', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
 let part = null; // the body part tapped on Home
 function route() {
-  const [hv, hid] = location.hash.slice(1).split('/'), v = VIEWS.includes(hv) ? hv : 'home'; route.id = hid ? decodeURIComponent(hid) : null;
+  const [hv, hid] = location.hash.slice(1).split('/'), v = VIEWS.includes(hv) ? hv : 'home'; route.id = null; try { route.id = hid ? decodeURIComponent(hid) : null; } catch { }
   VIEWS.forEach(x => $('v-' + x).hidden = x !== v);
-  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === (v === 'plan' || v === 'progress' || v === 'share' ? 'home' : v === 'hand' ? 'hang' : v === 'wall' || v === 'project' ? 'climb' : v)));
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === (v === 'plan' || v === 'progress' || v === 'share' ? 'home' : v === 'hand' ? 'hang' : v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v)));
   $('title').textContent = TITLES[v]; window.scrollTo(0, 0);
   $('h-date').hidden = v !== 'home'; document.body.dataset.view = v;
   // lines, scores and the wall draw themselves in when a screen opens (CSS does the work; skipped with reduced motion)
   document.body.classList.remove('enter'); void document.body.offsetWidth; document.body.classList.add('enter');
   clearTimeout(route.t); route.t = setTimeout(() => document.body.classList.remove('enter'), 1600);
-  const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' ? 'progress' : v));
+  const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' ? 'progress' : v));
   if ($('toast').classList.contains('act')) $('toast').classList.remove('on', 'act');
   if (part) { part = null; drawYou(); }
-  if (v === 'climb') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare();
+  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -170,7 +170,7 @@ function editSess(patch, day = C.day) {
   const x = sessOf(day);
   put(x ? { ...x, ...patch } : { kind: 'climb', day, type: C.type, min: C.min, rpe: C.rpe, sends: [], hard: null, notes: '', t0: Date.now(), ...patch });
 }
-const cWhen = chips($('c-when'), whenOpts, () => C.day, v => { C.day = v; drawClimb(); });
+const cWhen = chips($('c-when'), () => { const o = whenOpts(); return o.some(([d]) => d === C.day) ? o : [[C.day, fmtD(C.day)], ...o]; }, () => C.day, v => { C.day = v; drawClimb(); });
 const cType = chips($('c-type'), ['Gym bouldering', 'Outdoor bouldering', 'Board', 'Limit bouldering', 'Volume', 'Technique'].map(x => [x, x]), () => sessOf(C.day)?.type || C.type, v => { C.type = v; if (sessOf(C.day)) editSess({ type: v }); });
 const cMin = chips($('c-min'), minOpts, () => sessOf(C.day)?.min ?? C.min, v => { C.min = +v; if (sessOf(C.day)) editSess({ min: +v }); });
 function effort(rangeId, valId, wordId, obj) { const r = $(rangeId); const show = () => { $(valId).textContent = r.value; $(wordId).textContent = EFFORT[r.value]; obj.rpe = +r.value; }; r.oninput = show; show(); return show; }
@@ -212,7 +212,7 @@ function drawClimb() {
 function climbLi(x) {
   const parts = [isWatch(x) ? 'Watch' : '', durTxt(+x.min || 0), x.rpe ? 'effort ' + x.rpe + (x.rpeAuto ? ' (heart rate)' : '') : '', x.hr ? x.hr + ' bpm' : '', x.sends?.length ? x.sends.length + ' sends, best ' + GR[x.hard] : '', x.probs?.length ? tally(x.probs).tries + ' tries' : '', x.notes ? esc(x.notes) : ''].filter(Boolean).join(' · ');
   const extra = (isWatch(x) && !x.rpe ? rateChips(x) : '') + (x.joined?.length ? `<button type="button" class="link" data-split="${esc(x.id)}">Split the watch workout and taps again</button>` : '');
-  return `<li><div><b>${esc(fmtD(x.day))} · ${esc(x.type === 'Climbing (watch)' ? 'Climbing' : x.type)}</b><small>${parts}</small>${extra}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`;
+  return `<li><div><a class="pjl" href="#session/${esc(encodeURIComponent(x.id))}"><b>${esc(fmtD(x.day))} · ${esc(x.type === 'Climbing (watch)' ? 'Climbing' : x.type)}</b><small>${parts}</small></a>${extra}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`;
 }
 $('l-climb').onclick = e => { const b = e.target.closest('[data-split]'); if (!b) return; const w = db.items.find(x => x.id === b.dataset.split); if (w) { splitJoin(w); toast('Split'); } };
 
@@ -280,7 +280,7 @@ $('pj-file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; const id = J.id;
   try {
     const src = await shrink(f, 1280), im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = src; });
-    J.img = src; saveProj({ ratio: round(im.height / im.width, 4) });
+    J.img = src; if (theProj()?.moves?.length) toast('New photo in. Drag any number that no longer sits on its hold'); saveProj({ ratio: round(im.height / im.width, 4) });
     try { await withTimeout(idbDo('readwrite', o => o.put(src, imgKey(id))), 8000); } catch { toast('This phone could not keep the photo. The moves are saved.'); }
     drawProject();
   } catch (er) { toast(er.message || 'Could not read that photo'); }
@@ -330,6 +330,21 @@ $('pj-play').onclick = () => {
 };
 // photos of projects deleted over a month ago are cleared from this phone
 async function sweepPhotos() { try { const keys = await withTimeout(idbDo('readonly', o => o.getAllKeys()), 4000), old = Date.now() - 30 * 864e5; for (const k of keys) if (String(k).startsWith('img:')) { const p = db.items.find(x => imgKey(x.id) === k); if (p?.deleted && p.upd < old) await idbDo('readwrite', o => o.delete(k)); } } catch { } }
+
+/* ================= ONE PAST SESSION (tries.js) ================= */
+function drawSession() {
+  const x = db.items.find(i => i.id === route.id && i.kind === 'climb' && !i.deleted); if (!x) { location.replace('#climb'); return; }
+  const ps = x.probs || [], t = tally(ps), wall = k => WALL_KINDS.find(w => w[0] === k)?.[1].toLowerCase(), hold = k => HOLDS.find(h => h[0] === k)?.[1].toLowerCase(), svg = sessionSvg(ps, GR), move = live('proj');
+  const quick = [...(x.sends || [])]; for (const p of ps) if (p.s) { const i = quick.indexOf(p.g); if (i >= 0) quick.splice(i, 1); }
+  const when = new Date(x.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), drill = DRILLS.find(d => d.id === x.drill);
+  $('s-body').innerHTML = `<div class="say"><p>${esc(when)}</p></div><p class="hint">${[esc(x.type === 'Climbing (watch)' ? 'Climbing' : x.type), x.rpe && `effort ${x.rpe} of 10`, x.hr && x.hr + ' bpm', drill && 'drill: ' + esc(drill.name.toLowerCase())].filter(Boolean).join(' · ')}</p>
+    <div class="nums three"><div><span>Time</span><b>${durTxt(+x.min || 0)}</b></div>${ps.length ? `<div><span>Tries</span><b>${t.tries}</b></div>` : ''}<div><span>Sent</span><b>${x.sends?.length || 0}</b></div>${ps.length ? '' : `<div><span>Best</span><b>${x.sends?.length ? GR[Math.max(...x.sends)] : '–'}</b></div>`}</div>
+    ${svg ? `${svg}<p class="hint ctr">Filled: sent. Open: fell. A line joins tries on the same problem.</p>` : ''}
+    ${ps.length ? `<h2>Problems</h2><ul class="list">${ps.map(p => { const pr = p.p && move.find(m => m.id === p.p); return `<li><div>${pr ? `<a class="pjl" href="#project/${esc(encodeURIComponent(pr.id))}">` : ''}<b>${GR[p.g]}${pr ? ' · ' + esc(pr.name) : ''}</b><small>${[wall(p.w), hold(p.h), p.s ? p.n === 1 && !p.p ? 'first go' : `sent in ${p.n} ${p.n === 1 ? 'try' : 'tries'}` : `${p.n} ${p.n === 1 ? 'try' : 'tries'}, not yet`].filter(Boolean).join(' · ')}</small>${pr ? '</a>' : ''}</div></li>`; }).join('')}</ul>` : ''}
+    ${quick.length ? `<h2>${ps.length ? 'Also sent' : 'Sent'}</h2><p class="prs">${[...new Set(quick)].sort((a, b) => b - a).map(g => { const n = quick.filter(q => q === g).length; return GR[g] + (n > 1 ? ' × ' + n : ''); }).join(', ')}</p>` : ''}
+    ${x.notes ? `<h2>Notes</h2><p class="prs">${esc(x.notes)}</p>` : ''}<button type="button" class="ghost small wide" id="s-edit">Change this session</button>`;
+  $('s-edit').onclick = () => { C.day = x.day; cWhen(); drawClimb(); location.hash = 'climb'; };
+}
 
 /* ================= SORE FINGER (hand.js) ================= */
 const Q = { hand: 'L', sel: null };
@@ -421,7 +436,9 @@ $('c-start').onclick = () => {
   }
   C.day = wallGet().day; cWhen(); location.hash = 'wall';
 };
-function drawStart() { const s = wallGet(), on = s && Date.now() - s.last < STALE; $('c-start-t').textContent = on ? 'Back to your session' : 'Start a session'; $('c-start-s').textContent = on ? `Started ${hm(s.t0)}` : 'Warm-up, rest timer and tries, one tap at a time'; }
+function drawStart() { drawQuick(); const s = wallGet(), on = s && Date.now() - s.last < STALE; $('c-start-t').textContent = on ? 'Back to your session' : 'Start a session'; $('c-start-s').textContent = on ? `Started ${hm(s.t0)}` : 'Warm-up, rest timer and tries, one tap at a time'; }
+// Home's climb button goes straight back to a running session
+function drawQuick() { const s = wallGet(), on = s && Date.now() - s.last < STALE, b = $('h-quick').children[0]; b.dataset.go = on ? 'wall' : 'climb'; b.lastChild.textContent = on ? 'Back to session' : 'Log a climb'; }
 function openWall() {
   closeStale(); W.s = wallGet(); if (!W.s) { location.replace('#climb'); return; }
   navigator.wakeLock?.request('screen').then(w => { if (W.s && !$('v-wall').hidden) { W.wake?.release?.().catch(() => { }); W.wake = w; } else w.release(); }).catch(() => { });
@@ -444,7 +461,8 @@ function drawWall() {
     $('wl-g').textContent = GR[c.g]; $('wl-tries').textContent = p ? `${p.name}, ${c.n ? `${c.n} ${c.n === 1 ? 'try' : 'tries'} today` : 'no tries yet today'}` : c.n ? `${c.n} ${c.n === 1 ? 'try' : 'tries'}` : 'first try';
     document.querySelectorAll('[data-wg]').forEach(b => b.disabled = !!c.p || (b.dataset.wg < 0 ? c.g <= 0 : c.g >= GR.length - 1));
     const row = (el, opts, k) => $(el).innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${c[k] === v}">${l}</button>`).join('');
-    row('wl-w', WALL_KINDS, 'w'); row('wl-h', HOLDS, 'h');
+    const mv = p?.moves?.length || 0; $('wl-far').hidden = !mv || !c.n; if (mv) $('wl-far').innerHTML = `<p class="lab">How far on that try?</p><div class="chips wrap">${p.moves.map((_, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${c.hp === i + 1}">${i + 1}</button>`).join('')}</div>`;
+    row('wl-w', WALL_KINDS, 'w'); row('wl-h', HOLDS, 'h'); $('wl-w').hidden = !!(p && p.w); $('wl-h').hidden = !!(p && p.h);   // a project already knows its wall and holds
     const pr = openProj(); $('wl-p').hidden = !pr.length; $('wl-p').innerHTML = pr.map(x => `<button type="button" data-v="${esc(x.id)}" aria-pressed="${c.p === x.id}">${esc(x.name)}, ${GR[x.grade]}</button>`).join('');
     $('wl-sent').textContent = c.n || p ? 'Sent' : 'Flashed'; $('wl-next').hidden = !c.n;
     const t = tally(done);
@@ -452,6 +470,8 @@ function drawWall() {
     wallFrame();
   } else drawWallDone();
 }
+// your own usual fading point, worked out once per session
+const wallFade = () => W.fade?.d === W.s.day ? W.fade.v : (W.fade = { d: W.s.day, v: stamina(live('climb').filter(c => c.day < W.s.day && c.day >= dayAdd(W.s.day, -180))).fade }).v;
 function wallFrame() {
   const s = W.s; if (!s) return;
   if (s.phase === 'warm') { const el = $('wl-wn'); if (el && s.wEnd) { const left = Math.ceil((s.wEnd - Date.now()) / 1000); el.textContent = left > 0 ? mmss(left) : 'Done'; if (left <= 0 && W.said !== s.wEnd) { W.said = s.wEnd; if (left > -3) cue('Done'); } } return; }
@@ -461,7 +481,7 @@ function wallFrame() {
   $('wl-ring').style.strokeDashoffset = r ? 1 - Math.min(1, el / r.sec) : 1; $('wl-ph').closest('.wrest-row').classList.toggle('rested', !!ready);
   $('wl-ph').textContent = !r ? 'Ready when you are' : ready ? 'Rested' : 'Rest';
   if (ready && W.said !== r.at) { W.said = r.at; if (el - r.sec < 3) cue('Ready'); }
-  const a = advice({ cur: s.cur, probs: wallProbs(), best: s.best, finger: R?.finger.score, resting }), key = JSON.stringify(a);
+  const a = advice({ cur: s.cur, probs: wallProbs(), best: s.best, finger: R?.finger.score, resting, fade: wallFade(), mins: (Date.now() - s.t0) / 6e4 }), key = JSON.stringify(a);
   if (wallFrame.k !== key) { wallFrame.k = key; $('wl-tip').textContent = a?.text || ''; const b = $('wl-act'); b.hidden = !a?.act; b.dataset.act = a?.act || ''; b.textContent = { end: 'Finish session', proj: 'Make it a project', next: 'Climb something else' }[a?.act] || ''; }
 }
 $('wl-warm').onclick = e => {
@@ -481,7 +501,7 @@ $('v-wall').addEventListener('click', e => {
 });
 // write the problem you are on into the day's session; a send is added to the sends list too
 function wallWrite(c, sent = false) {
-  const x = sessOf(W.s.day), probs = [...(x?.probs || [])], i = probs.findIndex(p => p.id === c.id); if (i >= 0) probs[i] = { ...c }; else probs.push({ ...c });
+  const x = sessOf(W.s.day), probs = [...(x?.probs || [])], i = probs.findIndex(p => p.id === c.id); const { hp, ...rec } = c; if (i >= 0) probs[i] = rec; else probs.push(rec);
   const sends = sent ? [...(x?.sends || []), c.g] : x?.sends || [];
   const TYPE = { hard: 'Limit bouldering', volume: 'Volume', technique: 'Technique' };
   editSess({ probs, sends, hard: sends.length ? Math.max(...sends) : null, ...(x ? {} : { t0: W.s.t0, min: 90, type: TYPE[W.s.kind] || 'Gym bouldering', rpe: null }) }, W.s.day);
@@ -489,8 +509,8 @@ function wallWrite(c, sent = false) {
 function wallTry(sent) {
   const s = W.s, before = JSON.stringify(s), p = s.cur.p && db.items.find(x => x.id === s.cur.p); wallTap();
   const put1 = () => {
-    s.cur = { ...s.cur, n: s.cur.n + 1, s: +sent }; wallWrite(s.cur, sent);
-    if (p) put({ ...p, tries: addTry(p, 1, s.day), ...(sent ? { sent: s.day } : {}) });
+    s.cur = { ...s.cur, n: s.cur.n + 1, s: +sent, hp: null, t: [...(s.cur.t || []), Math.round(Date.now() / 1000)] }; wallWrite(s.cur, sent);
+    if (p) put({ ...p, tries: addTry(p, 1, s.day), ...(sent ? { sent: s.day, ...(p.moves?.length ? { highs: [...(p.highs || []), { d: s.day, m: p.moves.length }] } : {}) } : {}) });
     s.rest = { at: Date.now(), sec: restFor(s.cur.g, s.best) };
     if (sent) s.cur = newProb(s.cur.g, s.cur.w);
   };
@@ -498,6 +518,9 @@ function wallTry(sent) {
   undoable(sent ? `${name} ${flash ? 'first go' : 'sent'}!` : `Try ${s.cur.n + 1} on ${name}`, put1, () => { W.s = JSON.parse(before); wallSet(); drawWall(); });
   wallSet(); drawWall();
 }
+// the high point of the try you just did: tapping another number corrects it, a new try starts a new one
+$('wl-far').onclick = e => { const b = e.target.closest('button'), s = W.s, p = b && db.items.find(x => x.id === s.cur.p); if (!p) return; wallTap(); const m = +b.dataset.v, hs = [...(p.highs || [])]; if (s.cur.hp) { const i = hs.findLastIndex(h => h.d === s.day && h.m === s.cur.hp); if (i >= 0) hs.splice(i, 1); }
+  const off = s.cur.hp === m; s.cur.hp = off ? null : m; put({ ...p, highs: off ? hs : [...hs, { d: s.day, m }] }); wallSet(); drawWall(); };
 $('wl-fell').onclick = () => wallTry(false);
 $('wl-sent').onclick = e => { puff(e.currentTarget); wallTry(true); };
 $('wl-next').onclick = () => { wallTap(); W.s.cur = newProb(W.s.cur.g, W.s.cur.w); wallSet(); drawWall(); };
@@ -524,6 +547,7 @@ $('wl-done').onclick = e => {
   if (e.target.closest('#wl-close')) { W.s = null; wallSet(); location.hash = 'home'; }
 };
 $('wl-research').innerHTML = SESSION_RESEARCH;
+$('pr-focus').onclick = e => { const g = e.target.closest('[data-focus]')?.dataset.focus; if (g === 'wall!') { closeStale(); $('c-start').click(); } else if (g) location.hash = g; };
 
 /* ================= HANG timer ================= */
 const H = { on: 10, off: 180, reps: 1, sets: 5, setRest: 180 };
@@ -972,7 +996,8 @@ function drawData() {
 /* ================= READINESS ================= */
 import { ITEMS, readiness, RESEARCH as R_RESEARCH } from './readiness.js';
 import { learn, fingerLoad, maxGrade } from './fingers.js';
-import { hangPct, maxHangLoad, loadLine, readTest, HANG_RESEARCH } from './hangs.js';
+import { focusList, focusHtml } from './focus.js';
+import { hangGap, hangPct, maxHangLoad, loadLine, readTest, HANG_RESEARCH } from './hangs.js';
 import { stateOf, wallSvg, headline, healing, partText, readouts } from './home.js';
 import { planWeek, dayText, weekSvg, usualCount, PLAN_RESEARCH } from './plan.js';
 import { pyramid, pyramidHtml, weekCounts, weeksSvg, story } from './progress.js';
@@ -981,6 +1006,7 @@ import { LIMBS, limbName, limbsAt, startAt, nextLimb, heightFor, figure, between
 import { FINGERS, LEVELS, spotName, handSvg, openSpots, worstNow, handAdvice, trailSvg, HAND_RESEARCH } from './hand.js';
 import { DRILLS, pickDrill } from './drills.js';
 import { PW, PH, wrapData, drawWrap } from './wrap.js';
+import { sessionSvg, stamina, staminaLine, staminaHtml } from './tries.js';
 import { fixScan, learnPortions, portionFacts, RAW_TO_COOKED } from './portions.js';
 import { buildFoods, searchFoods as findFoods } from './foodsearch.js';
 const CK = {}; let ckEdit = false, R = null; // R: today's readiness, null until you check in
@@ -1031,6 +1057,10 @@ function drawProgress() {
   const w = weekCounts(new Set(climbs.map(c => c.day)), t, dayAdd), n = planN();
   $('pr-weeks').innerHTML = climbs.length ? weeksSvg(w, n, fmtD) + `<p class="hint">The dotted line is your aim, ${n} a week.</p>` : '<p class="hint">Your climbing days will show here.</p>';
   const T2 = live('hang').filter(x => x.hand === 'Two hands' && x.bw).sort((a, b) => a.day.localeCompare(b.day)), last = T2.at(-1), first = last && T2.find(x => x !== last && ['edge', 'grip', 'time'].every(k => x[k] === last[k]));
+  { const st0 = stamina(climbs.filter(c => c.day > dayAdd(t, -180))), sore = openSpots(niggles()).sort((a, b) => b.log.at(-1).v - a.log.at(-1).v)[0], mv = lastMove(), best = maxGrade(climbs, t, dayAdd);
+    $('pr-focus').innerHTML = focusHtml(focusList({ GR, best, sore: sore && { name: esc(spotName(sore, true).toLowerCase()), why: handAdvice(sore, t)[0] + '.' }, suits: suits(climbs, dayAdd(t, -84)), fade: st0.fade, gap: hangGap(live('hang'), best, t), move: mv && mv.day > dayAdd(t, -90) ? mv : null })); }
+  $('pr-timed').hidden = !climbs.some(c => c.probs?.length); $('pr-share').hidden = !climbs.some(c => c.sends?.length);   // nothing to show yet: 'Work on next' says how to start
+  { const st = stamina(climbs.filter(c => c.day > dayAdd(t, -180))); $('pr-stam').innerHTML = `<p class="prs">${staminaLine(st)}</p>${staminaHtml(st)}`; }
   $('pr-hang').innerHTML = last ? `<p>${round(pct(last))}% of bodyweight on ${last.edge} mm, ${esc(fmtD(last.day))}.${first ? ` It was ${round(pct(first))}% on ${esc(fmtD(first.day))}.` : ''}</p><button type="button" class="link" data-go="hang">Open Fingers</button>` : '<p class="hint">No strength test yet. Fingers has one, about 10 minutes.</p>';
 }
 

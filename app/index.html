@@ -108,25 +108,28 @@
 <!-- HANG -->
 <section id="v-hang" hidden>
  <a class="hg-ready" id="hg-ready" href="#home"></a>
- <div class="field"><div class="chips fit" id="h-proto"></div></div>
+ <div class="field"><div class="chips wrap" id="h-proto"></div></div>
  <div class="timer" id="tm">
   <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" class="track"/><circle cx="100" cy="100" r="88" class="prog" id="tm-ring" pathLength="1"/></svg>
   <div class="face"><div id="tm-ph">Hang timer</div><div class="count" id="tm-n">10</div><div id="tm-info"></div></div>
  </div>
  <div class="tbtns"><button class="pri" id="tm-go">Start</button><button class="ghost" id="tm-stop">Reset</button></div>
+ <p class="hint ctr" id="h-dose"></p>
  <p class="hint ctr">Warm up first. Stop at any sharp finger pain.</p>
  <details class="more"><summary>Change times and sets</summary>
   <div class="steps" id="h-steps"></div>
  </details>
  <details class="more"><summary>Strength test and progress</summary>
-  <p class="hint">Hang 10 s on the same edge and grip, with the most weight you can hold.</p>
+  <p class="hint">Warm up, then find the most weight you can hold for 7 s. Add up to 5 kg at a time, with 2 min rest. Use the same edge and grip each time, on a fresh day, about every 8 weeks.</p>
   <div class="field"><span class="lab">Edge</span><div class="chips" id="g-edge"></div></div>
   <div class="field"><span class="lab">Grip</span><div class="chips" id="g-grip"></div></div>
   <div class="field"><span class="lab">Hands</span><div class="chips" id="g-hand"></div></div>
   <div class="steps" id="g-steps"></div>
   <p class="result" id="g-pct"></p>
   <button class="save" id="g-save">Save test</button>
+  <ul class="read" id="g-read"></ul>
   <div class="card chartcard"><svg id="g-chart" class="chart" height="170" role="img" aria-label="Finger strength over time"></svg><p class="hint" id="g-cap"></p></div>
+  <div id="g-research"></div>
  </details>
  <details class="more"><summary>History</summary>
   <ul class="list" id="l-hang"></ul>

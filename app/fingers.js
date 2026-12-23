@@ -12,7 +12,9 @@ const TYPE_W = { 'Board': 1.3, 'Limit bouldering': 1.3, 'Outdoor bouldering': 1.
 const ASSUMED_RPE = 5;               // unrated climbs still count, as a moderate session, until you rate them
 
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
-const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
+// calendar days from a to b. Each date is worked out once and remembered: learning compares hundreds of thousands of pairs.
+const dayNo = new Map(), num = s => { let n = dayNo.get(s); if (n === undefined) dayNo.set(s, n = Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5); return n; };
+export const daysBetween = (a, b) => num(b) - num(a);
 const quant = (a, q) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
 
 // your best grade in the last 90 days (index into V-grades), from logged sends

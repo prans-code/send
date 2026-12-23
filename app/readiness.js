@@ -13,9 +13,8 @@ export const ITEMS = [
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 
-import { fingerLoad, fatigueOn, maxGrade, DEFAULT_HALF, DEFAULT_REF } from './fingers.js';
+import { daysBetween, fingerLoad, fatigueOn, maxGrade, DEFAULT_HALF, DEFAULT_REF } from './fingers.js';
 const BODY = ['sleep', 'energy', 'sore', 'mood'];
-const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
 
 // checks: daily check-ins; sessions: rated climb/train/act/hangboard records (for whole-body load);
 // climbs: all climbs (rated or not); fingerRecs: hang tests, hangboard sessions, pulling sessions; learned: from learn()

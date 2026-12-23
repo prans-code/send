@@ -49,13 +49,22 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - Main risk: "good" depends on the wall, the problem and the climber's height, so labels have to be per move and per style, not per photo.
    - A realistic first step: compare your tries with stronger climbers on the same problem. Move already does this.
 6. **Ideas from other apps** (compared 22 December 2026):
-   - A free weekly training plan that places hard finger days only when the Finger score allows. Crimpd and Lattice charge for plans, and theirs don't use readiness.
+   - ~~A free weekly training plan that places hard finger days only when the Finger score allows.~~ **Built 23 December 2026** (app/plan.js). Days a week: Auto from the log, or set by hand. Not tested on iPhone.
    - ~~Max-hang result compared with published norms for your grade, with a cited source.~~ **Done 23 December 2026** (app/hangs.js), with the weight to use for max hangs and an Easy hangs timer. Not tested on iPhone.
    - Optional Tindeq Progressor force sensor (about £165), so Send could measure real finger force. Its Bluetooth protocol is public.
    - Skip: route databases and social features.
 7. **Kaggle holds dataset** (alirezachahardoli/object-detection-climbing-holds): about 192 MB of hold photos labelled for detection, from May 2024. The licence is unstated, so it can't be used in Send as things stand. Downloading it probably needs your Kaggle sign-in. It could later help Move tell when a hand or foot is on a hold. It can't tell good climbing from bad.
 8. **"Best of the best" reference library.** Use freely licensed elite videos (Commons has IFSC competition clips) as reference climbers. They need a fixed camera first: see item 1.
 9. **Body-weight check of the food log.** If logged intake and your weight trend disagree for 2–3 weeks, adjust.
+
+## Built 23 December 2026, not tested on iPhone
+- Your week (app/plan.js) and Progress (app/progress.js), both opened from Home.
+- Projects on Climb: tries counted per day, a send joins the day's session.
+- Undo after a delete, a send, a try or a repeated meal.
+- Hang timer: real pause, skip, and stopping early keeps the hangs done.
+- Food: log for earlier days, tap an entry to change the amount, protein over 7 days.
+- Off-wall fills in the last session; the check-in finishes after the fifth answer.
+- Fixed: after midnight an open app logged under the day before; an "easy day" with tired fingers still said to climb.
 
 ## Waiting on a test on your iPhone
 - Move v2: the review player, annotated video and climb check, on your own climbs.

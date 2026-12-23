@@ -6,7 +6,8 @@ A free, phone-first training app for boulderers. It lives on your Home Screen, w
 
 - **Readiness**: a 5-tap morning check-in gives two scores. **Climb** uses sleep, energy, muscles, mind and recent load. **Fingers** uses how your fingers feel minus the finger fatigue left by every climbing and hangboard session; this fatigue is weighted by session type, effort and how close you climbed to your best, and it fades over time. The two plans agree with each other (for example, no max hangs within about 48 h of limit or board climbing).
 - **Learns you**: after 14 check-ins, Send starts fitting your own finger recovery rate and sensitivity to load, what a big session is for you, your usual week, and whether higher scores go with better sending. Your data's weight grows slowly; the app shows what it has learned and how sure it is.
-- **Climb log**: sessions, sends by grade, effort, and your hardest grade over 30 days.
+- **Your week**: a 7-day plan that places hard days where your finger recovery allows and is redone each time you log. **Progress** shows sends by grade and climbing days a week.
+- **Climb log**: projects with counted tries, sessions, sends by grade, effort, and your hardest grade over 30 days.
 - **Fingers**: hangboard timer with sound cues (finished sessions are saved and count towards finger load), max-hang tests and a strength chart as % of bodyweight.
 - **Train**: off-wall sessions, plus workouts imported from Apple Health. Effort comes from heart rate where possible, and watch-tracked climbing goes to the Climb log.
 - **Food**: macros from the Food Composition Table for Bangladesh (2013). You can photograph a meal: an AI picks the dishes and portions, and Send works out the numbers from the table. It remembers your usual servings, stops raw rice or lentils being counted as cooked, limits oil per meal, lets you say how much you ate, and learns which foods the photo over- or underestimates for you.

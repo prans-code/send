@@ -28,5 +28,7 @@
   - app/session.js: guided session. Live state in localStorage 'send.wall'; tries saved on the climb record as probs [{id, g, w, h, n, s, p}] (grade index, wall, hold, tries, sent, project id). Join/split carry probs. Closes itself after 4 h without a tap. suits() compares each style with the user's own rate at the same grade (min 6 problems, shrunk).
   - app/beta.js: project moves [{x, y, l}] in units of photo width 1000, highs [{d, m}], crux. The photo is only in this phone's IndexedDB ('img:' + id), never synced or in backups. The climber drawing is a pose search, not physics.
   - app/hand.js: kind 'niggle' {hand, f, s, log [{d, v 0-3}], end}. withSore() in app.js caps today's finger answer for 3 days after a sore/sharp note; the stored check-in is left as it was.
+  - app/tries.js: probs[].t = clock time of each try (epoch s); timeline, stamina by 30 min; view #session/ID. app/focus.js: 'Work on next' on Progress, one item, injury first.
+  - Learned statements must beat luck: suits() needs 2.3 SE, stamina() 2.5 SE, learn() r > max(.2, 2.1/sqrt n). Simulated false calls about 5% or less; keep it so when changing them.
   - app/drills.js (coaching practice, no trials) and app/wrap.js (canvas picture). Voice = db.me.voice, off by default.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

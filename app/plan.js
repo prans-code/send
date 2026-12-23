@@ -146,5 +146,7 @@ export const PLAN_RESEARCH = `<details class="more research"><summary>Why these 
 <small>Saeterbakken et al. 2024, Front Physiol, doi:10.3389/fphys.2024.1461820.</small></p>
 <p><b>Rest between.</b> After a bouldering competition grip strength was back within 24 h, but climbers only felt ready again after 60 h.
 <small>Gáspari et al. 2024, Front Sports Act Living, doi:10.3389/fspor.2024.1251047.</small></p>
+<p><b>Off-wall days.</b> Among 488 climbers seen for a finger injury at two clinics, those who also did strength training had an inflamed finger joint less often. It is a link, not proof that the training protected them.
+<small>Schöffl et al. 2026, Front Sports Act Living, doi:10.3389/fspor.2026.1994765.</small></p>
 <p><b>Send's own choices.</b> The number of hard, easy and off-wall days, and the order. No study has tested a weekly plan for boulderers, so if it feels like too much, take the day off: it plans around you.</p>
 </details>`;

@@ -73,6 +73,10 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - ~~Sore finger (app/hand.js): tap the spot, daily level, cautious advice. A sore or sharp spot overrides a rosier check-in on every screen.~~
 - ~~Drills (app/drills.js) and an optional voice for the timers.~~
 - ~~Your picture (app/wrap.js): 30 days, 3 months or a year on one page to share.~~
+- ~~One session, try by try (tap a day on Climb), and your high point noted during a session (app/tries.js).~~
+- ~~How long you stay good, on Progress: tries that were sends, by half hour, against your usual.~~
+- ~~Work on next (app/focus.js): one thing to work on, picked from everything Send has worked out.~~
+- ~~Fewer false alarms: "What suits you", "How long you stay good" and "What Send has learned" now need a difference bigger than luck (checked on made-up logs).~~
 - Next, once you have tried it: film one or two climbs with a still phone so Move can be tuned (item 2).
 - To decide: body weight against the food log (item 9); an easier week every few weeks.
 

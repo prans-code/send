@@ -62,6 +62,12 @@ export function readTest(tests, { best, goal, today }) {
   return out;
 }
 
+// points of bodyweight your newest comparable test is under the average for your best grade; null if there is nothing to compare or you are near it
+export function hangGap(tests, best, today) {
+  const t = newest(tests.filter(x => usable(x) && x.edge === 20 && x.day <= today && days(x.day, today) <= KEEP_DAYS))[0], now = averageAt(best); if (!t || !now) return null;
+  const d = hangPct(t) - now[0]; return d < -BAND ? d : null;
+}
+
 export const HANG_RESEARCH = `<details class="more research"><summary>Where these numbers come from</summary>
 <p><b>Averages.</b> Lattice Training's published averages for a two-hand max hang on a 20 mm edge at V3, V6 and V11, women to men. Send draws a straight line for the grades between. About half of climbers at any grade hang less, and in Lattice's own study finger strength explained only part of climbing ability, so read it as a hint, not a verdict. "About average" (within ${BAND} points) is Send's own band.
 <small>latticetraining.com/my-fingers, read 23 December 2026 · Torr et al. 2022, J Strength Cond Res, doi:10.1519/JSC.0000000000003548.</small></p>

@@ -73,7 +73,9 @@ export function learn({ checks, loads, climbs, scores, today, dayAdd }) {
       const f = fit(xs, ys); if (!best || f.r > best.r) best = { h, ...f };
     }
     const w = past.length / (past.length + 21); L.weight = w;
-    if (best && best.r > .2) {
+    // a link has to beat luck, and with few check-ins luck looks strong: on made-up logs with no link at all, a flat 0.2 was
+    // passed 31% of the time after 14 check-ins; this rule is passed about 3% of the time
+    if (best && best.r > Math.max(.2, 2.1 / Math.sqrt(past.length))) {
       L.half = Math.round(DEFAULT_HALF * (1 - w) + best.h * w);
       // default: a full big session the evening before costs about 0.9 of a feel step (30 score points / 20 per step x 0.5 left, about 0.75)
       L.sens = Math.max(.5, Math.min(1.8, (1 - w) + w * (best.slope / .75)));
@@ -98,7 +100,9 @@ export function learn({ checks, loads, climbs, scores, today, dayAdd }) {
     const hi = s.filter(x => x.sc.climb >= 70), lo = s.filter(x => x.sc.climb < 70);
     if (hi.length >= 4 && lo.length >= 4) {
       const top = a => a.filter(x => x.c.hard >= best - 1).length / a.length;
-      L.facts.push([`On days you score 70+, ${Math.round(top(hi) * 100)}% of sessions reach your top grades, vs ${Math.round(top(lo) * 100)}% on lower days`, `${s.length} sessions`, Math.min(1, s.length / 20)]);
+      const a = top(hi), b = top(lo), m = (a * hi.length + b * lo.length) / s.length, se = Math.sqrt(m * (1 - m) * (1 / hi.length + 1 / lo.length));
+      if (Math.abs(a - b) < 1.64 * se || !se) L.facts.push(['No clear link yet between your score and reaching your top grades', `${s.length} sessions`, Math.min(1, s.length / 20)]);
+      else L.facts.push([`On days you score 70+, ${Math.round(top(hi) * 100)}% of sessions reach your top grades, vs ${Math.round(top(lo) * 100)}% on lower days`, `${s.length} sessions`, Math.min(1, s.length / 20)]);
     }
   }
   return L;

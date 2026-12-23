@@ -105,16 +105,18 @@
 <section id="v-progress" hidden>
  <div class="say" id="pr-say"></div>
  <ul class="read" id="pr-facts"></ul>
+ <div id="pr-focus"></div>
  <div class="hrow"><h2>Sends by grade</h2><div class="chips" id="pr-span"></div></div>
  <div id="pr-pyr"></div>
- <h2>What suits you</h2><p class="prs" id="pr-suit"></p><div id="pr-cave"></div><div id="pr-holds"></div>
+ <div id="pr-timed" hidden><h2>What suits you</h2><p class="prs" id="pr-suit"></p><div id="pr-cave"></div><div id="pr-holds"></div>
+ <h2>How long you stay good</h2><div id="pr-stam"></div></div>
  <h2>Climbing days a week</h2><div id="pr-weeks"></div>
  <h2>Training load, last two weeks</h2>
  <svg id="h-chart" class="chart" height="120" role="img" aria-label="Daily training load, last 14 days"></svg>
  <p class="hint" id="h-load"></p>
  <p class="hint"><i class="dot hot"></i> more than 1.5× your recent average. A guide only: no load number predicts injury.</p>
  <h2>Finger strength</h2><div id="pr-hang"></div>
- <a class="rowlink" href="#share"><span>A picture to keep</span><small>your climbing on one page</small></a>
+ <a class="rowlink" id="pr-share" href="#share"><span>A picture to keep</span><small>your climbing on one page</small></a>
 </section>
 
 <!-- AT THE WALL: guided session -->
@@ -131,6 +133,7 @@
    <div class="chips fit" id="wl-h" aria-label="Main holds"></div>
    <div class="chips" id="wl-p" aria-label="Project"></div>
    <div class="wbtns"><button type="button" class="ghost" id="wl-fell">Fell</button><button type="button" class="pri" id="wl-sent">Sent</button></div>
+   <div id="wl-far" hidden></div>
    <button type="button" class="link ctrl" id="wl-next" hidden>Move on to another problem</button>
   </div>
   <div class="wdrill" id="wl-drill" hidden></div>
@@ -140,6 +143,12 @@
  </div>
  <div id="wl-done" hidden></div>
  <div id="wl-research"></div>
+</section>
+
+<!-- ONE PAST SESSION -->
+<section id="v-session" hidden>
+ <a class="link back" href="#climb">‹ All climbing</a>
+ <div id="s-body"></div>
 </section>
 
 <!-- SORE FINGER -->
@@ -349,8 +358,8 @@
    <p class="hint">Angles come from one camera, so treat them as a guide. "Your usual" is the average of your last 10 saved tries.</p></details>
  </div>
  <h2>Saved</h2><ul class="list" id="l-move"></ul>
- <h2>Drills for easy days</h2><p class="hint">From climbing coaches. No study has tested them one by one.</p><ul class="wlist drills" id="m-drills"></ul>
- <p class="hint"><small>Collected from <a href="https://www.99boulders.com/?p=170" rel="noopener" target="_blank">Alex Beale, 99Boulders, 26 October 2020</a>, in Send’s own words.</small></p>
+ <details class="more" id="m-dr"><summary>Drills for easy days</summary><p class="hint">From climbing coaches. No study has tested them one by one.</p><ul class="wlist drills" id="m-drills"></ul>
+ <p class="hint">Collected from <a href="https://www.99boulders.com/?p=170" rel="noopener" target="_blank">Alex Beale, 99Boulders, 26 October 2020</a>, in Send’s own words.</p></details>
 </section>
 
 <!-- SETTINGS -->

@@ -2,18 +2,19 @@
 // App files: try the network for up to 3 s (so updates arrive), otherwise use the saved copy.
 // Fonts and the sign-in library: saved copy first. Supabase data and the AI never go through here.
 const C = 'send-v12';
+const L = 'send-libs-1';   // fonts, sign-in library and body tracker (up to 26 MB): kept when the app updates
 const SHELL = ['/', '/style.css', '/app.js', '/home.js', '/config.js', '/sync.js', '/readiness.js', '/fingers.js', '/portions.js', '/foodsearch.js', '/data/usda.json', '/coach.js', '/health.js', '/manifest.webmanifest',
   '/icon.svg', '/icon-180.png', '/icon-192.png', '/data/fctb.json'];
 const LIBS = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|storage\.googleapis\.com\/mediapipe-models)\//;
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).catch(() => { })); self.skipWaiting(); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C && x !== L).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (LIBS.test(r.url)) {
-    e.respondWith(caches.match(r).then(hit => hit || fetch(r).then(res => { if (res.ok || res.type === 'opaque') { const cp = res.clone(); caches.open(C).then(c => c.put(r, cp)); } return res; })));
+    e.respondWith(caches.match(r).then(hit => hit || fetch(r).then(res => { if (res.ok || res.type === 'opaque') { const cp = res.clone(); caches.open(L).then(c => c.put(r, cp)); } return res; })));
     return;
   }
   if (u.origin !== location.origin || u.pathname.startsWith('/api/')) return;

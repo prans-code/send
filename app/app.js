@@ -103,6 +103,7 @@ $('gear').onclick = () => location.hash = 'set';
 // A climbing workout from the watch (Apple Health) and the problems you tapped are joined into one session:
 // the manual record keeps its own id and is hidden (deleted: true, joinedTo: watch id), and its sends are copied
 // onto the watch record with a note in 'joined', so Split can undo it. Load is then counted once, with the watch's minutes.
+// After a Split, 'apart' on the manual record lists that watch id, so the next paste does not join them again (the Join button still can).
 const C = { day: today(), type: 'Gym bouldering', min: 90, rpe: 6 };
 const isWatch = x => x.src === 'Apple Health';
 const startOf = x => x.start || /^health-(\d{4}-\d\d-\d\dT\d\d:\d\d)/.exec(x.id || '')?.[1] || null;
@@ -115,25 +116,35 @@ function sessOf(d) {
 function joinable(w) {
   const s = startOf(w); if (!s) return [];
   const a = new Date(s).getTime(), b = a + (+w.min || 0) * 6e4;
-  return live('climb').filter(m => !isWatch(m) && m.day === w.day && m.t0 && m.t0 >= a - 18e5 && m.t0 <= b + 18e5);
+  return live('climb').filter(m => !isWatch(m) && m.day === w.day && !(m.apart || []).includes(w.id) && m.t0 && m.t0 >= a - 18e5 && m.t0 <= b + 18e5);
 }
 function joinInto(w, m) {
   if ((w.joined || []).some(j => j.id === m.id)) return;
   const sends = [...(w.sends || []), ...(m.sends || [])];
-  put({ ...m, deleted: true, joinedTo: w.id });
+  put({ ...m, deleted: true, joinedTo: w.id, apart: (m.apart || []).filter(id => id !== w.id) });
   put({ ...w, wType: w.wType || w.type, type: m.type || w.type, sends, hard: sends.length ? Math.max(...sends) : null, rpe: w.rpe ?? m.rpe ?? null,
     notes: [w.notes, m.notes].filter(Boolean).join(' · '), joined: [...(w.joined || []), { id: m.id, sends: m.sends || [], notes: m.notes || '' }] });
 }
-function splitJoin(w) {
+// Undo the joining. Each manual record gets back those of its sends that are still on the session (not ones you took off since).
+// deleting: the watch workout is about to go, so whatever was added after joining moves to the manual record too.
+function splitJoin(w, deleting = false) {
   let sends = [...(w.sends || [])], notes = w.notes || '';
+  const back = [];
   for (const j of w.joined || []) {
-    for (const g of j.sends) { const i = sends.lastIndexOf(g); if (i >= 0) sends.splice(i, 1); }
+    const mine = [];
+    for (const g of j.sends) { const i = sends.lastIndexOf(g); if (i >= 0) mine.push(...sends.splice(i, 1)); }
     if (j.notes) notes = notes.replace(j.notes, '').replace(/^ · | · $/g, '').replace(' ·  · ', ' · ');
-    const m = db.items.find(x => x.id === j.id); if (m) put({ ...m, deleted: false, joinedTo: null });
+    const m = db.items.find(x => x.id === j.id); if (m) back.push({ ...m, sends: mine, deleted: false, joinedTo: null, apart: deleting ? m.apart || [] : [...(m.apart || []), w.id] });
   }
+  if (deleting && back.length) {
+    const m = back[0]; m.sends.push(...sends); m.notes = [m.notes, notes].filter(Boolean).join(' · '); m.type = w.type; m.rpe = w.rpe ?? m.rpe;
+    sends = []; notes = '';
+  }
+  for (const m of back) put({ ...m, hard: m.sends.length ? Math.max(...m.sends) : null });
   put({ ...w, type: w.wType || w.type, sends, hard: sends.length ? Math.max(...sends) : null, notes, joined: [] });
 }
-function autoJoin() { for (const w of live('climb').filter(isWatch)) for (const m of joinable(w)) joinInto(w, m); }
+// look the watch record up again each time: joining replaces it, and an old copy would drop the sends joined just before
+function autoJoin() { for (const { id } of live('climb').filter(isWatch)) for (const m of joinable(db.items.find(x => x.id === id))) joinInto(db.items.find(x => x.id === id), m); }
 function editSess(patch) {
   const x = sessOf(C.day);
   put(x ? { ...x, ...patch } : { kind: 'climb', day: C.day, type: C.type, min: C.min, rpe: C.rpe, sends: [], hard: null, notes: '', t0: Date.now(), ...patch });
@@ -759,7 +770,10 @@ new ResizeObserver(() => drawDays.last && drawDays(...drawDays.last)).observe($(
 const loadOf = x => (+x.min || 0) * (+x.rpe || 0);
 const XI = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg>';
 function li(x, main, sub) { return `<li><div><b>${main}</b><small>${sub}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }
-document.addEventListener('click', e => { const b = e.target.closest('[data-rm-id]'); if (b) { remove(b.dataset.rmId); toast('Deleted'); } });
+document.addEventListener('click', e => { const b = e.target.closest('[data-rm-id]'); if (!b) return;
+  const x = db.items.find(i => i.id === b.dataset.rmId), joined = x?.kind === 'climb' && x.joined?.length;
+  if (joined) splitJoin(x, true);   // deleting a joined watch workout keeps the problems you tapped
+  remove(b.dataset.rmId); toast(joined ? 'Watch workout deleted. Your own log is kept.' : 'Deleted'); });
 // a little chalk puff where you tapped a send
 function puff(el) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;

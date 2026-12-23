@@ -49,6 +49,13 @@
    <circle cx="34" cy="12" r="2" style="fill:var(--ac);stroke:none"/><circle cx="62" cy="14" r="2" style="fill:var(--ac);stroke:none"/><circle cx="38" cy="42" r="2" style="fill:var(--ac);stroke:none"/><circle cx="60" cy="40" r="2" style="fill:var(--ac);stroke:none"/>
    <path d="M42 16a8 8 0 0 1-2 6" style="stroke:var(--ac);stroke-width:1"/>
   </symbol>
+  <symbol id="art-plan" viewBox="0 0 96 56">
+   <path d="M4 50c30-2 60 2 88-1"/><path d="M10 44C22 44 22 14 34 14s12 22 24 22 12-24 28-24" style="stroke:var(--ac);stroke-width:1;stroke-dasharray:2 4"/>
+   <circle cx="34" cy="14" r="3.5" style="fill:var(--ac);stroke:none"/><circle cx="58" cy="36" r="3.5"/><circle cx="86" cy="12" r="3.5" style="fill:var(--ac);stroke:none"/><path d="M6 44h8"/>
+  </symbol>
+  <symbol id="art-progress" viewBox="0 0 96 56">
+   <path d="M4 52h88"/><path d="M14 44h68M22 34h52M32 24h32"/><path d="M42 14h12" style="stroke:var(--ac)"/><circle cx="48" cy="5" r="2.6" style="fill:var(--ac);stroke:none"/>
+  </symbol>
   <symbol id="art-set" viewBox="0 0 96 56">
    <path d="M8 46c14-2 20-18 32-18s16 12 28 12 14-10 20-12" /><circle cx="40" cy="28" r="3" style="fill:var(--ac);stroke:none"/><circle cx="68" cy="40" r="3" style="fill:var(--ac);stroke:none"/>
    <path d="M8 52h80" style="stroke-width:1;opacity:.55"/>
@@ -78,12 +85,34 @@
  <div class="ready" id="r-card"></div>
  <button class="ghost small hk-home" id="hk-paste2">Paste workouts from Health</button>
  <a class="nudge" id="h-nudge" href="#set" hidden></a>
- <details class="more" id="h-weeks"><summary><span>Last two weeks</span><small id="h-wk"></small></summary>
-  <svg id="h-chart" class="chart" height="120" role="img" aria-label="Daily training load, last 14 days"></svg>
-  <p class="hint" id="h-load"></p>
-  <p class="hint"><i class="dot hot"></i> more than 1.5× your recent average. A guide only: no load number predicts injury.</p>
- </details>
+ <div id="h-week"></div>
+ <a class="rowlink" id="h-prog" href="#progress"><span>Progress</span><small id="h-wk"></small></a>
  <div id="r-why"></div>
+</section>
+
+<!-- WEEK PLAN -->
+<section id="v-plan" hidden>
+ <div class="say wtop" id="w-top"></div>
+ <p class="hint" id="w-note"></p>
+ <ul class="wlist" id="w-list"></ul>
+ <h2>Your climbing days</h2>
+ <div class="field"><span class="lab">Days a week</span><div class="chips fit" id="w-n"></div></div>
+ <div class="field"><span class="lab">Days you can climb <span class="mut">none picked = any day</span></span><div class="chips fit" id="w-days"></div></div>
+ <div id="w-research"></div>
+</section>
+
+<!-- PROGRESS -->
+<section id="v-progress" hidden>
+ <div class="say" id="pr-say"></div>
+ <ul class="read" id="pr-facts"></ul>
+ <div class="hrow"><h2>Sends by grade</h2><div class="chips" id="pr-span"></div></div>
+ <div id="pr-pyr"></div>
+ <h2>Climbing days a week</h2><div id="pr-weeks"></div>
+ <h2>Training load, last two weeks</h2>
+ <svg id="h-chart" class="chart" height="120" role="img" aria-label="Daily training load, last 14 days"></svg>
+ <p class="hint" id="h-load"></p>
+ <p class="hint"><i class="dot hot"></i> more than 1.5× your recent average. A guide only: no load number predicts injury.</p>
+ <h2>Finger strength</h2><div id="pr-hang"></div>
 </section>
 
 <!-- CLIMB -->
@@ -102,6 +131,13 @@
   </details>
   <button class="ghost small" id="c-save">Log session without sends</button>
  </div>
+ <div class="hrow"><h2>Projects</h2><button type="button" class="link" id="p-new">Add a project</button></div>
+ <div id="p-form" hidden>
+  <div class="field"><label class="lab" for="p-name">Problem name</label><input id="p-name" placeholder="Blue arete, cave wall" maxlength="40" autocomplete="off"></div>
+  <div class="field"><span class="lab">Grade</span><div class="chips" id="p-grade"></div></div>
+  <div class="row2"><button type="button" class="save" id="p-save">Add project</button><button type="button" class="ghost" id="p-x">Cancel</button></div>
+ </div>
+ <ul class="list" id="l-proj"></ul>
  <h2>Recent</h2><ul class="list" id="l-climb"></ul>
 </section>
 
@@ -114,6 +150,7 @@
   <div class="face"><div id="tm-ph">Hang timer</div><div class="count" id="tm-n">10</div><div id="tm-info"></div></div>
  </div>
  <div class="tbtns"><button class="pri" id="tm-go">Start</button><button class="ghost" id="tm-stop">Reset</button></div>
+ <button type="button" class="link ctrl" id="tm-skip" hidden>Skip to the next step</button>
  <p class="hint ctr" id="h-dose"></p>
  <p class="hint ctr">Warm up first. Stop at any sharp finger pain.</p>
  <details class="more"><summary>Change times and sets</summary>
@@ -153,6 +190,7 @@
 
 <!-- FOOD -->
 <section id="v-food" hidden>
+ <div class="chips when fit" id="f-when"></div>
  <div class="macros" id="f-macros"></div>
  <div class="field"><div class="chips fit" id="f-meal"></div></div>
  <div class="addrow">
@@ -180,7 +218,8 @@
   <p class="result" id="f-calc"></p>
   <div class="row2"><button class="save" id="f-add">Add</button><button class="ghost" id="f-x">Cancel</button></div>
  </div>
- <h2>Today</h2><ul class="list" id="l-food"></ul>
+ <h2 id="f-dayname">Today</h2><ul class="list" id="l-food"></ul>
+ <div id="f-week" hidden><h2>Protein this week</h2><div class="pweek" id="f-weekbars"></div><p class="hint" id="f-weektxt"></p></div>
  <details class="more">
   <summary>My dishes</summary>
   <p class="hint">Build a plate once from table ingredients; it then shows in search.</p>

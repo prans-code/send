@@ -54,7 +54,7 @@ const POSES = {
     + line('M262 410Q250 436 246 467') + line('M262 410Q276 436 276 467') + head(258, 327)
     + tap('hips', [[262, 418]], 'Movement', 24) + tap('belly', [[266, 376]], 'Food', 20) + tap('hands', [[238, 336]], 'Fingers', 22),
 };
-POSES.easy = POSES.rest;
+POSES.easy = POSES.off = POSES.rest;
 
 export function wallSvg(state, climbs, { GR, goal, today }) {
   const b = bests(climbs), top = b.at(-1), next = top ? Math.min(top.g + 1, GR.length - 1) : goal ?? 0;
@@ -79,16 +79,21 @@ export function wallSvg(state, climbs, { GR, goal, today }) {
 }
 
 // the sentence under the wall
-export function headline(state, { climbs, R, fingers, GR, today }) {
+export function headline(state, { climbs, R, fingers, GR, today, sends = [], project, easy, dayOff, next: nextDay }) {
   const b = bests(climbs), top = b.at(-1), next = top && top.g < GR.length - 1 ? GR[top.g + 1] : null;
   if (R && fingers <= 1) return 'Your fingers hurt. Give them a real rest.';
   if (b.length > 1 && top.day === today) return `You sent ${GR[top.g]}. That’s your new high point.`;
+  if (sends.length) return `${sends.length} send${sends.length > 1 ? 's' : ''} today, best ${GR[Math.max(...sends)]}.`;
+  if (state === 'off') return nextDay ? `A day off today. Next climb: ${nextDay}.` : 'A day off today.';
   if (state === 'wait') return top ? 'How are you today?' : 'Log your first climb and your route starts here.';
   if (state === 'rest') return top ? `Rest day. ${GR[top.g]} is still yours.` : 'Rest day. The wall will wait.';
+  if (state === 'tired' && dayOff) return 'Your fingers are still rebuilding. Stay off the wall today.';
   if (state === 'tired') return fingers === 2 ? 'Your fingers are achy. Keep off the small holds.' : 'Your fingers are still rebuilding. Big holds only today.';
   if (state === 'easy') return 'Easy day. Save the hard climbing.';
   if (state === 'steady') return 'Climb today, but leave some in the tank.';
   if (R.finger.score < 75) return 'Your body’s ready, your fingers nearly. Try hard with an open hand.';
+  if (easy) return 'You’re fresh. Climb lots, not hard, today.';
+  if (project) return `You’re fresh. Have a proper go at ${project.name}, ${GR[project.grade]}.`;
   return next ? `You’re fresh. Have a proper go at ${next}.` : 'You’re fresh. Go and try hard.';
 }
 

@@ -5,38 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Send</title>
 <meta name="description" content="Bouldering training log: climbing, hangboard, off-wall training, food macros and movement tracking.">
-<meta name="theme-color" content="#f3f1ea" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1e2326" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4eee3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15171a" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Send">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=5">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<style>html{background:#f3f1ea;color:#26292c}@media (prefers-color-scheme:dark){html{background:#1e2326;color:#eceae4}}</style>
-<link href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Bricolage+Grotesque:wght@400..700&amp;family=Permanent+Marker&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Bricolage+Grotesque:wght@400..700&amp;family=Permanent+Marker&amp;display=swap" rel="stylesheet"></noscript>
+<style>html{background:#f4eee3;color:#1f1d1a}@media (prefers-color-scheme:dark){html{background:#15171a;color:#ece5d8}}</style>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <!-- Line-art drawings and icons, used by <use href="#…"> -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <defs>
-  <symbol id="art-home" viewBox="0 0 320 150">
-   <circle cx="282" cy="30" r="13" style="stroke:var(--ac)"/>
-   <path d="M40 24c4-3 8-3 11 0 3-3 7-3 10 0M62 40c3-2 6-2 8 0 2-2 5-2 7 0" style="stroke-width:1;opacity:.55"/>
-   <path d="M4 137c60-4 128 3 196-1s92 3 116-1"/>
-   <path d="M30 137C24 110 34 72 70 50S150 18 200 20s70 18 84 54c8 22 8 44 4 63"/>
-   <path d="M110 34c8 24 0 62 12 103M248 36c-4 28 10 60 2 101M62 66c14 10 22 36 20 71" style="stroke-width:1;opacity:.55"/>
-   <path d="M44 137l3-7 2 7M52 137l2-5 2 5M270 137l2-6 3 6" style="stroke-width:1;opacity:.55"/>
-   <circle cx="228" cy="30" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="174" cy="61" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="182" cy="115" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="216" cy="107" r="3.4" style="fill:var(--ac);stroke:none"/><circle cx="148" cy="44" r="3" style="fill:var(--ac);stroke:none"/><circle cx="150" cy="96" r="3" style="fill:var(--ac);stroke:none"/><circle cx="252" cy="70" r="3" style="fill:var(--ac);stroke:none"/><circle cx="240" cy="100" r="3" style="fill:var(--ac);stroke:none"/>
-   <circle cx="200" cy="41" r="7"/>
-   <path d="M199 49c-1 12-3 23-6 34M201 54c8-6 15-14 23-21M197 55c-7 2-13 4-19 6M193 83c-8 2-14 6-15 11s2 14 4 19M194 84c8 0 15 3 17 8s0 9 3 13"/>
-   <path d="M232 24l2-3M235 29l3-1M226 22l0-3" style="stroke:var(--ac);stroke-width:1"/>
-  </symbol>
   <symbol id="art-climb" viewBox="0 0 96 56">
    <path d="M4 52h88"/><path d="M12 52C8 34 20 14 42 8s38 4 44 22c3 9 2 16 0 22"/>
    <circle cx="40" cy="24" r="2.6" style="fill:var(--ac);stroke:none"/><circle cx="58" cy="18" r="2.6" style="fill:var(--ac);stroke:none"/><circle cx="50" cy="38" r="2.6" style="fill:var(--ac);stroke:none"/><circle cx="70" cy="32" r="2.6" style="fill:var(--ac);stroke:none"/>
@@ -73,30 +61,28 @@
 
 <header id="top">
  <div><h1 id="title">Send</h1><p class="date" id="h-date"></p></div>
- <svg class="art hd" id="hd-art" aria-hidden="true" viewBox="0 0 320 150"><use href="#art-home"/></svg>
+ <svg class="art hd" id="hd-art" aria-hidden="true" viewBox="0 0 96 56"><use href="#art-climb"/></svg>
  <button id="gear" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
 </header>
 
 <main id="main">
 <!-- HOME -->
 <section id="v-home">
- <div class="wall" id="h-wall"></div>
+ <div class="you" id="h-you"></div>
+ <div class="say" id="h-say" aria-live="polite"></div>
  <div class="ready" id="r-card"></div>
- <a class="nudge" id="h-nudge" href="#set" hidden></a>
- <div class="quick">
+ <div class="quick" id="h-quick">
   <button class="pri" data-go="climb"><svg aria-hidden="true"><use href="#i-hold"/></svg>Log a climb</button>
   <button id="q-photo"><svg aria-hidden="true"><use href="#i-cam"/></svg>Meal photo</button>
  </div>
  <button class="ghost small hk-home" id="hk-paste2">Paste workouts from Health</button>
- <div class="tiles">
-  <button class="tile" data-go="climb"><span>Hardest, 30 days</span><b id="h-hard">–</b><small id="h-hard2">log a session</small></button>
-  <button class="tile" data-go="hang"><span>Fingers</span><b id="h-max">–</b><small>best % bodyweight</small></button>
-  <button class="tile" data-go="food"><span>Protein today</span><b id="h-pro">0 g</b><small id="h-pro2">set a target</small></button>
-  <button class="tile" data-go="climb"><span>Load, 7 days</span><b id="h-load">0</b><small id="h-load2">min × effort</small></button>
- </div>
- <h2>Last two weeks</h2>
- <svg id="h-chart" class="chart" height="120" role="img" aria-label="Daily training load, last 14 days"></svg>
- <p class="hint"><i class="dot hot"></i> more than 1.5× your recent average. A guide only: no load number predicts injury.</p>
+ <a class="nudge" id="h-nudge" href="#set" hidden></a>
+ <details class="more" id="h-weeks"><summary>Last two weeks</summary>
+  <svg id="h-chart" class="chart" height="120" role="img" aria-label="Daily training load, last 14 days"></svg>
+  <p class="hint" id="h-load"></p>
+  <p class="hint"><i class="dot hot"></i> more than 1.5× your recent average. A guide only: no load number predicts injury.</p>
+ </details>
+ <div id="r-why"></div>
 </section>
 
 <!-- CLIMB -->

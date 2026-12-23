@@ -32,6 +32,8 @@ export function fingerLoad(x, best) {
     const fl = (+x.min || 60) * rpe * w * (near ? 1.15 : 1);
     return { fl, hard: /Board|Limit/.test(x.type || '') || rpe >= 8 || near, near };
   }
+  // easy hangs (feet on the floor, about 40% effort) are light finger work, unless you rate them hard
+  if (x.kind === 'hangs' && x.easy) { const rpe = +x.rpe || 3; return { fl: (+x.min || 10) * rpe * .6, hard: rpe >= 7 }; }
   if (x.kind === 'hangs') return { fl: (+x.min || 15) * (+x.rpe || 7) * 1.3, hard: true };   // hangboard session (timer)
   if (x.kind === 'hang') return { fl: 120, hard: true };                                    // max-hang test
   if (x.kind === 'train' && /Pull/i.test(x.focus || '')) return { fl: (+x.min || 45) * (+x.rpe || 5) * .25, hard: false };

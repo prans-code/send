@@ -56,7 +56,7 @@ export function planWeek({ today, dayAdd, climbDays, loads, trains = [], R = nul
       const d = i - 6, forced = fix[days[d]] === 'climb';
       const cs = c.slice(i - 6, i + 1).reduce((a, x) => a + x, 0), hs = q.slice(i - 6, i + 1).reduce((a, x) => a + x, 0);
       if (cs > n) s -= 3 * (cs - n);
-      if (hs > hMax && q[i]) s -= 4;
+      if (hs > hMax && hd[d] && !(d === 0 && climbed)) return -1e9;                   // never plan a hard day above the weekly limit
       if (h[i]) { for (let g = 1; g < GAP; g++) if (h[i - g]) return -1e9; s += 2.2 - d * .02; if (!c[i - 1]) s += .5; }
       if (c[i] && c[i - 1]) s -= n >= 5 ? .4 : 1.2;                                     // back-to-back days
       if (c[i] && c[i - 1] && c[i - 2]) s -= 2;

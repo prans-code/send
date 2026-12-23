@@ -13,12 +13,14 @@ export const ITEMS = [
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 
+import { loadLine } from './hangs.js';
 import { daysBetween, fingerLoad, fatigueOn, maxGrade, DEFAULT_HALF, DEFAULT_REF } from './fingers.js';
 const BODY = ['sleep', 'energy', 'sore', 'mood'];
 
 // checks: daily check-ins; sessions: rated climb/train/act/hangboard records (for whole-body load);
-// climbs: all climbs (rated or not); fingerRecs: hang tests, hangboard sessions, pulling sessions; learned: from learn()
-export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [], learned, today, dayAdd }) {
+// climbs: all climbs (rated or not); fingerRecs: hang tests, hangboard sessions, pulling sessions; learned: from learn();
+// hangLoad: the weight for max hangs, from maxHangLoad() (null without a recent test)
+export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [], hangLoad, learned, today, dayAdd }) {
   if (!check) return null;
   const v = k => +check[k] || 3;
 
@@ -84,8 +86,8 @@ export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [
   let fb, ft, fp;
   const recentMax = sinceF != null && sinceF <= 1;              // high-intensity finger work in the last ~48 h
   if (fv <= 2) { fb = 'fix'; ft = 'Rest your fingers'; fp = [fv <= 1 ? ['No hangs, no climbing', 'Nothing that loads sore fingers today.', null] : ['No hangs, no hard crimps', 'Open-hand, big-hold climbing at most. Legs, core and mobility are fine.', 'train'], ['See a physio if…', 'Sharp pain, a pop, swelling, or the tendon lifting off the bone when you bend the finger.', null]]; }
-  else if (f >= 75 && !recentMax) { fb = 'ok'; ft = 'Ready for max hangs'; fp = [['Max hangs, fresh', 'Hang before climbing, after a warm-up: 10 s on your test edge, 3 min rest, 5 sets. Stop if a finger feels sharp.', 'hang']]; }
-  else if (f >= 50) { fb = 'info'; ft = recentMax ? 'No max hangs today' : 'Light finger day'; fp = [[recentMax ? 'Skip max hangs' : 'Easy hangs or skip', recentMax ? `You did a ${lab(hardF)} ${ago(sinceF)}. Leave about 48 h between maximal finger sessions.` : 'Sub-max hangs well below your best, or no board at all. Avoid full crimps.', 'hang']]; }
+  else if (f >= 75 && !recentMax) { fb = 'ok'; ft = 'Ready for max hangs'; fp = [['Max hangs, fresh', 'Hang before climbing, after a warm-up: 5 hangs of 10 s, 3 min rest. ' + (hangLoad ? loadLine(hangLoad) : 'Do the strength test first and Send will tell you what weight to use.') + ' Stop if a finger feels sharp.', 'hang']]; }
+  else if (f >= 50) { fb = 'info'; ft = recentMax ? 'No max hangs today' : 'Light finger day'; fp = [[recentMax ? 'Skip max hangs' : 'Easy hangs, feet on the floor', recentMax ? `You did a ${lab(hardF)} ${ago(sinceF)}. Leave about 48 h between maximal finger sessions.` : '10 minutes, only a light strain in the forearms, 6 h or more away from climbing. Or no board at all. Avoid full crimps.', 'hang']]; }
   else { fb = 'fix'; ft = 'Let them recover'; fp = [['No hangboard today', 'Climb on jugs and slopers only, or rest the fingers fully.', null]]; }
   const fw = [`Fingers feel ${ITEMS[3][2][fv - 1]}${fusual != null ? (fv < fusual - .4 ? ', worse than your usual' : fv > fusual + .4 ? ', better than your usual' : '') : ''}.`];
   if (pen >= 3) { const top = loads.filter(l => daysBetween(l.day, today) <= 3).sort((a, b) => b.fl * Math.pow(.5, daysBetween(b.day, today) * 24 / L.half) - a.fl * Math.pow(.5, daysBetween(a.day, today) * 24 / L.half))[0];
@@ -113,7 +115,7 @@ export const RESEARCH = `<details class="more research"><summary>How this works<
 <p><b>Two scores.</b> Climb readiness uses sleep, energy, muscles, mind and recent whole-body load. Finger readiness uses how your fingers feel, minus the finger fatigue left from climbing and hangboarding.</p>
 <p><b>Finger recovery.</b> After a bouldering competition, grip strength was back within 24 h, but climbers only felt ready to climb again after 60 h, and that varied a lot between people. Tendon collagen building peaked at 24 h and stayed raised at 72 h after hard exercise (measured in the knee tendon, not fingers). So Send halves finger fatigue every 24 h by default and learns your own rate; it asks for about 48 h between maximal finger sessions.
 <small>Gáspari et al. 2024, Front Sports Act Living, doi:10.3389/fspor.2024.1251047 · Miller et al. 2005, J Physiol, doi:10.1113/jphysiol.2005.093690 · Magnusson et al. 2010, Nat Rev Rheumatol, doi:10.1038/nrrheum.2010.43.</small></p>
-<p><b>What loads fingers most.</b> A crimp puts up to 36× more force on the A2 pulley than an open grip; small edges, eccentric loading and campus-style moves load pulleys hardest. So board and limit sessions count 1.3×, volume 0.8×, technique 0.6×, and sends within a grade of your best 1.15× (these weights are Send's own). Hangboard sessions and max-hang tests count too, and pulling workouts a little.
+<p><b>What loads fingers most.</b> A crimp puts up to 36× more force on the A2 pulley than an open grip; small edges, eccentric loading and campus-style moves load pulleys hardest. So board and limit sessions count 1.3×, volume 0.8×, technique 0.6×, and sends within a grade of your best 1.15× (these weights are Send's own). Hangboard sessions and max-hang tests count too, pulling workouts and easy hangs with your feet on the floor a little.
 <small>Vigouroux et al. 2006, J Biomech, doi:10.1016/j.jbiomech.2005.08.027 · Schöffl I et al. 2009, J Biomech, doi:10.1016/j.jbiomech.2009.04.049 · Fischer et al. 2026, Sports Biomech, doi:10.1080/14763141.2026.2621171.</small></p>
 <p><b>Crossover.</b> Climbing and hangboarding load the same fingers, so each counts against the other. No study measures how much, or whether order matters; "hang first while fresh" is common coaching practice, not a tested rule. Adding hangboard training to climbing increased finger strength in trials.
 <small>Mundry et al. 2021, Sci Rep, doi:10.1038/s41598-021-92898-2 · Hermans et al. 2022, Front Sports Act Living, doi:10.3389/fspor.2022.888158.</small></p>

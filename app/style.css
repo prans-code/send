@@ -62,7 +62,7 @@ small button.link{min-height:0;display:inline;font-size:inherit;padding:4px 0}
 .more summary{font:italic 400 19px var(--serif);cursor:pointer;padding:12px 0;min-height:48px;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .more summary::-webkit-details-marker{display:none}
 .more summary::after{content:"+";font:300 26px/1 var(--sans);color:var(--ac);width:20px;text-align:center;flex:none;transition:transform .2s}
-.more[open] summary::after{transform:rotate(45deg)}
+.more[open]>summary::after{transform:rotate(45deg)}
 .more[open]{padding-bottom:8px}
 .more.inl{margin-top:12px}
 .more summary>span{flex:1}
@@ -138,6 +138,8 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--ac);heig
 .step input{font:400 26px var(--serif);text-align:center;flex:1;min-width:0;width:100%;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--ink);padding:0;height:44px;min-height:0}
 .step input:focus{outline:none;border-bottom-color:var(--ac)}
 .step button{width:44px;height:44px;min-height:0;padding:0;font-size:22px;font-weight:400;flex:none}
+.read{list-style:none;padding:0;margin:14px 0}
+.read li{padding:10px 0;border-top:1px solid var(--line);line-height:1.45}
 .result{font:400 26px/1.15 var(--serif);margin:14px 0 0}
 
 /* climb: today's session */

@@ -1,9 +1,9 @@
 // Offline copy of Send, so it opens on a slow or missing connection.
 // App files: try the network for up to 3 s (so updates arrive), otherwise use the saved copy.
 // Fonts and the sign-in library: saved copy first. Supabase data and the AI never go through here.
-const C = 'send-v14';
+const C = 'send-v15';
 const L = 'send-libs-1';   // fonts, sign-in library and body tracker (up to 26 MB): kept when the app updates
-const SHELL = ['/', '/style.css', '/app.js', '/home.js', '/config.js', '/sync.js', '/readiness.js', '/fingers.js', '/portions.js', '/foodsearch.js', '/data/usda.json', '/coach.js', '/health.js', '/manifest.webmanifest',
+const SHELL = ['/', '/style.css', '/app.js', '/home.js', '/config.js', '/sync.js', '/readiness.js', '/fingers.js', '/hangs.js', '/portions.js', '/foodsearch.js', '/data/usda.json', '/coach.js', '/health.js', '/manifest.webmanifest',
   '/icon.svg', '/icon-180.png', '/icon-192.png', '/data/fctb.json'];
 const LIBS = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|storage\.googleapis\.com\/mediapipe-models)\//;
 

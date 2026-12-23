@@ -194,7 +194,7 @@ $('l-climb').onclick = e => { const b = e.target.closest('[data-split]'); if (!b
 
 /* ================= HANG timer ================= */
 const H = { on: 10, off: 180, reps: 1, sets: 5, setRest: 180 };
-const PROTO = { max: [10, 180, 1, 5, 180, 'Max hangs'], rep: [7, 3, 6, 3, 180, 'Repeaters 7/3'], den: [10, 50, 1, 6, 50, 'Long rests'], cus: null };
+const PROTO = { max: [10, 180, 1, 5, 180, 'Max hangs'], easy: [10, 20, 20, 1, 20, 'Easy hangs'], rep: [7, 3, 6, 3, 180, 'Repeaters 7/3'], den: [10, 50, 1, 6, 50, 'Long rests'], cus: null };
 let proto = 'max';
 const showH = steppers($('h-steps'), [
   { id: 'on', label: 'Hang (s)', get: () => H.on, set: v => H.on = v, step: 1, min: 1 },
@@ -203,8 +203,8 @@ const showH = steppers($('h-steps'), [
   { id: 'sets', label: 'Sets', get: () => H.sets, set: v => H.sets = v, step: 1, min: 1 },
   { id: 'sr', label: 'Rest between sets (s)', get: () => H.setRest, set: v => H.setRest = v, step: 30, min: 0 },
 ]);
-chips($('h-proto'), Object.entries(PROTO).map(([k, p]) => [k, p ? p[5] : 'Custom']), () => proto, v => { proto = v; const p = PROTO[v]; if (p) [H.on, H.off, H.reps, H.sets, H.setRest] = p; showH(); resetTm(); });
-$('h-steps').addEventListener('click', () => { proto = 'cus'; document.querySelectorAll('#h-proto button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'cus')); resetTm(); });
+chips($('h-proto'), Object.entries(PROTO).map(([k, p]) => [k, p ? p[5] : 'Custom']), () => proto, v => { proto = v; const p = PROTO[v]; if (p) [H.on, H.off, H.reps, H.sets, H.setRest] = p; showH(); resetTm(); drawDose(); });
+$('h-steps').addEventListener('click', () => { proto = 'cus'; document.querySelectorAll('#h-proto button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'cus')); resetTm(); drawDose(); });
 let ac = null, tick = null, wake = null;
 function beep(f, d) { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.value = .25; o.start(); o.stop(ac.currentTime + d); } catch { } }
 function resetTm() { clearInterval(tick); tick = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ring').style.strokeDashoffset = 0; $('tm-ph').textContent = 'Hang timer'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.on} s hangs · ${H.sets} set${H.sets === 1 ? '' : 's'}${H.reps > 1 ? ` × ${H.reps} reps` : ''}`; $('tm-go').textContent = 'Start'; }
@@ -222,7 +222,7 @@ $('tm-go').onclick = async () => {
     if (left <= 0) {
       i++; if (i >= steps.length) { resetTm(); $('tm-ph').textContent = 'Done'; $('tm-n').textContent = '✓'; $('tm-ring').style.strokeDashoffset = 0; beep(880, .7);
         // save the session so it counts towards finger load; you rate how hard it was
-        const rec = { kind: 'hangs', day: today(), name: PROTO[proto]?.[5] || 'Custom', on: H.on, off: H.off, reps: H.reps, sets: H.sets, setRest: H.setRest, min: Math.round(steps.reduce((a, x) => a + x[1], 0) / 60), rpe: null };
+        const rec = { kind: 'hangs', day: today(), name: PROTO[proto]?.[5] || 'Custom', easy: proto === 'easy', on: H.on, off: H.off, reps: H.reps, sets: H.sets, setRest: H.setRest, min: Math.round(steps.reduce((a, x) => a + x[1], 0) / 60), rpe: null };
         put(rec); $('tm-info').innerHTML = `Saved. How hard was it?${rateChips(rec)}`; return; }
       end = Date.now() + steps[i][1] * 1000; beep(steps[i][0] === 'Hang' ? 990 : 440, .35); lastShown = -1; return frame();
     }
@@ -237,7 +237,7 @@ $('tm-go').onclick = async () => {
 resetTm();
 
 /* ================= HANG test ================= */
-const G = { edge: 20, grip: 'Half crimp', hand: 'Two hands', time: 10, add: 0 };
+const G = { edge: 20, grip: 'Half crimp', hand: 'Two hands', time: 7, add: 0 };
 chips($('g-edge'), [10, 15, 18, 20, 25].map(x => [x, x + ' mm']), () => G.edge, v => G.edge = +v);
 chips($('g-grip'), ['Half crimp', 'Open hand', 'Full crimp', 'Front 3'].map(x => [x, x]), () => G.grip, v => G.grip = v);
 chips($('g-hand'), ['Two hands', 'Left', 'Right'].map(x => [x, x]), () => G.hand, v => G.hand = v);
@@ -247,7 +247,13 @@ const showG = steppers($('g-steps'), [
   { id: 'ga', label: 'Added weight (kg)', get: () => G.add, set: v => G.add = v, step: 2.5, fmt: v => (v > 0 ? '+' : '') + v },
   { id: 'gb', label: 'Bodyweight (kg)', get: () => bw() || 0, set: v => { db.me.bw = v; }, step: 0.5, min: 0 },
 ]);
-const pct = x => x.bw ? (x.bw + x.add) / x.bw * 100 : 0;
+const pct = hangPct;
+// under the timer: the weight for max hangs, or how to do easy hangs
+function drawDose() {
+  const l = proto === 'max' ? maxHangLoad(live('hang'), bw(), today()) : null;
+  $('h-dose').textContent = proto === 'max' ? (l ? loadLine(l) : 'Do the strength test below and Send will tell you what weight to use.')
+    : proto === 'easy' ? 'Keep your feet on the floor and pull until you feel only a light strain in your forearms. Half crimp or open hand. Leave 6 h or more between this and climbing.' : '';
+}
 function showPct() { $('g-pct').textContent = bw() ? `${round((bw() + G.add) / bw() * 100)}% of bodyweight` : 'Set your bodyweight to see %'; }
 $('g-steps').addEventListener('click', showPct);
 $('g-save').onclick = () => {
@@ -256,6 +262,8 @@ $('g-save').onclick = () => {
   put({ kind: 'hang', day: today(), edge: G.edge, grip: G.grip, hand: G.hand, time: G.time, add: G.add, bw: bw() }); toast('Test saved');
 };
 function drawHang() {
+  $('g-read').innerHTML = readTest(live('hang'), { best: maxGrade(live('climb'), today(), dayAdd), goal: db.me.goal ?? null, today: today() }).map(l => `<li>${esc(l)}</li>`).join('');
+  drawDose();
   const svg = $('g-chart'), W = svg.clientWidth || 340, H2 = 170, p = 40;
   const all = live('hang');
   let pts = all.filter(x => x.edge === G.edge && x.grip === G.grip && x.hand === G.hand), cap = `${G.edge} mm, ${G.grip.toLowerCase()}, ${G.hand.toLowerCase()}.`;
@@ -266,8 +274,9 @@ function drawHang() {
   let g = ''; for (let v = lo; v <= hi; v += 10) g += `<line x1="${p}" x2="${W - 8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="0" y="${Y(v) + 4}">${v}%</text>`;
   g += `<polyline fill="none" stroke="var(--ac)" stroke-width="1.8" stroke-linejoin="round" points="${pts.map((x, i) => X(i) + ',' + Y(ys[i])).join(' ')}"/>` + pts.map((x, i) => `<circle cx="${X(i)}" cy="${Y(ys[i])}" r="3.5" fill="var(--paper)" stroke="var(--ac)" stroke-width="1.5"/>`).join('');
   g += `<text x="${p}" y="${H2 - 6}">${esc(fmtD(pts[0].day))}</text><text x="${W - 8}" y="${H2 - 6}" text-anchor="end">${esc(fmtD(pts.at(-1).day))}</text>`;
-  svg.innerHTML = g; $('g-cap').textContent = `${cap} Latest ${round(ys.at(-1))}%, best ${round(Math.max(...ys))}%.`;
+  svg.innerHTML = g; $('g-cap').textContent = `${cap} Latest ${round(ys.at(-1))}%, best ${round(Math.max(...ys))}%.${new Set(pts.map(x => x.time)).size > 1 ? ' Hang times differ between these tests, so compare them with care.' : ''}`;
 }
+$('g-research').innerHTML = HANG_RESEARCH;
 const ro = new ResizeObserver(drawHang); ro.observe($('g-chart'));
 document.querySelectorAll('#g-edge,#g-grip,#g-hand').forEach(el => el.addEventListener('click', drawHang));
 
@@ -594,6 +603,7 @@ function drawData() {
 /* ================= READINESS ================= */
 import { ITEMS, readiness, RESEARCH as R_RESEARCH } from './readiness.js';
 import { learn, fingerLoad, maxGrade } from './fingers.js';
+import { hangPct, maxHangLoad, loadLine, readTest, HANG_RESEARCH } from './hangs.js';
 import { stateOf, wallSvg, headline, healing, partText, readouts } from './home.js';
 import { fixScan, learnPortions, portionFacts, RAW_TO_COOKED } from './portions.js';
 import { buildFoods, searchFoods as findFoods } from './foodsearch.js';
@@ -613,7 +623,7 @@ function drawReady() {
   const fingerRecs = [...live('hang'), ...live('hangs'), ...live('train')];
   const best = maxGrade(climbs, t, dayAdd), loads = [...climbs, ...fingerRecs].map(x => ({ day: x.day, ...fingerLoad(x, best) })).filter(l => l.fl > 0);
   const learned = learn({ checks, loads, climbs, scores: checks.filter(c => c.sc).map(c => ({ day: c.day, climb: c.sc[0] })), today: t, dayAdd });
-  R = readiness({ check, checks, sessions, climbs, fingerRecs, learned, today: t, dayAdd }); const r = R.climb, fr = R.finger;
+  R = readiness({ check, checks, sessions, climbs, fingerRecs, hangLoad: maxHangLoad(live('hang'), bw(), t), learned, today: t, dayAdd }); const r = R.climb, fr = R.finger;
   // keep the morning's scores with the check-in, so Send can later see how scores relate to your sessions
   if (!check.sc) { check.sc = [r.score, fr.score]; check.upd = Date.now(); check.dirty = true; saveLocal(); pushSoon(); }
   const conf = w => w >= .6 ? 'fairly sure' : w >= .3 ? 'getting there' : 'early guess';

@@ -50,7 +50,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - A realistic first step: compare your tries with stronger climbers on the same problem. Move already does this.
 6. **Ideas from other apps** (compared 22 December 2026):
    - A free weekly training plan that places hard finger days only when the Finger score allows. Crimpd and Lattice charge for plans, and theirs don't use readiness.
-   - Max-hang result compared with published norms for your grade, with a cited source.
+   - ~~Max-hang result compared with published norms for your grade, with a cited source.~~ **Done 23 December 2026** (app/hangs.js), with the weight to use for max hangs and an Easy hangs timer. Not tested on iPhone.
    - Optional Tindeq Progressor force sensor (about £165), so Send could measure real finger force. Its Bluetooth protocol is public.
    - Skip: route databases and social features.
 7. **Kaggle holds dataset** (alirezachahardoli/object-detection-climbing-holds): about 192 MB of hold photos labelled for detection, from May 2024. The licence is unstated, so it can't be used in Send as things stand. Downloading it probably needs your Kaggle sign-in. It could later help Move tell when a hand or foot is on a hold. It can't tell good climbing from bad.

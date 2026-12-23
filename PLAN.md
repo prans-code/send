@@ -25,8 +25,8 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - **Design brief (agreed 23 December 2026), test every screen against it:** "I'm getting better, and I'm looking after the body that gets me there."
      - Keep the look of the live version (line-drawn climber, dark, calm). The living wall / chalk-on-slate redesign on `combined` was not liked; do not put that look live.
      - Idea: the climber on Home shows your own state (fresh, tired fingers, rest day); past best grades are footholds. Approved from the mockup `mockups/home-climber.html`.
-     - **Built 23 December 2026 (branch `home-climber`, not live yet; not tested on iPhone):** app/home.js draws it from your log and check-in, with a finger recovery estimate; the live look is back on every screen, with the new Move, Food, Climb and Fingers kept.
-   - **Built 22 December 2026 (now in branch `home-climber`, not live yet; not tested on iPhone):**
+     - **Built 23 December 2026 (live since 23 December 2026; not tested on iPhone):** app/home.js draws it from your log and check-in, with a finger recovery estimate; the live look is back on every screen, with the new Move, Food, Climb and Fingers kept.
+   - **Built 22 December 2026 (live since 23 December 2026; not tested on iPhone):**
      - Move follows a moving camera (app/stab.js); fix-first card, skills rated in words, "Watch it at" button. All 3 test videos coached.
      - Food: USDA FoodData Central (FNDDS, public domain/CC0) cooked dishes + smarter search with Bangla names.
      - Simple Fingers view; Climb saves on tap and joins watch workouts.
@@ -50,7 +50,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - A realistic first step: compare your tries with stronger climbers on the same problem. Move already does this.
 6. **Ideas from other apps** (compared 22 December 2026):
    - A free weekly training plan that places hard finger days only when the Finger score allows. Crimpd and Lattice charge for plans, and theirs don't use readiness.
-   - Max-hang result compared with published norms for your grade, with a cited source.
+   - ~~Max-hang result compared with published norms for your grade, with a cited source.~~ **Done 23 December 2026** (app/hangs.js), with the weight to use for max hangs and an Easy hangs timer. Not tested on iPhone.
    - Optional Tindeq Progressor force sensor (about £165), so Send could measure real finger force. Its Bluetooth protocol is public.
    - Skip: route databases and social features.
 7. **Kaggle holds dataset** (alirezachahardoli/object-detection-climbing-holds): about 192 MB of hold photos labelled for detection, from May 2024. The licence is unstated, so it can't be used in Send as things stand. Downloading it probably needs your Kaggle sign-in. It could later help Move tell when a hand or foot is on a hold. It can't tell good climbing from bad.
@@ -60,4 +60,5 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 ## Waiting on a test on your iPhone
 - Move v2: the review player, annotated video and climb check, on your own climbs.
 - Meal photo with the new portion fixes, on a real meal.
-- Fix the note in CLAUDE.md: Move v2 is already merged into main, not on a separate branch.
+- The new Home, Climb, Food search and Fingers screens, and Move with a moving camera.
+- Climb + watch: Split stays split after the next paste, and deleting the watch workout keeps your own sends (fixed 23 December 2026, checked in a test browser).

@@ -70,14 +70,15 @@
 <section id="v-home">
  <div class="you" id="h-you"></div>
  <div class="say" id="h-say" aria-live="polite"></div>
- <div class="ready" id="r-card"></div>
+ <div class="nums" id="h-nums" hidden></div>
  <div class="quick" id="h-quick">
   <button class="pri" data-go="climb"><svg aria-hidden="true"><use href="#i-hold"/></svg>Log a climb</button>
   <button id="q-photo"><svg aria-hidden="true"><use href="#i-cam"/></svg>Meal photo</button>
  </div>
+ <div class="ready" id="r-card"></div>
  <button class="ghost small hk-home" id="hk-paste2">Paste workouts from Health</button>
  <a class="nudge" id="h-nudge" href="#set" hidden></a>
- <details class="more" id="h-weeks"><summary>Last two weeks</summary>
+ <details class="more" id="h-weeks"><summary><span>Last two weeks</span><small id="h-wk"></small></summary>
   <svg id="h-chart" class="chart" height="120" role="img" aria-label="Daily training load, last 14 days"></svg>
   <p class="hint" id="h-load"></p>
   <p class="hint"><i class="dot hot"></i> more than 1.5× your recent average. A guide only: no load number predicts injury.</p>
@@ -87,13 +88,14 @@
 
 <!-- CLIMB -->
 <section id="v-climb" hidden>
- <div class="chips when" id="c-when"></div>
+ <div class="chips when fit" id="c-when"></div>
  <div class="card sess" id="c-sess">
   <div class="shead" id="c-head"></div>
   <div class="gpad" id="c-grades" aria-label="Tap a grade each time you send"></div>
+  <button type="button" class="link" id="c-harder">Harder grades</button>
   <div id="c-sends" class="sends"></div>
   <div class="field" id="c-rpe-f"><span class="lab">Effort <b id="c-rpe-v">6</b> <span id="c-rpe-w" class="mut">hard</span></span><input type="range" id="c-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
-  <div class="field" id="c-min-f"><span class="lab">Duration</span><div class="chips" id="c-min"></div></div>
+  <div class="field" id="c-min-f"><span class="lab">Duration</span><div class="chips fit" id="c-min"></div></div>
   <details class="more inl"><summary>Type and notes</summary>
    <div class="field"><div class="chips" id="c-type"></div></div>
    <div class="field"><textarea id="c-notes" rows="2" placeholder="Beta, projects, how fingers felt" aria-label="Notes"></textarea></div>
@@ -106,7 +108,7 @@
 <!-- HANG -->
 <section id="v-hang" hidden>
  <a class="hg-ready" id="hg-ready" href="#home"></a>
- <div class="field"><div class="chips" id="h-proto"></div></div>
+ <div class="field"><div class="chips wrap" id="h-proto"></div></div>
  <div class="timer" id="tm">
   <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" class="track"/><circle cx="100" cy="100" r="88" class="prog" id="tm-ring" pathLength="1"/></svg>
   <div class="face"><div id="tm-ph">Hang timer</div><div class="count" id="tm-n">10</div><div id="tm-info"></div></div>
@@ -136,12 +138,12 @@
 
 <!-- TRAIN -->
 <section id="v-train" hidden>
- <div class="chips when" id="o-when"></div>
+ <div class="chips when fit" id="o-when"></div>
  <div class="field"><span class="lab">Pick a session</span><div class="chips wrap" id="o-tpl"></div></div>
  <div id="o-rows" class="exrows"></div>
  <button class="ghost small" id="o-add">+ Exercise</button>
  <div id="o-fin">
- <div class="field"><span class="lab">Duration</span><div class="chips" id="o-min"></div></div>
+ <div class="field"><span class="lab">Duration</span><div class="chips fit" id="o-min"></div></div>
  <div class="field"><span class="lab">Effort <b id="o-rpe-v">6</b> <span id="o-rpe-w" class="mut">hard</span></span><input type="range" id="o-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
  <button class="save" id="o-save">Save session</button>
  </div>
@@ -152,10 +154,10 @@
 <!-- FOOD -->
 <section id="v-food" hidden>
  <div class="macros" id="f-macros"></div>
- <div class="field"><div class="chips" id="f-meal"></div></div>
+ <div class="field"><div class="chips fit" id="f-meal"></div></div>
  <div class="addrow">
   <label class="pri camera" for="f-photo"><svg aria-hidden="true"><use href="#i-cam"/></svg>Photo<input type="file" id="f-photo" accept="image/*" capture="environment" hidden></label>
-  <input id="f-q" type="search" placeholder="or search: chicken curry, rice, egg…" autocomplete="off" aria-label="Search food">
+  <input id="f-q" type="search" placeholder="Search food" autocomplete="off" aria-label="Search food">
  </div>
  <div id="f-recent"></div>
  <ul class="list results" id="f-res"></ul>
@@ -203,15 +205,15 @@
   <p class="hint" id="f-learnst"></p>
   <ul class="facts" id="f-learn"></ul>
  </details>
- <p class="hint src">Values per 100 g: USDA FoodData Central, FNDDS 2021-2023 (foods as eaten, public domain), and Food Composition Table for Bangladesh, 2013 (INFS, University of Dhaka).</p>
+ <p class="hint src">Protein target when set to Auto: 1.6 g per kg of bodyweight, within the 1.4–2.0 g sports-nutrition guidance (Jäger et al. 2017, doi:10.1186/s12970-017-0177-8). Values per 100 g: USDA FoodData Central, FNDDS 2021-2023 (foods as eaten, public domain), and Food Composition Table for Bangladesh, 2013 (INFS, University of Dhaka).</p>
 </section>
 
 <!-- MOVE -->
 <section id="v-move" hidden>
- <p class="hint">You get coaching on flow, stops, arms and legs, based on published climbing research. Film from behind, 3–5 m back, phone still, whole body and the problem in view. Tracking runs on your phone.</p>
- <div class="field"><span class="lab">Wall</span><div class="chips" id="m-wall"></div></div>
+ <div class="field"><span class="lab">Wall</span><div class="chips fit" id="m-wall"></div></div>
  <div class="row2"><button class="pri" id="m-live">Live camera</button><label class="ghost filebtn btnlike">Choose video<input type="file" id="m-file" accept="video/*" hidden></label></div>
  <p id="m-st" class="hint"></p>
+ <ul class="film" id="m-how"><li>Film from behind, 3–5 m back.</li><li>Keep the phone still, with your whole body and the problem in view.</li><li>You get coaching on flow, stops, arms and legs, based on published climbing research. Tracking runs on your phone.</li></ul>
  <div class="stage" id="m-stage" hidden><video id="m-vid" playsinline muted></video><canvas id="m-cv"></canvas>
  <div class="live" id="m-live-v"></div></div>
  <div class="row2" id="m-ctl" hidden><button class="save" id="m-stop">Stop and see summary</button></div>
@@ -238,6 +240,7 @@
 <section id="v-set" hidden>
  <h2>You</h2>
  <div class="steps" id="s-steps"></div>
+ <p class="hint">Protein on Auto means 1.6 g per kg. Age is only used to work out effort from heart rate.</p>
  <div class="field"><span class="lab">Goal grade</span><div class="chips grades" id="s-goal"></div></div>
  <h2>Sync</h2>
  <p class="hint" id="sy-st">Not connected. Your log is saved on this phone.</p>

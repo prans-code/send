@@ -146,6 +146,7 @@ const cEff = effort('c-rpe', 'c-rpe-v', 'c-rpe-w', C);
 $('c-rpe').onchange = () => { if (sessOf(C.day)) editSess({ rpe: C.rpe }); };
 $('c-grades').innerHTML = GR.map((g, i) => `<button type="button" data-g="${i}">${g}</button>`).join('');
 $('c-grades').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const x = sessOf(C.day), sends = [...(x?.sends || []), +b.dataset.g]; editSess({ sends, hard: Math.max(...sends) }); toast(GR[b.dataset.g] + ' sent'); puff(b); };
+$('c-harder').onclick = () => { drawClimb.all = true; drawClimb(); };
 $('c-sends').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const x = sessOf(C.day); if (!x) return; const sends = [...(x.sends || [])], i = sends.lastIndexOf(+b.dataset.rm); if (i >= 0) sends.splice(i, 1); editSess({ sends, hard: sends.length ? Math.max(...sends) : null }); };
 $('c-notes').onchange = () => editSess({ notes: $('c-notes').value.trim() });
 $('c-save').onclick = () => { editSess({}); toast('Session saved'); };
@@ -168,7 +169,10 @@ function drawClimb() {
   $('c-min-f').hidden = !!(x && isWatch(x));
   if (document.activeElement !== $('c-notes')) $('c-notes').value = x?.notes || '';
   $('c-save').hidden = !!x; cType(); cMin();
-  [...$('c-grades').children].forEach((b, i) => b.classList.toggle('goal', db.me.goal === i));
+  // show two rows, or as many as reach two past your best or goal; the rest wait behind one button
+  const top = Math.max(db.me.goal ?? 0, ...live('climb').map(c => c.hard ?? 0)) + 2, show = drawClimb.all ? GR.length : Math.min(GR.length, Math.max(12, Math.ceil((top + 1) / 6) * 6));
+  [...$('c-grades').children].forEach((b, i) => { b.classList.toggle('goal', db.me.goal === i); b.hidden = i >= show; });
+  $('c-harder').hidden = show >= GR.length;
 }
 function climbLi(x) {
   const parts = [isWatch(x) ? 'Watch' : '', durTxt(+x.min || 0), x.rpe ? 'effort ' + x.rpe + (x.rpeAuto ? ' (heart rate)' : '') : '', x.hr ? x.hr + ' bpm' : '', x.sends?.length ? x.sends.length + ' sends, best ' + GR[x.hard] : '', x.notes ? esc(x.notes) : ''].filter(Boolean).join(' · ');
@@ -192,7 +196,7 @@ chips($('h-proto'), Object.entries(PROTO).map(([k, p]) => [k, p ? p[5] : 'Custom
 $('h-steps').addEventListener('click', () => { proto = 'cus'; document.querySelectorAll('#h-proto button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'cus')); resetTm(); });
 let ac = null, tick = null, wake = null;
 function beep(f, d) { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.value = .25; o.start(); o.stop(ac.currentTime + d); } catch { } }
-function resetTm() { clearInterval(tick); tick = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ring').style.strokeDashoffset = 0; $('tm-ph').textContent = 'Hang timer'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.on} s hangs · ${H.sets} sets × ${H.reps} reps`; $('tm-go').textContent = 'Start'; }
+function resetTm() { clearInterval(tick); tick = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ring').style.strokeDashoffset = 0; $('tm-ph').textContent = 'Hang timer'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.on} s hangs · ${H.sets} set${H.sets === 1 ? '' : 's'}${H.reps > 1 ? ` × ${H.reps} reps` : ''}`; $('tm-go').textContent = 'Start'; }
 $('tm-stop').onclick = resetTm;
 $('tm-go').onclick = async () => {
   if (tick) { resetTm(); return; }
@@ -376,7 +380,7 @@ function drawFoodHelp(tot, pt, kt) {
       const { out, left } = foodIdeas(gap, kt ? kt - tot.k : null); ideas = out;
       html = `<h4>${round(gap)} g protein to go</h4>` + (out.length ? `<ul class="list fh">${out.map((c, i) => `<li><div><b>${esc(c.mine ? c.f.en.split(',')[0] : c.label[0].toUpperCase() + c.label.slice(1))}${c.mine ? ' <span class="tag">you eat this</span>' : ''}</b><small>${esc(c.mine ? c.label : round(c.g) + ' g')} · ${round(c.p)} g protein · ${round(c.k)} kcal</small></div><button class="ghost small" data-idea="${i}" type="button">Add</button></li>`).join('')}</ul>${left > 2 ? `<p class="hint">That still leaves about ${round(left)} g.</p>` : ''}` : '<p class="hint">No suggestion fits what is left of your calories today.</p>');
     }
-    html += `<p class="hint">Target ${pt} g = ${db.me.bw} kg × ${+db.me.pk || 1.6} g/kg${db.me.pk ? ' (your setting)' : ' (sports-nutrition guidance: 1.4–2.0 g/kg; change it in Settings)'}. Nutrients from the food tables (Bangladesh FCTB 2013, USDA FNDDS); portions are rough.</p>`;
+    html += `<p class="hint">Target: ${db.me.bw} kg × ${+db.me.pk || 1.6} g${db.me.pk ? ', your setting' : ''}. Portions are rough.</p>`;
   }
   box.innerHTML = html;
   // recent foods and "same as yesterday"
@@ -541,9 +545,9 @@ $('m-save').onclick = () => { const s = window.__poseSummary; if (!s) return; pu
 /* ================= SETTINGS ================= */
 const showS = steppers($('s-steps'), [
   { id: 'sbw', label: 'Bodyweight (kg)', get: () => +db.me.bw || 0, set: v => setMe({ bw: v }), step: 0.5, min: 0 },
-  { id: 'spk', label: 'Protein target (g per kg; 0 = 1.6)', get: () => +db.me.pk || 0, set: v => setMe({ pk: v }), step: 0.1, min: 0 },
-  { id: 'skc', label: 'Calories target (kcal)', get: () => +db.me.kcal || 0, set: v => setMe({ kcal: v }), step: 50, min: 0 },
-  { id: 'sag', label: 'Age (for heart-rate effort)', get: () => +db.me.age || 0, set: v => setMe({ age: v }), step: 1, min: 0, max: 99 },
+  { id: 'spk', label: 'Protein (g per kg)', fmt: v => v || 'Auto', get: () => +db.me.pk || 0, set: v => setMe({ pk: v }), step: 0.1, min: 0 },
+  { id: 'skc', label: 'Calories (kcal)', fmt: v => v || 'None', get: () => +db.me.kcal || 0, set: v => setMe({ kcal: v }), step: 50, min: 0 },
+  { id: 'sag', label: 'Age', fmt: v => v || '–', get: () => +db.me.age || 0, set: v => setMe({ age: v }), step: 1, min: 0, max: 99 },
 ]);
 const sGoal = chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }));
 // Your own Supabase project. The publishable key is meant to be public: your rows are protected by sign-in and row-level security.
@@ -579,7 +583,7 @@ function drawData() {
 /* ================= READINESS ================= */
 import { ITEMS, readiness, RESEARCH as R_RESEARCH } from './readiness.js';
 import { learn, fingerLoad, maxGrade } from './fingers.js';
-import { stateOf, wallSvg, headline, healing, partText } from './home.js';
+import { stateOf, wallSvg, headline, healing, partText, readouts } from './home.js';
 import { fixScan, learnPortions, portionFacts, RAW_TO_COOKED } from './portions.js';
 import { buildFoods, searchFoods as findFoods } from './foodsearch.js';
 const CK = {}; let ckEdit = false, R = null; // R: today's readiness, null until you check in
@@ -615,9 +619,10 @@ function drawReady() {
   const unrated = [...acts, ...live('hangs'), ...live('climb').filter(x => x.src === 'Apple Health')].filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
   const ask = unrated.map(x => `<div class="ask"><span>How hard was <b>${esc(actLabel(x))}</b>, ${esc(fmtD(x.day))}, ${x.min} min?</span>${rateChips(x)}</div>`).join('');
   drawYou();
-  const plan = [...r.plan, ...fr.plan].map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span aria-hidden="true">›</span>' : ''}</li>`).join('');
-  $('r-card').innerHTML = `${ask}${healing(fr, t, dayAdd)}<h2>Today</h2><ul class="todo">${plan}</ul>
-    <div class="rfoot"><button class="link" id="r-edit" type="button">Change check-in</button></div>`;
+  // "Hang first, then climb" is the order of the day, not a third job: say it in the heading and list hangs, then climbing
+  const both = r.plan[0]?.[0] === 'Hang first, then climb', steps = both ? [...fr.plan, ...r.plan.slice(1)] : [...r.plan, ...fr.plan];
+  const plan = steps.map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span aria-hidden="true">›</span>' : ''}</li>`).join('');
+  $('r-card').innerHTML = `${ask}<div class="hrow"><h2>${both ? 'Hang first, then climb' : 'Today'}</h2><button class="link" id="r-edit" type="button">Change check-in</button></div><ul class="todo">${plan}</ul>${both ? '<p class="hint">Or split them across two days.</p>' : ''}${healing(fr, t, dayAdd)}`;
   $('r-why').innerHTML = `<details class="more why"><summary>How Send worked this out</summary><p><b>Climb ${r.score} of 100.</b> ${esc(r.why.join(' ') || 'From your check-in.')}</p><p><b>Fingers ${fr.score} of 100.</b> ${esc(fr.why.join(' '))}</p>${LEARN}${R_RESEARCH}</details>`;
 }
 // the climber, the sentence under it, and what a tapped body part says (drawing code in home.js)
@@ -627,16 +632,20 @@ function drawYou() {
   const svg = wallSvg(st, climbs, ctx);
   if (drawYou.last !== svg) { drawYou.last = svg; $('h-you').innerHTML = svg; }   // redraw only when something changed
   $('h-you').querySelectorAll('[data-part]').forEach(e => e.classList.toggle('on', e.dataset.part === part));
+  const protein = round(live('food').filter(x => x.day === t).reduce((a, x) => a + x.protein, 0));
   if (part) {
-    const protein = round(live('food').filter(x => x.day === t).reduce((a, x) => a + x.protein, 0)), move = live('move').filter(x => !x.ref && x.climbSec).sort((a, b) => b.upd - a.upd)[0];
+    const move = live('move').filter(x => !x.ref && x.climbSec).sort((a, b) => b.upd - a.upd)[0];
     const [txt, btn, go] = partText(part, { R, protein, target: proTarget(), move });
     $('h-say').innerHTML = `<p>${esc(txt)}</p><button type="button" class="link" data-go="${go}">${btn}</button>`;
   } else $('h-say').innerHTML = `<p>${esc(headline(st, ctx))}</p>`;
+  const nums = $('h-nums'); nums.hidden = !R;
+  if (R) nums.innerHTML = readouts({ R, protein, target: proTarget(), today: t, dayAdd }).map(([p, l, n, w, k]) => `<button type="button" data-part="${p}" aria-pressed="${part === p}" class="${k}"><span>${l}</span><b>${esc(n)}</b><small>${esc(w)}</small></button>`).join('');
+  document.body.classList.toggle('asking', !R);   // before the check-in, the check-in is the one main button
   // on a day off the wall, food comes first
-  const off = st === 'rest' || st === 'easy', [climb, meal] = $('h-quick').children; climb.classList.toggle('pri', !off); meal.classList.toggle('pri', off);
+  const off = st === 'rest' || st === 'easy', [climb, meal] = $('h-quick').children; climb.classList.toggle('pri', !!R && !off); meal.classList.toggle('pri', off);
 }
-{ const pick = e => { const g = e.target.closest('[data-part]'); if (!g) return; e.preventDefault(); part = part === g.dataset.part ? null : g.dataset.part; drawYou(); };
-  $('h-you').addEventListener('click', pick); $('h-you').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pick(e); }); }
+{ const pick = e => { const g = e.target.closest('[data-part]'); if (!g) return; e.preventDefault(); const p = g.dataset.part, num = g.closest('#h-nums'); part = part === p ? null : p; drawYou(); if (num) $('h-nums').querySelector(`[data-part=${p}]`)?.focus({ preventScroll: true }); };
+  $('h-you').addEventListener('click', pick); $('h-nums').addEventListener('click', pick); $('h-you').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pick(e); }); }
 $('r-card').addEventListener('click', e => {
   const b = e.target.closest('[data-ck] button');
   if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); const em = b.closest('.ck').querySelector('em'); em.className = ''; em.textContent = ITEMS.find(i => i[0] === k)[2][CK[k] - 1]; return; }
@@ -771,6 +780,7 @@ export function render() {
   const mx = Math.max(1, ...days.map(x => x[1]));
   const hot = (i, v) => { const prior = days.slice(Math.max(0, i - 7), i).map(x => x[1]).filter(Boolean); const a = prior.reduce((s, x) => s + x, 0) / (prior.length || 1); return prior.length >= 2 && v > 1.5 * a; };
   drawDays(days, mx, hot);
+  { const n = all.filter(x => x.day > dayAdd(t, -14) && x.day <= t).length; $('h-wk').textContent = n ? n + (n === 1 ? ' session' : ' sessions') : ''; }
   $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(climbLi).join('') || '<li class="hint">No sessions yet.</li>';
   drawClimb();
   $('l-hang').innerHTML = [...live('hang'), ...live('hangs')].sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => x.kind === 'hangs'
@@ -778,8 +788,8 @@ export function render() {
     : li(x, `${esc(fmtD(x.day))} · ${round(pct(x))}%`, `${x.edge} mm ${esc(x.grip.toLowerCase())} · ${esc(x.hand.toLowerCase())} · ${x.time} s · ${x.add > 0 ? '+' : ''}${x.add} kg at ${x.bw} kg`)).join('') || '<li class="hint">No tests yet.</li>';
   $('l-train').innerHTML = trains.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${esc(x.focus)}`, `${x.min} min · effort ${x.rpe} · ${x.rows.map(r => esc(r[0]) + ' ' + esc(r[1]) + '×' + esc(r[2]) + (r[3] ? ' +' + esc(r[3]) + ' kg' : '')).join(', ')}`)).join('') || '<li class="hint">No sessions yet.</li>';
   const M = [['Protein', tot.p, pt, 'g'], ['kcal', tot.k, kt, ''], ['Carbs', tot.c, 0, 'g'], ['Fat', tot.f, 0, 'g']];
-  const tc = tot.c * 4 + tot.f * 9 + tot.p * 4 || 1;
-  $('f-macros').innerHTML = M.map(([n, v, tg, u], i) => { const fr = tg ? Math.min(1, v / tg) : (i > 1 ? (n === 'Carbs' ? v * 4 : v * 9) / tc : 0); return `<div class="macro${i > 1 ? ' c' : ''}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27"/><circle class="pr" cx="32" cy="32" r="27" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - fr}"/></svg><b>${round(v)}${u}</b><span>${n}${tg ? ' / ' + tg : ''}</span></div>`; }).join('');
+  // a ring only where there is a target to fill; the rest are plain numbers
+  $('f-macros').innerHTML = M.map(([n, v, tg, u]) => tg ? `<div class="macro"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27"/><circle class="pr" cx="32" cy="32" r="27" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - Math.min(1, v / tg)}"/></svg><b>${round(v)}${u}</b><span>${n} / ${tg}</span></div>` : `<div class="macro c"><b>${round(v)}${u}</b><span>${n}</span></div>`).join('');
   drawFoodHelp(tot, pt, kt);
   $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => li(x, `${esc(x.meal)} · ${esc(x.name)}`, `${esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}`)).join('') || '<li class="hint">Nothing yet today.</li>';
   $('l-serv').innerHTML = live('serving').sort((a, b) => a.name.localeCompare(b.name)).map(x => li(x, esc(x.label), `${esc(x.name)} · ${unitTxt(x.g, x.key.startsWith('dish:'))}`)).join('') || '<li class="hint">None yet. Pick a food, set the amount, then Save as my serving.</li>';

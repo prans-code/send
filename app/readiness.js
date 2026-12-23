@@ -97,6 +97,7 @@ export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [
   else if (f < 50 && cb !== 'fix') cp = [['Climb, spare the fingers', 'Hard moves on big holds, slopers and compression. Skip small crimps and the board.', 'climb']];
   else if (f < 75 && cb === 'ok') cp = [['Limit bouldering, open-hand', 'Hard problems, but favour open-hand grips over full crimps. Stop when moves get sloppy.', 'climb']];
   if (score < 55 && fb !== 'fix') { fb = 'info'; fp = [['Skip the hangboard too', 'Your body needs an easier day; max hangs on a low day add load without much benefit.', null]]; }
+  if (cb === 'fix' && ft === 'Let them recover') fp = [['No hangboard today', 'Let your fingers rest with the rest of you.', null]];
   if (fb === 'ok' && cb === 'ok') cp = [['Hang first, then climb', 'Max hangs while fresh, then limit or volume bouldering. Or split them across two days.', 'hang'], ...cp];
 
   return { climb: { score, band: cb, title: ct, plan: cp, why: cw }, finger: { score: f, band: fb, title: ft, plan: fp, why: fw, fatigue: Math.round(fat), ref: Math.round(L.ref), half: L.half, forecast, readyIn } };

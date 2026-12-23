@@ -63,17 +63,19 @@ export function wallSvg(state, climbs, { GR, goal, today }) {
   const spots = [[136, 164, '<path class="hold" d="M147 166c2-8 14-10 21-5s4 13-4 14-19-1-17-9z"/>'],
     [131, 322, '<ellipse class="past" cx="152" cy="331" rx="10" ry="6.5" transform="rotate(8 152 331)"/>'],
     [98, 412, '<ellipse class="past" cx="118" cy="414" rx="9" ry="6.5" transform="rotate(-14 118 414)"/>']];
-  const holds = spots.map(([x, y, h], i) => { const m = b.at(-1 - i); return h + (m && b.length > i ? `<text x="${x}" y="${y}" text-anchor="end">${GR[m.g]}</text><text class="w" x="${x}" y="${y + 15}" text-anchor="end">${esc(when(m.day))}</text>` : ''); }).join('');
+  const holds = spots.map(([x, y, h], i) => { const m = b.at(-1 - i); return h + (m && b.length > i ? `<text x="${x}" y="${y}" text-anchor="end">${GR[m.g]}</text><text class="w" x="${x}" y="${y + 18}" text-anchor="end">${esc(when(m.day))}</text>` : ''); }).join('');
   const label = top ? `Your best is ${GR[top.g]}. ${b.length > 1 ? 'Earlier bests: ' + b.slice(-3, -1).map(m => GR[m.g] + ' in ' + when(m.day)).join(', ') + '. ' : ''}Next: ${GR[next]}.` : 'Your wall, ready for a first climb.';
-  return `<svg viewBox="0 0 390 486" role="group" aria-label="${esc(label)}">
+  // the scene is drawn at 390 x 486, then set smaller and to the right, so the title sits beside the wall and the day fits on one screen
+  return `<svg viewBox="0 0 390 372" role="group" aria-label="${esc(label)}">
  <defs><radialGradient id="you-g"><stop offset="0" stop-color="var(--ac)" stop-opacity=".75"/><stop offset=".45" stop-color="var(--ac)" stop-opacity=".25"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></radialGradient></defs>
- <path class="k" d="M-6 470c70-5 150 3 236-1s120 3 168-2"/>
+ <path class="k" d="M-6 358c70-4 150 2 236-1s120 2 168-1"/>
+ <g transform="translate(84) scale(.76)">
  <path class="k" d="M24 469C4 392 6 250 62 166S190 64 268 60s96 74 104 168c8 90 6 172-6 240"/>
- <path class="k thin" d="M340 92c-10 60 14 112 2 182-6 40 0 66 4 92M36 226c30 26 40 84 32 124M276 340c12-5 24-3 32 4M176 392c12-5 26-4 36 2M46 469l5-13 4 13M60 469l3-9 4 9M348 468l4-11 5 11"/>
+ <path class="k thin" d="M346 150c-6 44 8 84 0 124-6 40-4 66 0 92M36 226c30 26 40 84 32 124M276 340c12-5 24-3 32 4M176 392c12-5 26-4 36 2M46 469l5-13 4 13M60 469l3-9 4 9M348 468l4-11 5 11"/>
  <path class="rope" d="M118 412Q122 360 152 330T158 168Q200 120 250 112"/>
  ${holds}<path class="next" d="M242 110c1-9 13-12 20-7s6 14-3 16-18 0-17-9z"/><path class="hold" d="M222 311c3-4 12-4 14 0s-3 6-8 6-8-3-6-6z" opacity=".6"/>
- ${(top ? top.g === GR.length - 1 : goal == null) ? '' : `<text x="274" y="112">${GR[next]}</text><text class="w" x="274" y="127">${goal === next ? 'your goal' : 'next'}</text>`}
- ${POSES[state](!!top)}</svg>`;
+ ${(top ? top.g === GR.length - 1 : goal == null) ? '' : `<text x="274" y="112">${GR[next]}</text><text class="w" x="274" y="130">${goal === next ? 'your goal' : 'next'}</text>`}
+ ${POSES[state](!!top)}</g></svg>`;
 }
 
 // the sentence under the wall
@@ -95,18 +97,29 @@ export function healing(fr, today, dayAdd) {
   const f = fr.forecast; if (!f || fr.readyIn === 0) return '';
   const wd = d => new Date(dayAdd(today, d) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short' });
   const full = d => new Date(dayAdd(today, d) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' });
-  const X = d => 10 + d * 82, Y = s => 84 - s * .72, r = fr.readyIn, pts = f.map((s, d) => [X(d), Y(s)]);
+  const low = Math.min(60, ...f), X = d => 10 + d * 82, Y = s => 62 - (s - low) / (100 - low) * 50, r = fr.readyIn, pts = f.map((s, d) => [X(d), Y(s)]);
   let path = `M${pts[0]}`; for (let i = 1; i < pts.length; i++) { const mx = (pts[i - 1][0] + pts[i][0]) / 2; path += `C${mx} ${pts[i - 1][1]} ${mx} ${pts[i][1]} ${pts[i]}`; }
   const title = r == null ? 'Fingers need a few more days' : r === 1 ? 'Fingers probably ready tomorrow' : `Fingers probably ready on ${full(r)}`;
-  return `<div class="heal"><h2>${title}</h2><svg viewBox="0 0 350 108" role="img" aria-label="${title}">
+  return `<div class="heal"><h2>${title}</h2><svg viewBox="0 0 350 90" role="img" aria-label="${title}">
    <path class="rdy" d="M0 ${Y(75)}H350"/><text x="350" y="${Y(75) + 15}" text-anchor="end">ready</text><path class="ln" d="${path}"/>
    <circle class="hold" cx="${X(0)}" cy="${pts[0][1]}" r="6"/>${r ? `<circle class="day" cx="${X(r)}" cy="${pts[r][1]}" r="6"/>` : ''}
-   ${f.map((_, d) => `<text x="${d ? X(d) : 0}" y="104"${d ? ' text-anchor="middle"' : ''}>${d ? wd(d) : 'today'}</text>`).join('')}</svg>
+   ${f.map((_, d) => `<text x="${d ? X(d) : 0}" y="86"${d ? ' text-anchor="middle"' : ''}>${d ? wd(d) : 'today'}</text>`).join('')}</svg>
    <p class="hint">An estimate from your log, if you don’t load them again before then.</p></div>`;
+}
+
+// the three numbers under the sentence: [part, label, number, word, tone]. They open the same notes as tapping the climber.
+export function readouts({ R, protein, target, today, dayAdd }) {
+  const r = R.finger.readyIn, hurt = R.finger.forecast == null;
+  const when = r === 0 ? 'ready' : hurt ? 'rest them' : r == null ? 'a few more days' : r === 1 ? 'ready tomorrow' : 'ready ' + new Date(dayAdd(today, r) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' });
+  const c = R.climb;
+  return [['body', 'Body', c.score, c.band === 'ok' ? 'ready' : c.score >= 55 ? 'go steady' : c.band === 'info' ? 'take it easy' : 'rest', c.band],
+    ['hands', 'Fingers', R.finger.score, when, r === 0 ? 'ok' : R.finger.band],
+    ['belly', 'Protein', protein + ' g', target ? (protein >= target ? 'target met' : 'of ' + target + ' g') : 'no target yet', target && protein >= target ? 'ok' : '']];
 }
 
 // what each tapped body part says: [text, button, screen]
 export function partText(part, { R, protein, target, move }) {
+  if (part === 'body') return [R ? `${R.climb.title}. ${R.climb.why.join(' ')}` : 'Check in below to see how ready you are.', 'Open Climb', 'climb'];
   if (part === 'hands') return [R ? R.finger.why.join(' ') : 'Check in below to see how recovered your fingers are.', 'Open Fingers', 'hang'];
   if (part === 'belly') return [target ? (protein >= target ? `${protein} g protein today. That’s your target met.` : `${protein} of ${target} g protein so far today.`) : `${protein} g protein so far today. Add your bodyweight in Settings for a target.`, 'Open Food', 'food'];
   if (!move) return ['No climbs filmed yet. Film one to see how you move.', 'Open Move', 'move'];

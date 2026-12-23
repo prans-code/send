@@ -13,7 +13,6 @@ const round = (n, d = 0) => { const f = 10 ** d; return Math.round((+n || 0) * f
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
 
 const GR = ['V0', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'V17'];
-const FONT = ['4', '5', '5+', '6A', '6B', '6C', '7A', '7A+', '7B', '7C', '7C+', '8A', '8A+', '8B', '8B+', '8C', '8C+', '9A'];
 const EFFORT = ['', 'very easy', 'easy', 'easy', 'moderate', 'moderate', 'hard', 'hard', 'very hard', 'very hard', 'maximal'];
 
 /* ================= data store ================= */
@@ -81,6 +80,7 @@ const minOpts = [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [1
 /* ================= routing ================= */
 const VIEWS = ['home', 'climb', 'hang', 'train', 'food', 'move', 'set'];
 const TITLES = { home: 'Send', climb: 'Climbing', hang: 'Fingers', train: 'Off-wall', food: 'Food', move: 'Movement', set: 'Settings' };
+let part = null; // the body part tapped on Home
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   VIEWS.forEach(x => $('v-' + x).hidden = x !== v);
@@ -90,7 +90,8 @@ function route() {
   // lines, scores and the wall draw themselves in when a screen opens (CSS does the work; skipped with reduced motion)
   document.body.classList.remove('enter'); void document.body.offsetWidth; document.body.classList.add('enter');
   clearTimeout(route.t); route.t = setTimeout(() => document.body.classList.remove('enter'), 1600);
-  const ha = $('hd-art'); ha.setAttribute('viewBox', v === 'home' ? '0 0 320 150' : '0 0 96 56'); ha.firstElementChild.setAttribute('href', '#art-' + v);
+  const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + v);
+  if (part) { part = null; drawYou(); }
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -578,15 +579,17 @@ function drawData() {
 /* ================= READINESS ================= */
 import { ITEMS, readiness, RESEARCH as R_RESEARCH } from './readiness.js';
 import { learn, fingerLoad, maxGrade } from './fingers.js';
+import { stateOf, wallSvg, headline, healing, partText } from './home.js';
 import { fixScan, learnPortions, portionFacts, RAW_TO_COOKED } from './portions.js';
 import { buildFoods, searchFoods as findFoods } from './foodsearch.js';
-const CK = {}; let ckEdit = false;
+const CK = {}; let ckEdit = false, R = null; // R: today's readiness, null until you check in
 function drawReady() {
   const t = today(), checks = live('check'), check = checks.find(c => c.day === t);
   if (!check || ckEdit) {
     if (check && !Object.keys(CK).length) ITEMS.forEach(([k]) => CK[k] = check[k]);
     $('hg-ready').innerHTML = '<div><b>Ready to hang?</b><small>Answer 5 quick questions on Home to see your finger score.</small></div><span>›</span>';
-    $('r-card').innerHTML = `<h3>How do you feel?</h3>` +
+    R = null; $('r-why').innerHTML = ''; drawYou();
+    $('r-card').innerHTML =
       ITEMS.map(([k, label, words]) => `<div class="ck"><div><span>${label}</span><em${CK[k] ? '' : ' class="rng"'}>${CK[k] ? words[CK[k] - 1] : words[0] + ' … ' + words[4]}</em></div><div class="dots" data-ck="${k}">${words.map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${CK[k] == i + 1}" aria-label="${label}: ${w}"></button>`).join('')}</div></div>`).join('') +
       `<button class="save" id="r-save">See today's plan</button>`;
     return;
@@ -595,7 +598,7 @@ function drawReady() {
   const fingerRecs = [...live('hang'), ...live('hangs'), ...live('train')];
   const best = maxGrade(climbs, t, dayAdd), loads = [...climbs, ...fingerRecs].map(x => ({ day: x.day, ...fingerLoad(x, best) })).filter(l => l.fl > 0);
   const learned = learn({ checks, loads, climbs, scores: checks.filter(c => c.sc).map(c => ({ day: c.day, climb: c.sc[0] })), today: t, dayAdd });
-  const R = readiness({ check, checks, sessions, climbs, fingerRecs, learned, today: t, dayAdd }), r = R.climb, fr = R.finger;
+  R = readiness({ check, checks, sessions, climbs, fingerRecs, learned, today: t, dayAdd }); const r = R.climb, fr = R.finger;
   // keep the morning's scores with the check-in, so Send can later see how scores relate to your sessions
   if (!check.sc) { check.sc = [r.score, fr.score]; check.upd = Date.now(); check.dirty = true; saveLocal(); pushSoon(); }
   const conf = w => w >= .6 ? 'fairly sure' : w >= .3 ? 'getting there' : 'early guess';
@@ -611,12 +614,29 @@ function drawReady() {
   r.why.unshift(...recent);
   const unrated = [...acts, ...live('hangs'), ...live('climb').filter(x => x.src === 'Apple Health')].filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
   const ask = unrated.map(x => `<div class="ask"><span>How hard was <b>${esc(actLabel(x))}</b>, ${esc(fmtD(x.day))}, ${x.min} min?</span>${rateChips(x)}</div>`).join('');
-  const ring = (x, lab) => `<div class="rcol ${x.band}"><div class="rr"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="tr" d="M50 7c24 0 43 18 43 42 1 25-19 44-44 44C25 93 7 74 7 50 7 27 26 6 52 8"/><circle class="pr" cx="50" cy="50" r="41" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - x.score / 100}"/></svg><b class="big">${x.score}</b></div><span class="lab">${lab}</span><h3>${esc(x.title)}</h3></div>`;
-  const plan = p => `<ul class="plan">${p.map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span>›</span>' : ''}</li>`).join('')}</ul>`;
-  $('r-card').innerHTML = `<div class="rtwo">${ring(r, 'Climb')}${ring(fr, 'Fingers')}</div>${ask}<h4 class="today">Today</h4>${plan([...r.plan, ...fr.plan])}
-    <div class="rfoot"><button class="link" id="r-edit" type="button">Change check-in</button></div>
-    <details class="more why"><summary>Why these scores</summary><p><b>Climb ${r.score}.</b> ${esc(r.why.join(' ') || 'From your check-in.')}</p><p><b>Fingers ${fr.score}.</b> ${esc(fr.why.join(' '))}</p>${LEARN}${R_RESEARCH}</details>`;
+  drawYou();
+  const plan = [...r.plan, ...fr.plan].map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span aria-hidden="true">›</span>' : ''}</li>`).join('');
+  $('r-card').innerHTML = `${ask}${healing(fr, t, dayAdd)}<h2>Today</h2><ul class="todo">${plan}</ul>
+    <div class="rfoot"><button class="link" id="r-edit" type="button">Change check-in</button></div>`;
+  $('r-why').innerHTML = `<details class="more why"><summary>How Send worked this out</summary><p><b>Climb ${r.score} of 100.</b> ${esc(r.why.join(' ') || 'From your check-in.')}</p><p><b>Fingers ${fr.score} of 100.</b> ${esc(fr.why.join(' '))}</p>${LEARN}${R_RESEARCH}</details>`;
 }
+// the climber, the sentence under it, and what a tapped body part says (drawing code in home.js)
+function drawYou() {
+  const t = today(), climbs = live('climb'), check = live('check').find(c => c.day === t), fv = +check?.fingers || 3, st = stateOf(R, fv);
+  const ctx = { climbs, R, fingers: fv, GR, today: t, goal: db.me.goal };
+  const svg = wallSvg(st, climbs, ctx);
+  if (drawYou.last !== svg) { drawYou.last = svg; $('h-you').innerHTML = svg; }   // redraw only when something changed
+  $('h-you').querySelectorAll('[data-part]').forEach(e => e.classList.toggle('on', e.dataset.part === part));
+  if (part) {
+    const protein = round(live('food').filter(x => x.day === t).reduce((a, x) => a + x.protein, 0)), move = live('move').filter(x => !x.ref && x.climbSec).sort((a, b) => b.upd - a.upd)[0];
+    const [txt, btn, go] = partText(part, { R, protein, target: proTarget(), move });
+    $('h-say').innerHTML = `<p>${esc(txt)}</p><button type="button" class="link" data-go="${go}">${btn}</button>`;
+  } else $('h-say').innerHTML = `<p>${esc(headline(st, ctx))}</p>`;
+  // on a day off the wall, food comes first
+  const off = st === 'rest' || st === 'easy', [climb, meal] = $('h-quick').children; climb.classList.toggle('pri', !off); meal.classList.toggle('pri', off);
+}
+{ const pick = e => { const g = e.target.closest('[data-part]'); if (!g) return; e.preventDefault(); part = part === g.dataset.part ? null : g.dataset.part; drawYou(); };
+  $('h-you').addEventListener('click', pick); $('h-you').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pick(e); }); }
 $('r-card').addEventListener('click', e => {
   const b = e.target.closest('[data-ck] button');
   if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); const em = b.closest('.ck').querySelector('em'); em.className = ''; em.textContent = ITEMS.find(i => i[0] === k)[2][CK[k] - 1]; return; }
@@ -731,69 +751,6 @@ const loadOf = x => (+x.min || 0) * (+x.rpe || 0);
 const XI = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg>';
 function li(x, main, sub) { return `<li><div><b>${main}</b><small>${sub}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-rm-id]'); if (b) { remove(b.dataset.rmId); toast('Deleted'); } });
-/* ================= LIVING WALL (Home) ================= */
-// Your log drawn as a climbing wall: one row per week (this week at the top), one slot per day. Every day you
-// log something adds a hold: climbs are big holds (bigger with more sends, filled when you sent), finger work is a
-// crimp, off-wall training a volume, other workouts a foothold, a check-in alone a chalk mark. Positions and shapes
-// come from a hash of the date, so the wall never re-shuffles. A dashed route joins your climbing days.
-const HOLDS = ['M-9-2C-8-7-2-9 3-8s8 4 7 8-4 8-9 8-10-4-10-10z', 'M-10 1C-10-5-5-8 1-8S10-4 9 2 3 8-2 8-10 6-10 1z', 'M-8-5C-4-9 5-9 8-4s1 10-5 11-11-1-11-5 1-5 0-7z', 'M-9 0c0-6 6-9 11-8s7 6 6 10-7 7-11 6-6-3-6-8z'];
-function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-let wallFull = false;
-function dayInfo(d) {
-  const at = k => live(k).filter(x => x.day === d);
-  return { climb: at('climb'), hang: [...at('hang'), ...at('hangs')], train: at('train'), act: at('act'), check: at('check') };
-}
-function daySummary(d, i) {
-  const parts = [];
-  for (const x of i.climb) parts.push(`${x.type === 'Climbing (watch)' ? 'Climbing' : x.type}${x.sends?.length ? `, ${x.sends.length} send${x.sends.length > 1 ? 's' : ''}, best ${GR[x.hard]}` : ''}`);
-  for (const x of i.hang) parts.push(x.kind === 'hang' ? `Finger test ${round(pct(x))}%` : 'Hangboard: ' + (x.name || 'session'));
-  for (const x of i.train) parts.push('Off-wall: ' + x.focus);
-  for (const x of i.act) parts.push(actLabel(x));
-  if (!parts.length && i.check.length) parts.push('Checked in');
-  return new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ': ' + parts.join(' · ');
-}
-function drawWall() {
-  const box = $('h-wall'), t = today(), tD = new Date(t + 'T12:00'), mon = dayAdd(t, -((tD.getDay() + 6) % 7));
-  const days = new Set(db.items.filter(x => !x.deleted && x.day && ['climb', 'hang', 'hangs', 'train', 'act', 'check'].includes(x.kind)).map(x => x.day));
-  const first = [...days].sort()[0] || t;
-  const fMon = dayAdd(first, -((new Date(first + 'T12:00').getDay() + 6) % 7)), allWeeks = Math.max(1, Math.round((new Date(mon + 'T12:00') - new Date(fMon + 'T12:00')) / 6048e5) + 1);
-  const weeks = Math.min(wallFull ? 106 : 8, Math.max(6, allWeeks));
-  const W = 340, L = 30, R = 8, top = 10, rowH = 34, H = top + weeks * rowH + 8, cw = (W - L - R) / 7;
-  let bg = '', holds = '', marks = '', labels = '', n = 0; const route = [];
-  for (let w = 0; w < weeks; w++) {
-    const y0 = top + w * rowH;
-    if (w && w % 4 === 0) bg += `<path class="seam" d="M${L - 6} ${y0}H${W - 2}"/>`;
-    for (let c = 0; c < 7; c++) { const r = rng(hash('n' + w + c)); bg += `<circle class="tnut" cx="${(L + c * cw + cw * (.25 + r() * .5)).toFixed(1)}" cy="${(y0 + rowH * (.3 + r() * .4)).toFixed(1)}" r="1.3"/>`; }
-    for (let c = 6; c >= 0; c--) {
-      const d = dayAdd(mon, c - w * 7); if (d > t) continue;
-      if (d.endsWith('-01') || (w === weeks - 1 && c === 0)) labels += `<text class="mo" x="2" y="${y0 + rowH * .62}">${new Date(d + 'T12:00').toLocaleDateString('en-GB', { month: 'short' })}</text>`;
-      const r = rng(hash(d)), x = L + c * cw + cw / 2 + (r() - .5) * cw * .45, y = y0 + rowH / 2 + (r() - .5) * rowH * .35, rot = Math.round(r() * 360), shape = HOLDS[Math.floor(r() * 4)];
-      if (d === t) marks += `<circle class="todayring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14"/>`;
-      if (!days.has(d)) continue;
-      const i = dayInfo(d), tip = esc(daySummary(d, i)), g = (cls, body) => `<g class="h ${cls}" data-day="${d}" style="--i:${n++}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot})"><title>${tip}</title>${body}</g>`;
-      if (i.climb.length) {
-        const sends = i.climb.reduce((a, z) => a + (z.sends?.length || 0), 0), k = Math.min(1.45, .8 + sends * .07);
-        holds += g(sends ? 'send' : 'climb', `<path d="${shape}" transform="scale(${k.toFixed(2)})"/><circle class="bolt" r="1.8"/>`); route.push([x, y]);
-        if (i.hang.length) holds += g('crimp', `<rect x="9" y="-3" width="12" height="5" rx="2.5"/>`);
-      } else if (i.hang.length) holds += g('crimp', `<rect x="-9" y="-3.5" width="18" height="7" rx="3.5"/>`);
-      else if (i.train.length) holds += g('vol', `<path d="M-10 7L0-10 10 7z"/>`);
-      else if (i.act.length) holds += g('foot', `<path d="${shape}" transform="scale(.45)"/>`);
-      else holds += g('chalk', `<ellipse rx="9" ry="5"/>`);
-    }
-  }
-  route.reverse();
-  const path = route.length > 1 ? `<path class="route" pathLength="1" d="M${route.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L')}"/>` : '';
-  const last = route.at(-1);
-  const climber = last ? `<g class="climber" transform="translate(${(last[0] - 4).toFixed(1)} ${(last[1] - 4).toFixed(1)})"><circle cx="0" cy="-15" r="3.6"/><path d="M0-11v10M0-8l-6-5M0-8l5 1 3-5M0-1l-5 6-1 6M0-1l5 4 1 7"/></g>` : '';
-  const nHolds = days.size;
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="wallsvg" role="img" aria-label="Your wall: ${nHolds} days logged">${bg}${labels}${path}${marks}${holds}${climber}</svg>
-    <div class="wallcap"><span>${nHolds ? `${nHolds} day${nHolds > 1 ? 's' : ''} on your wall` : 'Log a climb and your first hold goes up'}</span>${allWeeks > 8 ? `<button type="button" class="link" id="wall-more">${wallFull ? 'Recent weeks' : `Whole wall · ${allWeeks} weeks`}</button>` : ''}</div>`;
-}
-$('h-wall').onclick = e => {
-  if (e.target.closest('#wall-more')) { wallFull = !wallFull; drawWall(); return; }
-  const h = e.target.closest('[data-day]'); if (h) toast(daySummary(h.dataset.day, dayInfo(h.dataset.day)));
-};
 // a little chalk puff where you tapped a send
 function puff(el) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -807,13 +764,9 @@ export function render() {
   $('h-date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const sum = (a, b) => all.filter(x => x.day > dayAdd(t, -b) && x.day <= dayAdd(t, -a)).reduce((s, x) => s + loadOf(x), 0);
   const wk = sum(0, 7), prev = sum(7, 14);
-  $('h-load').textContent = wk; $('h-load2').textContent = prev ? `${wk >= prev ? '+' : ''}${round((wk - prev) / prev * 100)}% vs week before` : 'min × effort';
-  const hi = climbs.filter(x => x.day > dayAdd(t, -30) && x.hard != null).reduce((a, x) => Math.max(a, x.hard), -1);
-  $('h-hard').textContent = hi < 0 ? '–' : GR[hi]; $('h-hard2').textContent = hi < 0 ? 'log a session' : FONT[hi] + ' Font' + (db.me.goal != null ? ' · goal ' + GR[db.me.goal] : '');
-  const best = live('hang').reduce((a, x) => Math.max(a, pct(x)), 0); $('h-max').textContent = best ? round(best) + '%' : '–';
+  $('h-load').textContent = `Last 7 days: ${wk} load points (minutes × effort)${prev ? `, ${wk >= prev ? '+' : ''}${round((wk - prev) / prev * 100)}% on the week before` : ''}.`;
   const foods = live('food').filter(x => x.day === t), tot = foods.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.protein, c: a.c + x.carb, f: a.f + x.fat }), { k: 0, p: 0, c: 0, f: 0 });
   const pt = proTarget(), kt = +db.me.kcal || 0;
-  $('h-pro').textContent = round(tot.p) + ' g'; $('h-pro2').textContent = pt ? `of ${pt} g` : 'set a target';
   const days = []; for (let i = 13; i >= 0; i--) { const d = dayAdd(t, -i); days.push([d, all.filter(x => x.day === d).reduce((a, x) => a + loadOf(x), 0)]); }
   const mx = Math.max(1, ...days.map(x => x[1]));
   const hot = (i, v) => { const prior = days.slice(Math.max(0, i - 7), i).map(x => x[1]).filter(Boolean); const a = prior.reduce((s, x) => s + x, 0) / (prior.length || 1); return prior.length >= 2 && v > 1.5 * a; };
@@ -838,7 +791,7 @@ export function render() {
   $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.src === 'Apple Health' ? 'Health' : x.name)} · ${x.min} min${x.kcal ? ' · ' + x.kcal + ' kcal' : ''}${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · effort ' + x.rpe + (x.rpeAuto ? ' from heart rate <button class="link" data-rerate="' + esc(x.id) + '">change</button>' : '') : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
   $('m-names').innerHTML = [...new Set(live('move').map(x => x.what).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}${x.ref ? ' · ' + esc(x.who || 'reference') : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
-  drawWall(); drawReady(); drawStrava(); drawData(); sGoal(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
+  drawReady(); drawStrava(); drawData(); sGoal(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
 
 // Safe start: if the last start never finished (the phone froze or was closed on a white screen), don't try again

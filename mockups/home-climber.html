@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Send Home mockup: the climber is you</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4eee3,#15171a);--ink:light-dark(#23201b,#ece5d8);--mut:light-dark(#6d6558,#a39c8d);
+ --line:light-dark(#ddd2c0,#30343a);--ac:light-dark(#b4502f,#e0805f);--sage:light-dark(#4d7758,#8db596);
+ --serif:Fraunces,Georgia,serif;--sans:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.sw{display:flex;justify-content:center;gap:4px;padding:8px;font-size:13px;color:var(--mut);border-bottom:1px dashed var(--line)}
+.sw button{min-height:36px;padding:4px 12px;border-radius:99px}
+.sw [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+main{max-width:430px;margin:0 auto;padding-bottom:92px;position:relative}
+header{position:absolute;top:12px;left:20px;z-index:1}
+h1{font:350 32px/1.1 var(--serif);margin:0}
+header p{margin:0;color:var(--mut);font-size:13px}
+#wall{display:block;width:100%;height:auto}
+#wall *{vector-effect:none}
+.k{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.thin{stroke-width:1.1;opacity:.45}
+.body{stroke-width:2.6}
+.headc{fill:var(--bg)}
+.hold{fill:var(--ac)}
+.next{fill:none;stroke:var(--ac);stroke-width:1.6;stroke-dasharray:3 4}
+.past{fill:none;stroke:var(--ac);stroke-width:1.6}
+.rope{fill:none;stroke:var(--ac);stroke-width:1.1;stroke-dasharray:2 6;stroke-linecap:round;opacity:.75}
+text{font:400 19px var(--serif);fill:var(--ink)}
+text.w{font:400 12px var(--sans);fill:var(--mut)}
+.glow{fill:url(#g);animation:pulse 3.4s ease-in-out infinite}
+.sore{stroke:var(--ac)}
+@keyframes pulse{50%{opacity:.55}}
+.pose{display:none}
+.s-fresh .p-fresh,.s-tired .p-tired,.s-rest .p-rest{display:block}
+.pose .body{stroke-dasharray:1;animation:draw .9s ease-out both}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.shake{animation:shake .5s ease-in-out infinite alternate}
+@keyframes shake{from{opacity:.2}to{opacity:1}}
+.hit{fill:transparent;cursor:pointer;pointer-events:all}
+.ring{fill:none;stroke:var(--ink);stroke-width:1.2;opacity:0}
+g[role=button]{outline:none}
+g[role=button]:focus-visible .ring,g[role=button].on .ring{opacity:.8}
+.say{padding:4px 20px 0;min-height:88px}
+.say p{font:350 27px/1.2 var(--serif);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.say button{margin-top:4px;padding:8px 0;min-height:40px;color:var(--ac);font-weight:500}
+.sec{padding:18px 20px 0}
+.sec h2{font:italic 400 20px var(--serif);margin:0 0 6px}
+.sec svg{display:block;width:100%;height:auto}
+.sec ol{margin:0;padding:0;list-style:none}
+.sec li{padding:9px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:14px}
+.sec li span{color:var(--mut)}
+.act{display:block;width:calc(100% - 40px);margin:22px 20px 0;min-height:50px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:500;font-size:16px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line)}
+nav div{max-width:430px;margin:auto;display:grid;grid-template-columns:repeat(6,1fr);height:58px;align-items:center;text-align:center;font-size:12px;color:var(--mut)}
+nav b{font-weight:500;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div class="sw" role="group" aria-label="Mockup state"><button data-s="fresh">Fresh</button><button data-s="tired">Tired fingers</button><button data-s="rest">Rest day</button></div>
+<main id="m">
+<header><h1>Send</h1><p>Wednesday 23 December</p></header>
+<svg id="wall" viewBox="0 0 390 486" role="group" aria-label="You on the wall">
+ <defs><radialGradient id="g"><stop offset="0" stop-color="var(--ac)" stop-opacity=".75"/><stop offset=".45" stop-color="var(--ac)" stop-opacity=".25"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></radialGradient></defs>
+ <!-- rock -->
+ <path class="k" d="M-6 470c70-5 150 3 236-1s120 3 168-2"/>
+ <path class="k" d="M24 469C4 392 6 250 62 166S190 64 268 60s96 74 104 168c8 90 6 172-6 240"/>
+ <path class="k thin" d="M318 78c-14 66 22 120 8 196-6 40 0 70 4 100M36 226c30 26 40 84 32 124"/>
+ <path class="k thin" d="M276 340c12-5 24-3 32 4M176 392c12-5 26-4 36 2"/>
+ <path class="k thin" d="M46 469l5-13 4 13M60 469l3-9 4 9M348 468l4-11 5 11"/>
+ <!-- route: past bests are the footholds -->
+ <path class="rope" d="M118 412Q122 360 152 330T158 168Q200 120 250 112"/>
+ <ellipse class="past" cx="118" cy="414" rx="9" ry="6.5" transform="rotate(-14 118 414)"/>
+ <ellipse class="past" cx="152" cy="331" rx="10" ry="6.5" transform="rotate(8 152 331)"/>
+ <path class="hold" d="M147 166c2-8 14-10 21-5s4 13-4 14-19-1-17-9z"/>
+ <path class="next" d="M242 110c1-9 13-12 20-7s6 14-3 16-18 0-17-9z"/>
+ <path class="hold" d="M222 311c3-4 12-4 14 0s-3 6-8 6-8-3-6-6z" opacity=".6"/>
+ <text x="66" y="412">V3</text><text class="w" x="66" y="427">Sept</text>
+ <text x="106" y="322">V4</text><text class="w" x="106" y="337">Oct</text>
+ <text x="110" y="164">V5</text><text class="w" x="110" y="179">Dec</text>
+ <text x="274" y="112">V6</text><text class="w" x="274" y="127">next</text>
+
+ <!-- FRESH: reaching for the next grade -->
+ <g class="pose p-fresh">
+  <path class="k thin" d="M210 24a13 13 0 1 0 26 0a13 13 0 1 0-26 0" style="stroke:var(--ac);opacity:1"/>
+  <path class="k body" pathLength="1" d="M202 190C206 214 196 238 190 262"/>
+  <path class="k body" pathLength="1" d="M202 190Q180 214 169 206T160 171"/>
+  <path class="k body" pathLength="1" d="M202 190Q226 178 232 156T249 119"/>
+  <path class="k body" pathLength="1" d="M190 262Q158 258 149 276T152 325"/>
+  <path class="k body" pathLength="1" d="M190 262Q222 248 234 264T229 311"/>
+  <circle class="k body headc" cx="207" cy="165" r="13" pathLength="1"/>
+  <path class="k thin" d="M258 91l2-8M268 94l5-7M247 92l-2-8" style="stroke:var(--ac);opacity:1"/>
+  <g role="button" tabindex="0" data-p="hands" aria-label="Fingers"><circle class="ring" cx="159" cy="169" r="19"/><circle class="hit" cx="159" cy="172" r="30"/></g>
+  <g role="button" tabindex="0" data-p="belly" aria-label="Food"><circle class="ring" cx="201" cy="222" r="17"/><circle class="hit" cx="203" cy="217" r="23"/></g>
+  <g role="button" tabindex="0" data-p="hips" aria-label="Movement"><circle class="ring" cx="190" cy="263" r="17"/><circle class="hit" cx="190" cy="265" r="24"/></g>
+ </g>
+ <!-- TIRED: one hand on, shaking the other out -->
+ <g class="pose p-tired">
+  <circle class="glow" cx="159" cy="169" r="30"/><circle class="glow" cx="258" cy="280" r="30"/>
+  <path class="k body" pathLength="1" d="M194 226C202 250 198 270 186 290"/>
+  <path class="k body" pathLength="1" d="M194 226Q178 204 160 171"/>
+  <path class="k body" pathLength="1" d="M194 226Q226 230 236 252T258 280"/>
+  <path class="k body" pathLength="1" d="M186 290Q154 270 146 288T152 325"/>
+  <path class="k body" pathLength="1" d="M186 290Q218 274 230 288T229 311"/>
+  <circle class="k body headc" cx="207" cy="203" r="13" pathLength="1"/>
+  <path class="k thin shake sore" d="M272 268q8 8 4 18M281 264q11 12 4 28M246 288q-2 6 2 11" style="opacity:1"/>
+  <g role="button" tabindex="0" data-p="hands" aria-label="Fingers"><circle class="ring" cx="159" cy="169" r="19"/><circle class="ring" cx="258" cy="280" r="19"/><circle class="hit" cx="159" cy="172" r="30"/><circle class="hit" cx="258" cy="280" r="28"/></g>
+  <g role="button" tabindex="0" data-p="belly" aria-label="Food"><circle class="ring" cx="199" cy="250" r="16"/><circle class="hit" cx="202" cy="244" r="22"/></g>
+  <g role="button" tabindex="0" data-p="hips" aria-label="Movement"><circle class="ring" cx="186" cy="290" r="17"/><circle class="hit" cx="184" cy="291" r="24"/></g>
+ </g>
+ <!-- REST: sitting at the foot of the wall, high point still marked -->
+ <g class="pose p-rest">
+  <path class="k thin" d="M232 14a15 15 0 1 0 12 24a19 19 0 0 1-12-24z" style="stroke:var(--sage);opacity:1"/>
+  <path class="k thin" d="M182 146l-7-4M186 160l9-1M183 174l7 5" style="stroke:var(--ac);opacity:1"/>
+  <path class="k body" pathLength="1" d="M266 398C276 420 268 442 254 458"/>
+  <path class="k body" pathLength="1" d="M254 458Q232 420 214 414T190 467"/>
+  <path class="k body" pathLength="1" d="M254 458Q216 440 196 452T152 466"/>
+  <path class="k body" pathLength="1" d="M266 398Q252 424 238 420T212 412"/>
+  <path class="k body" pathLength="1" d="M266 398Q292 420 290 436T294 466"/>
+  <circle class="k body headc" cx="263" cy="373" r="13" pathLength="1"/>
+  <path class="k" d="M315 444c-5 8-5 18 0 23h20c5-5 5-15 0-23zM313 444q12-5 24 0"/><path class="k thin" d="M318 437l1-1M325 434l1-1M331 438l1-1"/>
+  <g role="button" tabindex="0" data-p="hands" aria-label="Fingers"><circle class="ring" cx="213" cy="412" r="18"/><circle class="hit" cx="210" cy="408" r="28"/></g>
+  <g role="button" tabindex="0" data-p="belly" aria-label="Food"><circle class="ring" cx="272" cy="422" r="16"/><circle class="hit" cx="274" cy="414" r="24"/></g>
+  <g role="button" tabindex="0" data-p="hips" aria-label="Movement"><circle class="ring" cx="254" cy="457" r="15"/><circle class="hit" cx="254" cy="460" r="22"/></g>
+ </g>
+</svg>
+<div class="say" aria-live="polite"><p id="t"></p><button id="b" hidden></button></div>
+<div class="sec" id="x"></div>
+<button class="act" id="a"></button>
+</main>
+<nav><div><b>Home</b><span>Climb</span><span>Fingers</span><span>Train</span><span>Food</span><span>Move</span></div></nav>
+<script>
+// Sample data only. Finger recovery line: days across, readiness up.
+const heal = (from, note) => `<h2>${note}</h2><svg viewBox="0 0 350 104" role="img" aria-label="Fingers recover from ${from} today to ready on Friday">
+ <path d="M0 24H350" style="stroke:var(--sage);stroke-dasharray:2 5;fill:none"/><text class="w" x="0" y="16">ready</text>
+ <path class="k" d="M12 ${from < 40 ? 76 : 58}C70 ${from < 40 ? 60 : 44} 130 40 232 24S310 15 338 14"/>
+ <circle class="hold" cx="12" cy="${from < 40 ? 76 : 58}" r="6"/><circle cx="232" cy="24" r="6" style="fill:var(--sage)"/>
+ <text class="w" x="2" y="100">today</text><text class="w" x="122" y="100" text-anchor="middle">Thu</text><text class="w" x="232" y="100" text-anchor="middle">Fri</text><text class="w" x="338" y="100" text-anchor="middle">Sat</text></svg>`;
+const S = {
+ fresh: { t: 'You’re fresh. Have a proper go at V6.', a: 'Start climbing',
+  x: '<h2>Tonight</h2><ol><li>Warm up on V1 to V3<span>15 min</span></li><li>Try V6, resting fully between goes<span>5 tries</span></li><li>Stop while you still feel sharp</li></ol>',
+  hands: ['Fingers are recovered, two days since your last hard session.', 'Open Fingers'], belly: ['19 of 112 g protein so far. Eat before you climb.', 'Open Food'], hips: ['Your weight stayed over your feet more on your last three tries.', 'Open Move'] },
+ tired: { t: 'Your fingers are still rebuilding. Big holds only today.', a: 'Log an easy climb', x: heal(25, 'Ready again on Friday'),
+  hands: ['Monday’s limit session is still in your fingers. No hangboard until Friday.', 'Open Fingers'], belly: ['19 of 112 g protein so far. Your fingers rebuild from this.', 'Open Food'], hips: ['Good day to practise hips: easy climbs, weight over your feet.', 'Open Move'] },
+ rest: { t: 'Rest day. V5 is still yours.', a: 'Log how you slept', x: heal(48, 'What today is doing for you'),
+  hands: ['Fingers are halfway back. Leaving them alone is the work today.', 'Open Fingers'], belly: ['19 of 112 g protein so far. Rest days count for this too.', 'Open Food'], hips: ['Nothing to train here today. Watch your V5 send again?', 'Open Move'] } };
+const $ = i => document.getElementById(i); let cur;
+function part(p) { const v = p ? S[cur][p] : [S[cur].t]; $('t').textContent = v[0]; $('b').hidden = !v[1]; $('b').textContent = v[1] || '';
+ document.querySelectorAll('[data-p]').forEach(e => e.classList.toggle('on', e.dataset.p === p)); }
+function show(s) { cur = s; $('m').className = 's-' + s; $('x').innerHTML = S[s].x; $('a').textContent = S[s].a; part();
+ document.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s)); }
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => show(b.dataset.s));
+document.querySelectorAll('[data-p]').forEach(e => { const f = () => part(e.classList.contains('on') ? null : e.dataset.p); e.onclick = f; e.onkeydown = k => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); f(); } }; });
+show(['fresh', 'tired', 'rest'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'fresh');
+</script></body></html>

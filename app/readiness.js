@@ -96,7 +96,7 @@ export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [
 
   /* ---------- CROSSOVER: the two plans must agree ---------- */
   if (fv <= 1 && cb !== 'fix') cp = [['Train around your fingers', 'Legs, core and hips today. Leave climbing until they stop hurting.', 'train']];
-  else if (f < 50 && cb !== 'fix') cp = [['Climb, spare the fingers', 'Hard moves on big holds, slopers and compression. Skip small crimps and the board.', 'climb']];
+  else if (f < 50 && score >= 55) cp = [['Climb, spare the fingers', 'Hard moves on big holds, slopers and compression. Skip small crimps and the board.', 'climb']];
   else if (f < 75 && cb === 'ok') cp = [['Limit bouldering, open-hand', 'Hard problems, but favour open-hand grips over full crimps. Stop when moves get sloppy.', 'climb']];
   if (score < 55 && fb !== 'fix') { fb = 'info'; fp = [['Skip the hangboard too', 'Your body needs an easier day; max hangs on a low day add load without much benefit.', null]]; }
   if (cb === 'fix' && ft === 'Let them recover') fp = [['No hangboard today', 'Let your fingers rest with the rest of you.', null]];

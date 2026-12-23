@@ -10,7 +10,12 @@ const today = () => ymd(new Date());
 const dayAdd = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
 const fmtD = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const round = (n, d = 0) => { const f = 10 ** d; return Math.round((+n || 0) * f) / f; };
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
+// undo: when given, the message carries an Undo button and stays a little longer
+function toast(msg, undo) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on'); t.classList.toggle('act', !!undo); clearTimeout(toast.h);
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo'; b.onclick = () => { undo(); toast('Undone'); }; t.append(b); }
+  toast.h = setTimeout(() => t.classList.remove('on', 'act'), undo ? 6000 : 2200);
+}
 
 const GR = ['V0', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'V17'];
 const EFFORT = ['', 'very easy', 'easy', 'easy', 'moderate', 'moderate', 'hard', 'hard', 'very hard', 'very hard', 'maximal'];
@@ -52,12 +57,25 @@ function put(rec) {
   saveLocal(); pushSoon(); render();
 }
 function remove(id) { const r = db.items.find(x => x.id === id); if (!r) return; r.deleted = true; r.upd = Date.now(); r.dirty = true; saveLocal(); pushSoon(); render(); }
+// Runs a change and offers to take it back. Only the entries that the change touched are restored.
+function undoable(msg, change) {
+  const before = new Map(db.items.map(x => [x.id, JSON.stringify(x)])); change();
+  const touched = db.items.filter(x => before.get(x.id) !== JSON.stringify(x) && x.kind !== 'check' && x.id !== 'me').map(x => x.id);
+  toast(msg, () => {
+    for (const id of touched) {
+      const i = db.items.findIndex(x => x.id === id), old = before.get(id); if (i < 0) continue;
+      db.items[i] = { ...(old ? JSON.parse(old) : { ...db.items[i], deleted: true }), upd: Date.now(), dirty: true };
+    }
+    saveLocal(); pushSoon(); render();
+  });
+}
 function setMe(patch) { Object.assign(db.me, patch); put({ id: 'me', kind: 'me', day: null, ...db.me }); }
 export function afterSync() { const m = db.items.find(x => x.id === 'me'); if (m) { const { id, kind, day, upd, dirty, deleted, ...rest } = m; db.me = rest; } render(); }
 
 /* ================= small UI builders ================= */
 function chips(el, opts, get, set) {
-  const draw = () => { el.innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${String(get()) === String(v)}">${esc(l)}</button>`).join(''); };
+  // opts can be a function, for choices that change with the date
+  const draw = () => { el.innerHTML = (typeof opts === 'function' ? opts() : opts).map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${String(get()) === String(v)}">${esc(l)}</button>`).join(''); };
   el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); draw(); };
   draw(); return draw;
 }
@@ -78,20 +96,22 @@ const whenOpts = () => { const t = today(); return [[t, 'Today'], [dayAdd(t, -1)
 const minOpts = [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [150, '2 h 30'], [180, '3 h']];
 
 /* ================= routing ================= */
-const VIEWS = ['home', 'climb', 'hang', 'train', 'food', 'move', 'set'];
-const TITLES = { home: 'Send', climb: 'Climbing', hang: 'Fingers', train: 'Off-wall', food: 'Food', move: 'Movement', set: 'Settings' };
+const VIEWS = ['home', 'climb', 'hang', 'train', 'food', 'move', 'set', 'plan', 'progress'];
+const TITLES = { home: 'Send', climb: 'Climbing', hang: 'Fingers', train: 'Off-wall', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
 let part = null; // the body part tapped on Home
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   VIEWS.forEach(x => $('v-' + x).hidden = x !== v);
-  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === v));
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === (v === 'plan' || v === 'progress' ? 'home' : v)));
   $('title').textContent = TITLES[v]; window.scrollTo(0, 0);
   $('h-date').hidden = v !== 'home'; document.body.dataset.view = v;
   // lines, scores and the wall draw themselves in when a screen opens (CSS does the work; skipped with reduced motion)
   document.body.classList.remove('enter'); void document.body.offsetWidth; document.body.classList.add('enter');
   clearTimeout(route.t); route.t = setTimeout(() => document.body.classList.remove('enter'), 1600);
   const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + v);
+  if ($('toast').classList.contains('act')) $('toast').classList.remove('on', 'act');
   if (part) { part = null; drawYou(); }
+  if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress();
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -149,16 +169,16 @@ function editSess(patch) {
   const x = sessOf(C.day);
   put(x ? { ...x, ...patch } : { kind: 'climb', day: C.day, type: C.type, min: C.min, rpe: C.rpe, sends: [], hard: null, notes: '', t0: Date.now(), ...patch });
 }
-const cWhen = chips($('c-when'), whenOpts(), () => C.day, v => { C.day = v; drawClimb(); });
+const cWhen = chips($('c-when'), whenOpts, () => C.day, v => { C.day = v; drawClimb(); });
 const cType = chips($('c-type'), ['Gym bouldering', 'Outdoor bouldering', 'Board', 'Limit bouldering', 'Volume', 'Technique'].map(x => [x, x]), () => sessOf(C.day)?.type || C.type, v => { C.type = v; if (sessOf(C.day)) editSess({ type: v }); });
 const cMin = chips($('c-min'), minOpts, () => sessOf(C.day)?.min ?? C.min, v => { C.min = +v; if (sessOf(C.day)) editSess({ min: +v }); });
 function effort(rangeId, valId, wordId, obj) { const r = $(rangeId); const show = () => { $(valId).textContent = r.value; $(wordId).textContent = EFFORT[r.value]; obj.rpe = +r.value; }; r.oninput = show; show(); return show; }
 const cEff = effort('c-rpe', 'c-rpe-v', 'c-rpe-w', C);
 $('c-rpe').onchange = () => { if (sessOf(C.day)) editSess({ rpe: C.rpe }); };
 $('c-grades').innerHTML = GR.map((g, i) => `<button type="button" data-g="${i}">${g}</button>`).join('');
-$('c-grades').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const x = sessOf(C.day), sends = [...(x?.sends || []), +b.dataset.g]; editSess({ sends, hard: Math.max(...sends) }); toast(GR[b.dataset.g] + ' sent'); puff(b); };
+$('c-grades').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const x = sessOf(C.day), sends = [...(x?.sends || []), +b.dataset.g]; undoable(GR[b.dataset.g] + ' sent', () => editSess({ sends, hard: Math.max(...sends) })); puff(b); };
 $('c-harder').onclick = () => { drawClimb.all = true; drawClimb(); };
-$('c-sends').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const x = sessOf(C.day); if (!x) return; const sends = [...(x.sends || [])], i = sends.lastIndexOf(+b.dataset.rm); if (i >= 0) sends.splice(i, 1); editSess({ sends, hard: sends.length ? Math.max(...sends) : null }); };
+$('c-sends').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; const x = sessOf(C.day); if (!x) return; const sends = [...(x.sends || [])], i = sends.lastIndexOf(+b.dataset.rm); if (i >= 0) sends.splice(i, 1); undoable(GR[b.dataset.rm] + ' taken off', () => editSess({ sends, hard: sends.length ? Math.max(...sends) : null })); };
 $('c-notes').onchange = () => editSess({ notes: $('c-notes').value.trim() });
 $('c-save').onclick = () => { editSess({}); toast('Session saved'); };
 $('c-head').onclick = e => { const j = e.target.closest('[data-join]'); if (j) { const w = sessOf(C.day), m = db.items.find(x => x.id === j.dataset.join); if (w && m) { joinInto(w, m); toast('Joined into the watch session'); } } };
@@ -192,6 +212,29 @@ function climbLi(x) {
 }
 $('l-climb').onclick = e => { const b = e.target.closest('[data-split]'); if (!b) return; const w = db.items.find(x => x.id === b.dataset.split); if (w) { splitJoin(w); toast('Split'); } };
 
+/* ================= PROJECTS ================= */
+// {kind:'proj', name, grade, tries:[{d, n}], sent: day or null}. A try starts today's session if there is none; a send is added to it.
+const P = { grade: null, open: false };
+const triesOf = p => (p.tries || []).reduce((a, t) => a + t.n, 0);
+const openProj = () => live('proj').filter(p => !p.sent).sort((a, b) => b.grade - a.grade || b.upd - a.upd);
+const addTry = (p, n = 1) => { const t = (p.tries || []).map(x => ({ ...x })), i = t.findIndex(x => x.d === C.day); if (i >= 0) t[i].n += n; else t.push({ d: C.day, n }); return t; };
+const pGrade = chips($('p-grade'), GR.map((g, i) => [i, g]), () => P.grade, v => { P.grade = +v; });
+$('p-new').onclick = () => { P.open = true; P.grade ??= Math.min(GR.length - 1, db.me.goal ?? (maxGrade(live('climb'), today(), dayAdd) ?? 1) + 1); $('p-name').value = ''; drawProj(); pGrade(); $('p-name').focus(); $('p-grade').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); };
+$('p-x').onclick = () => { P.open = false; drawProj(); };
+$('p-save').onclick = () => { const name = $('p-name').value.trim(); if (!name) { toast('Give the problem a name'); return; } P.open = false; put({ kind: 'proj', day: today(), name, grade: P.grade, tries: [], sent: null }); toast('Project added'); };
+$('l-proj').onclick = e => {
+  const b = e.target.closest('[data-ptry],[data-psent]'); if (!b) return; const p = db.items.find(x => x.id === (b.dataset.ptry || b.dataset.psent)); if (!p) return;
+  if (b.dataset.ptry) undoable(`Try ${triesOf(p) + 1} on ${p.name}`, () => { if (!sessOf(C.day)) editSess({}); put({ ...p, tries: addTry(p) }); });
+  else { const sends = [...(sessOf(C.day)?.sends || []), p.grade]; puff(b); undoable(`${p.name} sent. ${GR[p.grade]}!`, () => { editSess({ sends, hard: Math.max(...sends) }); put({ ...p, tries: addTry(p), sent: C.day }); }); }
+};
+function drawProj() {
+  $('p-form').hidden = !P.open; $('p-new').hidden = P.open;
+  const tx = p => { const n = triesOf(p), d = (p.tries || []).length, last = (p.tries || []).map(t => t.d).sort().at(-1); return n ? `${n} ${n === 1 ? 'try' : 'tries'} over ${d} day${d > 1 ? 's' : ''}${p.sent ? ', sent ' + fmtD(p.sent) : last ? ', last ' + (last === today() ? 'today' : fmtD(last)) : ''}` : 'No tries yet'; };
+  const row = p => `<li><div><b>${esc(p.name)} · ${GR[p.grade]}</b><small>${tx(p)}</small>${p.sent ? '' : `<div class="row2 pj"><button type="button" class="ghost small" data-ptry="${esc(p.id)}">+1 try</button><button type="button" class="ghost small" data-psent="${esc(p.id)}">Sent it</button></div>`}</div><button class="x" data-rm-id="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">${XI}</button></li>`;
+  const sent = live('proj').filter(p => p.sent).sort((a, b) => b.sent.localeCompare(a.sent));
+  $('l-proj').innerHTML = openProj().map(row).join('') + (sent.length ? `<li class="psent"><details class="more inl"><summary><span>Sent projects</span><small>${sent.length}</small></summary><ul class="list">${sent.map(row).join('')}</ul></details></li>` : '') || (P.open ? '' : '<li class="hint">Add the problems you keep coming back to, and Send counts your tries.</li>');
+}
+
 /* ================= HANG timer ================= */
 const H = { on: 10, off: 180, reps: 1, sets: 5, setRest: 180 };
 const PROTO = { max: [10, 180, 1, 5, 180, 'Max hangs'], easy: [10, 20, 20, 1, 20, 'Easy hangs'], rep: [7, 3, 6, 3, 180, 'Repeaters 7/3'], den: [10, 50, 1, 6, 50, 'Long rests'], cus: null };
@@ -207,33 +250,45 @@ chips($('h-proto'), Object.entries(PROTO).map(([k, p]) => [k, p ? p[5] : 'Custom
 $('h-steps').addEventListener('click', () => { proto = 'cus'; document.querySelectorAll('#h-proto button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'cus')); resetTm(); drawDose(); });
 let ac = null, tick = null, wake = null;
 function beep(f, d) { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.value = .25; o.start(); o.stop(ac.currentTime + d); } catch { } }
-function resetTm() { clearInterval(tick); tick = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ring').style.strokeDashoffset = 0; $('tm-ph').textContent = 'Hang timer'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.on} s hangs · ${H.sets} set${H.sets === 1 ? '' : 's'}${H.reps > 1 ? ` × ${H.reps} reps` : ''}`; $('tm-go').textContent = 'Start'; }
-$('tm-stop').onclick = resetTm;
-$('tm-go').onclick = async () => {
-  if (tick) { resetTm(); return; }
+let run = null;   // the session being timed: { steps, i, end, left (when paused), sets done }
+function resetTm() { clearInterval(tick); tick = null; run = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ring').style.strokeDashoffset = 0; $('tm-ph').textContent = 'Hang timer'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.on} s hangs · ${H.sets} set${H.sets === 1 ? '' : 's'}${H.reps > 1 ? ` × ${H.reps} reps` : ''}`; $('tm-go').textContent = 'Start'; $('tm-skip').hidden = true; $('tm-stop').textContent = 'Reset'; }
+$('tm-go').onclick = () => {
+  if (run) {   // pause and carry on from the same second
+    if (run.left != null) { run.end = Date.now() + run.left; run.left = null; $('tm-go').textContent = 'Pause'; run.frame(); tick = setInterval(run.frame, 100); }
+    else { run.left = Math.max(0, run.end - Date.now()); clearInterval(tick); tick = null; $('tm-go').textContent = 'Carry on'; $('tm-info').textContent = 'Paused'; }
+    return;
+  }
   try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch { }
-  try { wake = await navigator.wakeLock?.request('screen'); } catch { }
+  navigator.wakeLock?.request('screen').then(w => { if (run) wake = w; else w.release(); }).catch(() => { });   // not waited for, so a double tap can't start two timers
   const steps = [['Get ready', 5, 0, 0]];
   for (let s = 1; s <= H.sets; s++) for (let r = 1; r <= H.reps; r++) { steps.push(['Hang', H.on, s, r]); const last = r === H.reps; if (!(last && s === H.sets)) steps.push([last ? 'Rest between sets' : 'Rest', last ? H.setRest : H.off, s, r]); }
-  let i = 0, end = Date.now() + steps[0][1] * 1000, lastShown = -1;
-  $('tm-go').textContent = 'Pause';
-  const frame = () => {
-    const left = Math.ceil((end - Date.now()) / 1000);
+  const T = run = { steps, i: 0, end: Date.now() + steps[0][1] * 1000, left: null, done: 0 }; let lastShown = -1;
+  $('tm-go').textContent = 'Pause'; $('tm-skip').hidden = false;
+  const frame = T.frame = () => {
+    const left = Math.ceil((T.end - Date.now()) / 1000);
     if (left <= 0) {
-      i++; if (i >= steps.length) { resetTm(); $('tm-ph').textContent = 'Done'; $('tm-n').textContent = '✓'; $('tm-ring').style.strokeDashoffset = 0; beep(880, .7);
-        // save the session so it counts towards finger load; you rate how hard it was
-        const rec = { kind: 'hangs', day: today(), name: PROTO[proto]?.[5] || 'Custom', easy: proto === 'easy', on: H.on, off: H.off, reps: H.reps, sets: H.sets, setRest: H.setRest, min: Math.round(steps.reduce((a, x) => a + x[1], 0) / 60), rpe: null };
-        put(rec); $('tm-info').innerHTML = `Saved. How hard was it?${rateChips(rec)}`; return; }
-      end = Date.now() + steps[i][1] * 1000; beep(steps[i][0] === 'Hang' ? 990 : 440, .35); lastShown = -1; return frame();
+      if (steps[T.i][0] === 'Hang') { T.done++; $('tm-stop').textContent = 'Finish here'; }
+      T.i++; if (T.i >= steps.length) { beep(880, .7); saveHangs(H.sets, steps); return; }
+      T.end = Date.now() + steps[T.i][1] * 1000; beep(steps[T.i][0] === 'Hang' ? 990 : 440, .35); lastShown = -1; return frame();
     }
     if (left !== lastShown) { if (left <= 3) beep(660, .08); lastShown = left; }
-    const [ph, , s, r] = steps[i];
+    const [ph, , s, r] = steps[T.i];
     $('tm').className = 'timer' + (ph === 'Hang' ? ' work' : ''); $('tm-ph').textContent = ph; $('tm-n').textContent = left;
-    $('tm-ring').style.strokeDashoffset = 1 - Math.max(0, end - Date.now()) / (steps[i][1] * 1000);
+    $('tm-ring').style.strokeDashoffset = 1 - Math.max(0, T.end - Date.now()) / (steps[T.i][1] * 1000);
     $('tm-info').textContent = s ? `Set ${s} of ${H.sets} · rep ${r} of ${H.reps}` : 'Get on the board';
   };
   frame(); tick = setInterval(frame, 100);
 };
+// save the session so it counts towards finger load; you rate how hard it was
+function saveHangs(sets, steps) {
+  resetTm(); $('tm-ph').textContent = 'Done'; $('tm-n').textContent = '✓';
+  const rec = { kind: 'hangs', day: today(), name: PROTO[proto]?.[5] || 'Custom', easy: proto === 'easy', on: H.on, off: H.off, reps: H.reps, sets, setRest: H.setRest, min: Math.max(1, Math.round(steps.reduce((a, x) => a + x[1], 0) / 60)), rpe: null };
+  put(rec); $('tm-info').innerHTML = `Saved. How hard was it?${rateChips(rec)}`;
+}
+// on to the next hang or rest without waiting
+$('tm-skip').onclick = () => { if (!run) return; if (run.left != null) $('tm-go').click(); if (run.steps[run.i][0] === 'Hang') run.done--; run.end = Date.now(); run.frame(); };
+// stopping early keeps the hangs you did, as long as there was at least one
+$('tm-stop').onclick = () => { const r = run; if (r?.done > 0) { const s = Math.max(1, Math.ceil(r.done / H.reps)); saveHangs(s, r.steps.slice(0, r.i + 1)); } else resetTm(); };
 resetTm();
 
 /* ================= HANG test ================= */
@@ -290,13 +345,19 @@ const TPL = {
   'Shoulders': [['Band external rotation', 3, 15, ''], ['Scapular pull-up', 3, 8, ''], ['Y-T-W raise', 2, 10, ''], ['Face pull', 3, 12, '']],
   'Cardio': [['Easy run or cycle (min)', 1, 30, '']],
 };
-const oWhen = chips($('o-when'), whenOpts(), () => O.day, v => O.day = v);
-chips($('o-tpl'), Object.keys(TPL).map(k => [k, k]), () => O.focus, v => { O.focus = v; O.rows = TPL[v].map(r => [...r]); drawRows(); });
+const oWhen = chips($('o-when'), whenOpts, () => O.day, v => O.day = v);
+// Starts from what you did last time in this session, so you only change what is different today
+let drawTpl;
+function pickTpl(v) {
+  const last = live('train').filter(x => x.focus === v && x.rows?.length).sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd)[0];
+  O.focus = v; O.from = last?.day || null; O.rows = (last?.rows || TPL[v]).map(r => [...r]); drawRows(); drawTpl?.();
+}
+drawTpl = chips($('o-tpl'), Object.keys(TPL).map(k => [k, k]), () => O.focus, pickTpl);
 chips($('o-min'), minOpts.slice(0, 5), () => O.min, v => O.min = +v);
 effort('o-rpe', 'o-rpe-v', 'o-rpe-w', O);
 function drawRows() {
   $('o-fin').hidden = !O.rows.length;
-  $('o-rows').innerHTML = O.rows.length ? `<div class="exhead"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+kg</span><span></span></div>` + O.rows.map((r, i) => `<div class="ex"><input data-r="${i}" data-c="0" value="${esc(r[0])}" aria-label="Exercise"><input data-r="${i}" data-c="1" value="${esc(r[1])}" inputmode="numeric" aria-label="Sets"><input data-r="${i}" data-c="2" value="${esc(r[2])}" inputmode="numeric" aria-label="Reps"><input data-r="${i}" data-c="3" value="${esc(r[3])}" inputmode="decimal" aria-label="Added kg"><button type="button" data-del="${i}" aria-label="Remove">✕</button></div>`).join('') : '<p class="hint">Pick one above to fill in the exercises, or add your own.</p>';
+  $('o-rows').innerHTML = O.rows.length ? `<div class="exhead"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+kg</span><span></span></div>` + O.rows.map((r, i) => `<div class="ex"><input data-r="${i}" data-c="0" value="${esc(r[0])}" aria-label="Exercise"><input data-r="${i}" data-c="1" value="${esc(r[1])}" inputmode="numeric" aria-label="Sets"><input data-r="${i}" data-c="2" value="${esc(r[2])}" inputmode="numeric" aria-label="Reps"><input data-r="${i}" data-c="3" value="${esc(r[3])}" inputmode="decimal" aria-label="Added kg"><button type="button" data-del="${i}" aria-label="Remove">✕</button></div>`).join('') + (O.from ? `<p class="hint">Filled in from ${esc(fmtD(O.from))}. Change what is different today.</p>` : '') : '<p class="hint">Pick one above to fill in the exercises, or add your own.</p>';
 }
 $('o-rows').oninput = e => { const t = e.target; if (t.dataset.r != null) O.rows[t.dataset.r][t.dataset.c] = t.value; };
 $('o-rows').onclick = e => { const b = e.target.closest('[data-del]'); if (b) { O.rows.splice(+b.dataset.del, 1); drawRows(); } };
@@ -305,7 +366,7 @@ drawRows();
 $('o-save').onclick = () => {
   const rows = O.rows.filter(r => String(r[0]).trim());
   if (!rows.length) { toast('Add at least one exercise'); return; }
-  put({ kind: 'train', day: O.day, focus: O.focus || 'Other', min: O.min, rpe: O.rpe, rows }); O.rows = []; O.focus = ''; drawRows(); toast('Session saved'); location.hash = 'home';
+  put({ kind: 'train', day: O.day, focus: O.focus || 'Other', min: O.min, rpe: O.rpe, rows }); O.rows = []; O.focus = ''; O.from = null; drawRows(); drawTpl(); toast('Session saved'); location.hash = 'home';
 };
 
 /* ================= FOOD ================= */
@@ -321,8 +382,9 @@ const searchFoods = q => findFoods(q, FOODS, { mine: live('dish'), used: usedCou
 const kcalTxt = f => `${round(f.kcal)} kcal · P ${round(f.protein, 1)} · C ${round(f.carb, 1)} · F ${round(f.fat, 1)}`;
 function resultsHtml(list) { return list.map((f, i) => `<li data-i="${i}"><div><b>${esc(f.en)}</b><small>${esc(f.bn)}${f.bn ? ' · ' : ''}${f.per100 === false ? 'per plate' : 'per 100 g'}: ${esc(kcalTxt(f))}${f.pg ? ` · ${esc(f.pl)} ≈ ${round(f.pg)} g` : ''}${f.tab ? ` · <span class="ftab">${esc(f.tab)}</span>` : ''}</small></div></li>`).join(''); }
 let fRes = [], pick = null;
-const hr = new Date().getHours();
-const F = { g: 100, meal: hr < 11 ? 'Breakfast' : hr < 16 ? 'Lunch' : hr < 19 ? 'Snack' : 'Dinner' };
+const mealNow = () => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snack' : 'Dinner'; };
+const F = { g: 100, meal: mealNow(), day: today() };
+const fWhen = chips($('f-when'), whenOpts, () => F.day, v => { F.day = v; render(); });
 $('f-q').oninput = () => { fRes = searchFoods($('f-q').value); $('f-res').innerHTML = resultsHtml(fRes) || ($('f-q').value.length > 1 ? '<li class="hint">Nothing found. Try the English name, or take a photo.</li>' : ''); };
 $('f-res').onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; pick = fRes[li.dataset.i]; openPick(); };
 // Saved servings: records {kind:'serving', key, name, label, g}. key = food code (FCTB, or 'U'+USDA food code), or 'dish:'+id for my dishes (g = plates).
@@ -340,14 +402,18 @@ function gOpts() {
   return out;
 }
 let drawG;
-function openPick() {
+// edit: a logged entry whose amount is being changed
+let editing = null;
+function openPick(edit = null) {
+  editing = edit;
   const plate = pick.per100 === false, key = keyOf(pick);
   F.g = servOf(key)[0]?.g ?? lastOf(key)?.gq ?? (plate ? 1 : pick.pg || 100);
   $('f-name').textContent = pick.en; $('f-per').textContent = (plate ? 'One plate: ' : 'Per 100 g: ') + kcalTxt(pick) + (pick.src ? ' · ' + pick.src : '');
   if (RAW_TO_COOKED[pick.code]) $('f-per').textContent += ' · This is dry raw grain, about 3× the calories of cooked. For cooked rice or dal pick a "boiled" one.';
   $('f-unit').textContent = plate ? 'plates' : 'g'; $('f-keepbox').hidden = true;
   drawG = chips($('f-g'), gOpts(), () => F.g, v => { F.g = +v; $('f-gin').value = F.g; calcPick(); });
-  $('f-gin').value = F.g;
+  if (edit) F.g = edit.gq; drawG();
+  $('f-gin').value = F.g; $('f-add').textContent = edit ? 'Save change' : 'Add';
   $('f-pick').hidden = false; $('f-res').innerHTML = ''; calcPick(); $('f-pick').scrollIntoView({ block: 'nearest' });
 }
 $('f-gin').oninput = () => { const v = parseFloat($('f-gin').value.replace(',', '.')); if (v > 0 && v <= 3000) { F.g = v; drawG(); calcPick(); } };
@@ -360,13 +426,20 @@ $('f-ksave').onclick = () => {
 };
 const scaleOf = () => pick.per100 === false ? F.g : F.g / 100;
 function calcPick() { const s = scaleOf(); $('f-calc').textContent = `${round(pick.kcal * s)} kcal · ${round(pick.protein * s, 1)} g protein`; }
-chips($('f-meal'), ['Breakfast', 'Lunch', 'Snack', 'Dinner'].map(x => [x, x]), () => F.meal, v => { F.meal = v; render(); });
+const fMeal = chips($('f-meal'), ['Breakfast', 'Lunch', 'Snack', 'Dinner'].map(x => [x, x]), () => F.meal, v => { F.meal = v; render(); });
 $('f-add').onclick = () => {
   const s = scaleOf();
-  put({ kind: 'food', day: today(), meal: F.meal, name: pick.en, key: keyOf(pick), gq: F.g, amount: unitTxt(F.g, pick.per100 === false), kcal: pick.kcal * s, protein: pick.protein * s, carb: pick.carb * s, fat: pick.fat * s, src: pick.src || 'my dish' });
-  $('f-pick').hidden = true; $('f-q').value = ''; pick = null; toast('Added');
+  put({ ...(editing || { kind: 'food', day: F.day, meal: F.meal }), name: pick.en, key: keyOf(pick), gq: F.g, amount: unitTxt(F.g, pick.per100 === false), kcal: pick.kcal * s, protein: pick.protein * s, carb: pick.carb * s, fat: pick.fat * s, src: pick.src || 'my dish' });
+  $('f-pick').hidden = true; $('f-q').value = ''; pick = null; toast(editing ? 'Changed' : 'Added'); editing = null;
 };
-$('f-x').onclick = () => { $('f-pick').hidden = true; pick = null; };
+$('f-x').onclick = () => { $('f-pick').hidden = true; pick = editing = null; };
+// tap a logged food to change how much you had
+$('l-food').onclick = e => {
+  const x = db.items.find(i => i.id === e.target.closest('[data-edit]')?.dataset.edit); if (!x) return;
+  if (x.parts) { scan = { items: [{ name: x.name, bn: '', eat: x.eat ?? 1, parts: x.parts.filter(p => byCode(p.code)).map(p => ({ ...p })) }], edit: x, edited: x.edited };
+    $('f-pick').hidden = true; $('f-scan').hidden = false; $('f-img').parentNode.hidden = true; $('f-scanline').hidden = true; $('f-scanst').textContent = 'Change the grams or how much you ate.'; $('f-scanadd').textContent = 'Save change'; drawScan(); $('f-scan').scrollIntoView({ block: 'nearest' }); return; }
+  const f = foodOf(x.key); if (f) { pick = f; openPick(x); }
+};
 
 /* ---------- food help: protein target, what to eat to reach it, recent foods, repeat a meal ---------- */
 // Protein target: your own g/kg from Settings, or 1.6 g/kg, the middle of the 1.4–2.0 g/kg range in the
@@ -387,10 +460,12 @@ function foodIdeas(gap, kcalLeft) {
   for (const c of pool) { if (left <= 2 || out.length >= 3) break; if (kl != null && c.k > kl + 50) continue; if (out.some(o => o.f.code.slice(0, 2) === c.f.code.slice(0, 2))) continue; out.push(c); left -= c.p; if (kl != null) kl -= c.k; }
   return { out, left };
 }
+// "Fish (Catla, Mrigal, Rohu), raw" -> "Fish": the part before the first comma, without a bracket cut in half
+const shortName = n => { const h = String(n).split(',')[0]; return h.includes('(') && !h.includes(')') ? h.split('(')[0].trim() : h; };
 let ideas = [];
 function drawFoodHelp(tot, pt, kt) {
   const box = $('f-help'); if (!box) return;
-  let html = '';
+  let html = ''; box.hidden = F.day !== today();
   if (!FOODS.length) { box.innerHTML = ''; return; }
   if (!db.me.bw) html = `<p class="hint">Set your bodyweight in Settings and Send will show your protein target and what to eat to reach it.</p>`;
   else {
@@ -398,7 +473,7 @@ function drawFoodHelp(tot, pt, kt) {
     if (gap <= 3) html = `<p class="fh-done">Protein done for today: ${round(tot.p)} of ${pt} g.</p>`;
     else {
       const { out, left } = foodIdeas(gap, kt ? kt - tot.k : null); ideas = out;
-      html = `<h4>${round(gap)} g protein to go</h4>` + (out.length ? `<ul class="list fh">${out.map((c, i) => `<li><div><b>${esc(c.mine ? c.f.en.split(',')[0] : c.label[0].toUpperCase() + c.label.slice(1))}${c.mine ? ' <span class="tag">you eat this</span>' : ''}</b><small>${esc(c.mine ? c.label : round(c.g) + ' g')} · ${round(c.p)} g protein · ${round(c.k)} kcal</small></div><button class="ghost small" data-idea="${i}" type="button">Add</button></li>`).join('')}</ul>${left > 2 ? `<p class="hint">That still leaves about ${round(left)} g.</p>` : ''}` : '<p class="hint">No suggestion fits what is left of your calories today.</p>');
+      html = `<h4>${round(gap)} g protein to go</h4>` + (out.length ? `<ul class="list fh">${out.map((c, i) => `<li><div><b>${esc(c.mine ? shortName(c.f.en) : c.label[0].toUpperCase() + c.label.slice(1))}${c.mine ? ' <span class="tag">you eat this</span>' : ''}</b><small>${esc(c.mine ? c.label : round(c.g) + ' g')} · ${round(c.p)} g protein · ${round(c.k)} kcal</small></div><button class="ghost small" data-idea="${i}" type="button">Add</button></li>`).join('')}</ul>${left > 2 ? `<p class="hint">That still leaves about ${round(left)} g.</p>` : ''}` : '<p class="hint">No suggestion fits what is left of your calories today.</p>');
     }
     html += `<p class="hint">Target: ${db.me.bw} kg × ${+db.me.pk || 1.6} g${db.me.pk ? ', your setting' : ''}. Portions are rough.</p>`;
   }
@@ -407,17 +482,18 @@ function drawFoodHelp(tot, pt, kt) {
   const seen = new Set(), rec = [];
   for (const x of live('food').sort((a, b) => b.upd - a.upd)) { if (!x.key || seen.has(x.key)) continue; seen.add(x.key); const f = String(x.key).startsWith('dish:') ? live('dish').find(d => 'dish:' + d.id === x.key) : byCode(x.key); if (f) rec.push({ x, f }); if (rec.length >= 8) break; }
   recent = rec;
-  const y = dayAdd(today(), -1), yMeal = live('food').filter(x => x.day === y && x.meal === F.meal);
-  $('f-recent').innerHTML = (yMeal.length ? `<button type="button" class="ghost small" id="f-again">Same ${esc(F.meal.toLowerCase())} as yesterday (${yMeal.length} item${yMeal.length > 1 ? 's' : ''}, ${round(yMeal.reduce((a, x) => a + x.kcal, 0))} kcal)</button>` : '') +
-    (rec.length ? `<div class="chips recent">${rec.map((r, i) => `<button type="button" data-rec="${i}">${esc((r.f.en || r.f.name).split(',')[0])} · ${esc(r.x.amount || '')}</button>`).join('')}</div>` : '');
+  const y = dayAdd(F.day, -1), yMeal = live('food').filter(x => x.day === y && x.meal === F.meal);
+  $('f-recent').innerHTML = (yMeal.length ? `<button type="button" class="ghost small" id="f-again">Same ${esc(F.meal.toLowerCase())} as ${F.day === today() ? 'yesterday' : 'the day before'} (${yMeal.length} item${yMeal.length > 1 ? 's' : ''}, ${round(yMeal.reduce((a, x) => a + x.kcal, 0))} kcal)</button>` : '') +
+    (rec.length ? `<div class="chips recent">${rec.map((r, i) => `<button type="button" data-rec="${i}">${esc(shortName(r.f.en || r.f.name))} · ${esc(r.x.amount || '')}</button>`).join('')}</div>` : '');
 }
 let recent = [];
+const foodOf = key => { if (!String(key).startsWith('dish:')) return byCode(key); const d = live('dish').find(d => 'dish:' + d.id === key); return d && { ...d, en: d.name, bn: 'my dish', per100: false }; };
 $('f-help').onclick = e => { const b = e.target.closest('[data-idea]'); if (!b) return; const c = ideas[+b.dataset.idea]; if (!c) return; const s = c.g / 100;
-  put({ kind: 'food', day: today(), meal: F.meal, name: c.f.en, key: c.f.code, gq: c.g, amount: unitTxt(c.g, false), kcal: c.f.kcal * s, protein: c.f.protein * s, carb: c.f.carb * s, fat: c.f.fat * s, src: c.f.src }); toast('Added: ' + c.label); };
+  put({ kind: 'food', day: F.day, meal: F.meal, name: c.f.en, key: c.f.code, gq: c.g, amount: unitTxt(c.g, false), kcal: c.f.kcal * s, protein: c.f.protein * s, carb: c.f.carb * s, fat: c.f.fat * s, src: c.f.src }); toast('Added: ' + c.label); };
 $('f-recent').onclick = e => {
-  if (e.target.closest('#f-again')) { const y = dayAdd(today(), -1), items = live('food').filter(x => x.day === y && x.meal === F.meal); for (const x of items) { const { id, upd, dirty, ...rest } = x; put({ ...rest, day: today() }); } toast(`Added ${items.length} item${items.length > 1 ? 's' : ''}`); return; }
+  if (e.target.closest('#f-again')) { const y = dayAdd(F.day, -1), items = live('food').filter(x => x.day === y && x.meal === F.meal); undoable(`Added ${items.length} item${items.length > 1 ? 's' : ''}`, () => { for (const x of items) { const { id, upd, dirty, ...rest } = x; put({ ...rest, day: F.day }); } }); return; }
   const b = e.target.closest('[data-rec]'); if (!b) return; const r = recent[+b.dataset.rec]; if (!r) return;
-  pick = String(r.x.key).startsWith('dish:') ? { ...r.f, en: r.f.name, bn: 'my dish', per100: false } : r.f; openPick();
+  pick = foodOf(r.x.key); openPick();
 };
 
 // dishes
@@ -472,21 +548,21 @@ $('f-items').oninput = e => { const t = e.target; if (t.dataset.si == null) retu
 $('f-items').onclick = e => {
   const c = e.target.closest('[data-eat] button'); if (c) { scan.items[c.parentNode.dataset.eat].eat = +c.dataset.v; drawScan(); return; }
   const b = e.target.closest('[data-sx]'); if (!b) return; scan.edited = true; const [i, j] = b.dataset.sx.split('-').map(Number); scan.items[i].parts.splice(j, 1); if (!scan.items[i].parts.length) scan.items.splice(i, 1); drawScan(); };
-const closeScan = () => { scan = null; $('f-scan').hidden = true; $('f-img').removeAttribute('src'); };
+const closeScan = () => { scan = null; $('f-scan').hidden = true; $('f-img').removeAttribute('src'); $('f-img').parentNode.hidden = false; $('f-scanadd').textContent = 'Add'; };
 $('f-scanx').onclick = closeScan; $('f-scanclose').onclick = closeScan;
 addEventListener('hashchange', () => { if (location.hash !== '#food' && !scan?.items?.length) closeScan(); });
 $('f-scanadd').onclick = () => {
   for (const d of scan.items) {
     const t = eaten(d); if (!t.g) continue;
-    put({ kind: 'food', day: today(), meal: F.meal, name: d.name, amount: (d.eat < 1 ? `${round(t.g)} of ${round(t.served)} g` : round(t.g) + ' g') + ' (photo)', kcal: t.kcal, protein: t.protein, carb: t.carb, fat: t.fat, src: srcOf(d.parts) + ', from photo',
+    put({ ...(scan.edit || { kind: 'food', day: F.day, meal: F.meal }), name: d.name, amount: (d.eat < 1 ? `${round(t.g)} of ${round(t.served)} g` : round(t.g) + ' g') + ' (photo)', kcal: t.kcal, protein: t.protein, carb: t.carb, fat: t.fat, src: srcOf(d.parts) + ', from photo',
       parts: d.parts.map(p => ({ code: p.code, g: p.g, ai: p.ai })), eat: d.eat ?? 1, edited: !!scan.edited });
   }
-  closeScan(); toast('Added');
+  { const ed = scan.edit; closeScan(); toast(ed ? 'Changed' : 'Added'); }
 };
 $('f-photo').onchange = async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   $('f-pick').hidden = true; $('f-res').innerHTML = '';
-  scan = { items: null }; $('f-scan').hidden = false; $('f-items').innerHTML = ''; $('f-scantot').innerHTML = ''; $('f-scanbtns').hidden = true;
+  closeScan(); scan = { items: null }; $('f-scan').hidden = false; $('f-items').innerHTML = ''; $('f-scantot').innerHTML = ''; $('f-scanbtns').hidden = true;
   $('f-scanline').hidden = false; $('f-scanst').textContent = 'Looking at your plate…'; $('f-scan').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   try {
     const img = await shrink(file); $('f-img').src = img;
@@ -605,23 +681,73 @@ import { ITEMS, readiness, RESEARCH as R_RESEARCH } from './readiness.js';
 import { learn, fingerLoad, maxGrade } from './fingers.js';
 import { hangPct, maxHangLoad, loadLine, readTest, HANG_RESEARCH } from './hangs.js';
 import { stateOf, wallSvg, headline, healing, partText, readouts } from './home.js';
+import { planWeek, dayText, weekSvg, usualCount, PLAN_RESEARCH } from './plan.js';
+import { pyramid, pyramidHtml, weekCounts, weeksSvg, story } from './progress.js';
 import { fixScan, learnPortions, portionFacts, RAW_TO_COOKED } from './portions.js';
 import { buildFoods, searchFoods as findFoods } from './foodsearch.js';
 const CK = {}; let ckEdit = false, R = null; // R: today's readiness, null until you check in
+// this week's plan, from the log, today's check-in and your settings
+let PLAN = null;
+const planN = () => +db.me.planN || usualCount(new Set(live('climb').map(c => c.day)), today(), dayAdd);
+function makePlan(check, loads, best) {
+  const climbs = live('climb');
+  loads = loads.map(l => ({ ...l, top: l.hard && (l.kind !== 'climb' || /Board|Limit/.test(l.type || '') || l.rpe >= 8 || (best != null && l.top >= best)) }));
+  PLAN = planWeek({ today: today(), dayAdd, climbDays: new Set(climbs.map(c => c.day)), loads, trains: live('train'), R, fingers: check ? +check.fingers || 3 : null, n: planN(), allowed: db.me.planDays || [], fix: db.me.planFix || {}, best });
+  const s = climbs.filter(c => c.day === today()).flatMap(c => c.sends || []);
+  PLAN.ctx = { GR, best, hangs: [...live('hang'), ...live('hangs')].some(x => x.day > dayAdd(today(), -180)), project: openProj().find(p => best == null || p.grade >= best) || null,
+    session: s.length ? `${s.length} send${s.length > 1 ? 's' : ''}, best ${GR[Math.max(...s)]}.` : 'Session logged.' };
+  $('h-week').innerHTML = `<div class="hrow"><h2>Your week</h2><a class="link" href="#plan">Change</a></div><a href="#plan" class="weeklink">${weekSvg(PLAN, today())}</a>`;
+  if (!$('v-plan').hidden) drawPlan();
+}
+// your own choice for one day; old ones are dropped
+function fixDay(day, v) { const f = {}; for (const [d, x] of Object.entries(db.me.planFix || {})) if (d >= today() && d !== day) f[d] = x; if (v) f[day] = v; setMe({ planFix: f }); }
+const planCount = chips($('w-n'), () => [[0, `Auto (${usualCount(new Set(live('climb').map(c => c.day)), today(), dayAdd)})`], ...[1, 2, 3, 4, 5, 6].map(n => [n, n])], () => +db.me.planN || 0, v => { setMe({ planN: +v }); });
+const WD = [[1, 'M'], [2, 'T'], [3, 'W'], [4, 'T'], [5, 'F'], [6, 'S'], [0, 'S']], WDN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+$('w-days').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = +b.dataset.v, a = db.me.planDays || []; setMe({ planDays: a.includes(v) ? a.filter(x => x !== v) : [...a, v] }); };
+$('w-list').onclick = e => { const b = e.target.closest('[data-fix]'); if (b) fixDay(b.dataset.day, b.dataset.fix || null); };
+function drawPlan() {
+  if (!PLAN) return;
+  const { n, did } = PLAN, open = [...$('w-list').querySelectorAll('details[open]')].map(d => d.dataset.day);
+  $('w-top').innerHTML = `<p>${did ? `${did} climbing day${did > 1 ? 's' : ''} in the last 7, aiming for ${n}.` : `Aiming for ${n} climbing day${n > 1 ? 's' : ''} a week.`}</p>` + weekSvg(PLAN, today());
+  $('w-list').innerHTML = PLAN.days.map((d, i) => {
+    const [title, text, go] = dayText(d, PLAN.ctx), wd = i ? new Date(d.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' }) : 'Today', w = i === 0 && PLAN.why ? PLAN.why + ' ' : '';
+    return `<li><details data-day="${d.day}"${open.includes(d.day) ? ' open' : ''}><summary><span class="wk">${wd}</span><b>${esc(title)}</b>${d.fixed ? '<em>your choice</em>' : ''}</summary><p>${esc(w + text)}</p>
+      ${go && i === 0 && d.type !== 'done' ? `<button type="button" class="link" data-go="${go}"${d.focus ? ` data-tpl="${esc(d.focus)}"` : ''}>Start</button>` : ''}
+      ${d.type === 'done' ? '' : `<div class="chips fit">${[['', 'Send decides'], ['climb', 'I’ll climb'], ['off', 'Day off']].map(([v, l]) => `<button type="button" data-day="${d.day}" data-fix="${v}" aria-pressed="${(d.fixed || '') === v}">${l}</button>`).join('')}</div>`}</details></li>`; }).join('');
+  $('w-note').textContent = PLAN.sore ? 'No hard days for now: they come back once your fingers feel fine at the check-in.' : !R ? 'Check in on Home and the plan follows how you feel today.' : PLAN.ctx.hangs ? '' : 'Do one strength test in Fingers and max hangs join your hard days.';
+  $('w-days').innerHTML = WD.map(([v, l]) => `<button type="button" data-v="${v}" aria-label="${WDN[v]}" aria-pressed="${(db.me.planDays || []).includes(v)}">${l}</button>`).join('');
+  planCount();
+}
+$('w-research').innerHTML = PLAN_RESEARCH;
+document.addEventListener('click', e => { const g = e.target.closest('[data-tpl]'); if (g && TPL[g.dataset.tpl]) pickTpl(g.dataset.tpl); });
+
+/* ================= PROGRESS ================= */
+const PR = { from: 84 };
+const prSpan = chips($('pr-span'), [[84, '12 weeks'], [0, 'All time']], () => PR.from, v => { PR.from = +v; drawProgress(); });
+function drawProgress() {
+  const t = today(), climbs = live('climb'), goal = db.me.goal ?? null, [head, facts] = story(climbs, { GR, goal, today: t, dayAdd, fmtD });
+  $('pr-say').innerHTML = `<p>${esc(head)}</p>`; $('pr-facts').innerHTML = facts.map(f => `<li>${esc(f)}</li>`).join('');
+  $('pr-pyr').innerHTML = pyramidHtml(pyramid(climbs, PR.from ? dayAdd(t, -PR.from) : '', GR.length), { GR, goal });
+  const w = weekCounts(new Set(climbs.map(c => c.day)), t, dayAdd), n = planN();
+  $('pr-weeks').innerHTML = climbs.length ? weeksSvg(w, n, fmtD) + `<p class="hint">The dotted line is your aim, ${n} a week.</p>` : '<p class="hint">Your climbing days will show here.</p>';
+  const T2 = live('hang').filter(x => x.hand === 'Two hands' && x.bw).sort((a, b) => a.day.localeCompare(b.day)), last = T2.at(-1), first = last && T2.find(x => x !== last && ['edge', 'grip', 'time'].every(k => x[k] === last[k]));
+  $('pr-hang').innerHTML = last ? `<p>${round(pct(last))}% of bodyweight on ${last.edge} mm, ${esc(fmtD(last.day))}.${first ? ` It was ${round(pct(first))}% on ${esc(fmtD(first.day))}.` : ''}</p><button type="button" class="link" data-go="hang">Open Fingers</button>` : '<p class="hint">No strength test yet. Fingers has one, about 10 minutes.</p>';
+}
+
 function drawReady() {
   const t = today(), checks = live('check'), check = checks.find(c => c.day === t);
+  const fRecs = [...live('hang'), ...live('hangs'), ...live('train')], best = maxGrade(live('climb'), t, dayAdd), loads = [...live('climb'), ...fRecs].map(x => ({ day: x.day, kind: x.kind, type: x.type, rpe: +x.rpe || 0, top: x.hard ?? -1, ...fingerLoad(x, best) })).filter(l => l.fl > 0);
   if (!check || ckEdit) {
     if (check && !Object.keys(CK).length) ITEMS.forEach(([k]) => CK[k] = check[k]);
     $('hg-ready').innerHTML = '<div><b>Ready to hang?</b><small>Answer 5 quick questions on Home to see your finger score.</small></div><span>›</span>';
-    R = null; $('r-why').innerHTML = ''; drawYou();
+    R = null; $('r-why').innerHTML = ''; makePlan(null, loads, best); drawYou();
     $('r-card').innerHTML =
       ITEMS.map(([k, label, words]) => `<div class="ck"><div><span>${label}</span><em${CK[k] ? '' : ' class="rng"'}>${CK[k] ? words[CK[k] - 1] : words[0] + ' … ' + words[4]}</em></div><div class="dots" data-ck="${k}">${words.map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${CK[k] == i + 1}" aria-label="${label}: ${w}"></button>`).join('')}</div></div>`).join('') +
-      `<button class="save" id="r-save">See today's plan</button>`;
+      (ckEdit ? '<button class="save" id="r-save">Update today’s plan</button>' : '<p class="hint">Your plan for today appears after the fifth answer.</p>');
     return;
   }
   const acts = live('act'), climbs = live('climb'), sessions = [...climbs, ...live('train'), ...acts, ...live('hangs')].filter(x => x.rpe);
-  const fingerRecs = [...live('hang'), ...live('hangs'), ...live('train')];
-  const best = maxGrade(climbs, t, dayAdd), loads = [...climbs, ...fingerRecs].map(x => ({ day: x.day, ...fingerLoad(x, best) })).filter(l => l.fl > 0);
+  const fingerRecs = fRecs;
   const learned = learn({ checks, loads, climbs, scores: checks.filter(c => c.sc).map(c => ({ day: c.day, climb: c.sc[0] })), today: t, dayAdd });
   R = readiness({ check, checks, sessions, climbs, fingerRecs, hangLoad: maxHangLoad(live('hang'), bw(), t), learned, today: t, dayAdd }); const r = R.climb, fr = R.finger;
   // keep the morning's scores with the check-in, so Send can later see how scores relate to your sessions
@@ -639,17 +765,23 @@ function drawReady() {
   r.why.unshift(...recent);
   const unrated = [...acts, ...live('hangs'), ...live('climb').filter(x => x.src === 'Apple Health')].filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
   const ask = unrated.map(x => `<div class="ask"><span>How hard was <b>${esc(actLabel(x))}</b>, ${esc(fmtD(x.day))}, ${x.min} min?</span>${rateChips(x)}</div>`).join('');
-  drawYou();
+  makePlan(check, loads, best); drawYou();
   // "Hang first, then climb" is the order of the day, not a third job: say it in the heading and list hangs, then climbing
-  const both = r.plan[0]?.[0] === 'Hang first, then climb', steps = both ? [...fr.plan, ...r.plan.slice(1)] : [...r.plan, ...fr.plan];
-  const plan = steps.map(([a, b, go]) => `<li${go ? ` data-go="${go}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span aria-hidden="true">›</span>' : ''}</li>`).join('');
-  $('r-card').innerHTML = `${ask}<div class="hrow"><h2>${both ? 'Hang first, then climb' : 'Today'}</h2><button class="link" id="r-edit" type="button">Change check-in</button></div><ul class="todo">${plan}</ul>${both ? '<p class="hint">Or split them across two days.</p>' : ''}${healing(fr, t, dayAdd)}`;
+  // Where the week plan asks for less than today's scores allow (a day off, an easier day, or you have already climbed), the week plan leads
+  const fv = +check.fingers || 3, d0 = PLAN.days[0], off = d0.type === 'rest' || d0.type === 'support', easier = r.band === 'ok' && (d0.type === 'volume' || d0.type === 'technique');
+  const led = d0.type === 'done' || (off && r.band !== 'fix') || easier, [dt, dx, dg] = dayText(d0, PLAN.ctx);
+  const both = !led && r.plan[0]?.[0] === 'Hang first, then climb';
+  const steps = led ? [[dt, off ? PLAN.why + ' ' + dx : easier && PLAN.hMax ? dx + ' Your hard days are elsewhere this week.' : dx, dg, d0.focus], ...(d0.type === 'done' && PLAN.next ? [['Next climbing day', new Date(PLAN.next.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' }) + ': ' + dayText(PLAN.next, PLAN.ctx)[0].toLowerCase() + '.', 'plan']] : []), ...(fr.forecast ? [] : fr.plan)] : both ? [...fr.plan, ...r.plan.slice(1)] : [...r.plan, ...fr.plan];
+  const plan = steps.map(([a, b, go, tpl]) => `<li${go ? ` data-go="${go}" role="button" tabindex="0"` : ''}${tpl ? ` data-tpl="${esc(tpl)}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span aria-hidden="true">›</span>' : ''}</li>`).join('');
+  $('r-card').innerHTML = `${ask}<div class="hrow"><h2>${both ? 'Hang first, then climb' : 'Today'}</h2><button class="link" id="r-edit" type="button">Change check-in</button></div><ul class="todo">${plan}</ul>${both ? '<p class="hint">Or split them across two days.</p>' : ''}${led && off && r.score >= 55 && fv > 1 ? '<button type="button" class="link" id="r-climb">Climb today anyway</button>' : ''}${healing(fr, t, dayAdd)}`;
   $('r-why').innerHTML = `<details class="more why"><summary>How Send worked this out</summary><p><b>Climb ${r.score} of 100.</b> ${esc(r.why.join(' ') || 'From your check-in.')}</p><p><b>Fingers ${fr.score} of 100.</b> ${esc(fr.why.join(' '))}</p>${LEARN}${R_RESEARCH}</details>`;
 }
 // the climber, the sentence under it, and what a tapped body part says (drawing code in home.js)
 function drawYou() {
-  const t = today(), climbs = live('climb'), check = live('check').find(c => c.day === t), fv = +check?.fingers || 3, st = stateOf(R, fv);
-  const ctx = { climbs, R, fingers: fv, GR, today: t, goal: db.me.goal };
+  const t = today(), climbs = live('climb'), check = live('check').find(c => c.day === t), fv = +check?.fingers || 3; let st = stateOf(R, fv);
+  const d0 = PLAN?.days[0].type, sends = climbs.filter(c => c.day === t).flatMap(c => c.sends || []);
+  if ((st === 'fresh' || st === 'steady') && (d0 === 'rest' || d0 === 'support')) st = 'off';   // fresh enough, but the week plan has a day off
+  const ctx = { climbs, R, fingers: fv, GR, today: t, goal: db.me.goal, sends, project: PLAN?.ctx.project, easy: d0 === 'volume' || d0 === 'technique', dayOff: d0 === 'rest' || d0 === 'support', next: PLAN?.next && new Date(PLAN.next.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' }) };
   const svg = wallSvg(st, climbs, ctx);
   if (drawYou.last !== svg) { drawYou.last = svg; $('h-you').innerHTML = svg; }   // redraw only when something changed
   $('h-you').querySelectorAll('[data-part]').forEach(e => e.classList.toggle('on', e.dataset.part === part));
@@ -663,18 +795,22 @@ function drawYou() {
   if (R) nums.innerHTML = readouts({ R, protein, target: proTarget(), today: t, dayAdd }).map(([p, l, n, w, k]) => `<button type="button" data-part="${p}" aria-pressed="${part === p}" class="${k}"><span>${l}</span><b>${esc(n)}</b><small>${esc(w)}</small></button>`).join('');
   document.body.classList.toggle('asking', !R);   // before the check-in, the check-in is the one main button
   // on a day off the wall, food comes first
-  const off = st === 'rest' || st === 'easy', [climb, meal] = $('h-quick').children; climb.classList.toggle('pri', !!R && !off); meal.classList.toggle('pri', off);
+  const off = st === 'rest' || st === 'easy' || st === 'off' || ctx.dayOff, [climb, meal] = $('h-quick').children; climb.classList.toggle('pri', !!R && !off); meal.classList.toggle('pri', off);
 }
 { const pick = e => { const g = e.target.closest('[data-part]'); if (!g) return; e.preventDefault(); const p = g.dataset.part, num = g.closest('#h-nums'); part = part === p ? null : p; drawYou(); if (num) $('h-nums').querySelector(`[data-part=${p}]`)?.focus({ preventScroll: true }); };
   $('h-you').addEventListener('click', pick); $('h-nums').addEventListener('click', pick); $('h-you').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pick(e); }); }
+function saveCheck() {
+  if (ITEMS.some(([k]) => !CK[k])) { toast('Tap one answer on each line'); return; }
+  const old = live('check').find(c => c.day === today()), rec = { ...(old || {}), kind: 'check', day: today(), ...CK };
+  ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); delete rec.sc; put(rec); if ($('v-home').hidden === false) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+$('r-card').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('li[data-go]')) e.target.click(); });
 $('r-card').addEventListener('click', e => {
   const b = e.target.closest('[data-ck] button');
-  if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); const em = b.closest('.ck').querySelector('em'); em.className = ''; em.textContent = ITEMS.find(i => i[0] === k)[2][CK[k] - 1]; return; }
-  if (e.target.closest('#r-save')) {
-    if (ITEMS.some(([k]) => !CK[k])) { toast('Tap one answer on each line'); return; }
-    const old = live('check').find(c => c.day === today());
-    ckEdit = false; put({ ...(old || {}), kind: 'check', day: today(), ...CK }); Object.keys(CK).forEach(k => delete CK[k]); return;
-  }
+  if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); const em = b.closest('.ck').querySelector('em'); em.className = ''; em.textContent = ITEMS.find(i => i[0] === k)[2][CK[k] - 1];
+    if (!ckEdit) { clearTimeout(drawReady.h); if (ITEMS.every(([k]) => CK[k])) drawReady.h = setTimeout(saveCheck, 600); } return; }   // a moment to change the last tap
+  if (e.target.closest('#r-save')) { saveCheck(); return; }
+  if (e.target.closest('#r-climb')) { fixDay(today(), 'climb'); toast('Today is now a climbing day'); return; }
   if (e.target.closest('#r-edit')) { ckEdit = true; drawReady(); }
 });
 
@@ -782,8 +918,8 @@ const XI = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg>
 function li(x, main, sub) { return `<li><div><b>${main}</b><small>${sub}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-rm-id]'); if (!b) return;
   const x = db.items.find(i => i.id === b.dataset.rmId), joined = x?.kind === 'climb' && x.joined?.length;
-  if (joined) splitJoin(x, true);   // deleting a joined watch workout keeps the problems you tapped
-  remove(b.dataset.rmId); toast(joined ? 'Watch workout deleted. Your own log is kept.' : 'Deleted'); });
+  // deleting a joined watch workout keeps the problems you tapped
+  undoable(joined ? 'Watch workout deleted. Your own log is kept.' : 'Deleted', () => { if (joined) splitJoin(x, true); remove(b.dataset.rmId); }); });
 // a little chalk puff where you tapped a send
 function puff(el) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -798,15 +934,15 @@ export function render() {
   const sum = (a, b) => all.filter(x => x.day > dayAdd(t, -b) && x.day <= dayAdd(t, -a)).reduce((s, x) => s + loadOf(x), 0);
   const wk = sum(0, 7), prev = sum(7, 14);
   $('h-load').textContent = `Last 7 days: ${wk} load points (minutes × effort)${prev ? `, ${wk >= prev ? '+' : ''}${round((wk - prev) / prev * 100)}% on the week before` : ''}.`;
-  const foods = live('food').filter(x => x.day === t), tot = foods.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.protein, c: a.c + x.carb, f: a.f + x.fat }), { k: 0, p: 0, c: 0, f: 0 });
+  const foods = live('food').filter(x => x.day === F.day), tot = foods.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.protein, c: a.c + x.carb, f: a.f + x.fat }), { k: 0, p: 0, c: 0, f: 0 });
   const pt = proTarget(), kt = +db.me.kcal || 0;
   const days = []; for (let i = 13; i >= 0; i--) { const d = dayAdd(t, -i); days.push([d, all.filter(x => x.day === d).reduce((a, x) => a + loadOf(x), 0)]); }
   const mx = Math.max(1, ...days.map(x => x[1]));
   const hot = (i, v) => { const prior = days.slice(Math.max(0, i - 7), i).map(x => x[1]).filter(Boolean); const a = prior.reduce((s, x) => s + x, 0) / (prior.length || 1); return prior.length >= 2 && v > 1.5 * a; };
   drawDays(days, mx, hot);
-  { const n = all.filter(x => x.day > dayAdd(t, -14) && x.day <= t).length; $('h-wk').textContent = n ? n + (n === 1 ? ' session' : ' sessions') : ''; }
+  { const n = all.filter(x => x.day > dayAdd(t, -14) && x.day <= t).length; $('h-wk').textContent = n ? n + (n === 1 ? ' session' : ' sessions') + ' in 2 weeks' : ''; }
   $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(climbLi).join('') || '<li class="hint">No sessions yet.</li>';
-  drawClimb();
+  drawClimb(); drawProj(); if (!$('v-progress').hidden) drawProgress();
   $('l-hang').innerHTML = [...live('hang'), ...live('hangs')].sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => x.kind === 'hangs'
     ? (x.rpe ? li(x, `${esc(fmtD(x.day))} · ${esc(x.name)}`, `${x.sets} × ${x.reps} · ${x.on} s on · ${x.min} min · ${EFFORT[x.rpe]}`) : `<li><div><b>${esc(fmtD(x.day))} · ${esc(x.name)}</b><small>${x.sets} × ${x.reps} · ${x.on} s on · how hard was it?</small>${rateChips(x)}</div></li>`)
     : li(x, `${esc(fmtD(x.day))} · ${round(pct(x))}%`, `${x.edge} mm ${esc(x.grip.toLowerCase())} · ${esc(x.hand.toLowerCase())} · ${x.time} s · ${x.add > 0 ? '+' : ''}${x.add} kg at ${x.bw} kg`)).join('') || '<li class="hint">No tests yet.</li>';
@@ -815,7 +951,14 @@ export function render() {
   // a ring only where there is a target to fill; the rest are plain numbers
   $('f-macros').innerHTML = M.map(([n, v, tg, u]) => tg ? `<div class="macro"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27"/><circle class="pr" cx="32" cy="32" r="27" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - Math.min(1, v / tg)}"/></svg><b>${round(v)}${u}</b><span>${n} / ${tg}</span></div>` : `<div class="macro c"><b>${round(v)}${u}</b><span>${n}</span></div>`).join('');
   drawFoodHelp(tot, pt, kt);
-  $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => li(x, `${esc(x.meal)} · ${esc(x.name)}`, `${esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}`)).join('') || '<li class="hint">Nothing yet today.</li>';
+  $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => { const can = (x.parts?.length && FOODS.length) || foodOf(x.key);
+    return `<li><div${can ? ` data-edit="${esc(x.id)}" role="button" tabindex="0"` : ''}><b>${esc(x.meal)} · ${esc(x.name)}</b><small>${can ? `<u>${esc(x.amount)}</u>` : esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }).join('') || '<li class="hint">Nothing logged.</li>';
+  $('f-dayname').textContent = F.day === t ? 'Today' : F.day === dayAdd(t, -1) ? 'Yesterday' : fmtD(F.day);
+  { // protein over the last 7 days; days with nothing logged stay empty, because an unlogged day is not a day without food
+    const w = [6, 5, 4, 3, 2, 1, 0].map(i => dayAdd(t, -i)).map(d => { const xs = live('food').filter(x => x.day === d); return [d, xs.length ? round(xs.reduce((a, x) => a + x.protein, 0)) : null]; });
+    const past = w.slice(0, 6).filter(x => x[1] != null), mx = Math.max(pt * 1.15, 1, ...w.map(x => x[1] || 0)); $('f-week').hidden = past.length < 2;
+    $('f-weekbars').innerHTML = w.map(([d, v]) => `<button type="button" data-fday="${d}" aria-label="${esc(fmtD(d))}: ${v == null ? 'nothing logged' : v + ' g protein'}"><span>${v ?? '–'}</span><i class="${pt && v >= pt ? 'ok' : ''}" style="height:${v ? Math.max(3, v / mx * 56) : 2}px"></i><small>${new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'narrow' })}</small></button>`).join('');
+    const avg = past.length ? round(past.reduce((a, x) => a + x[1], 0) / past.length) : 0; $('f-weektxt').textContent = `About ${avg} g a day on the ${past.length} days you logged${pt ? `, aiming for ${pt} g` : ''}. Tap a day to add to it.`; }
   $('l-serv').innerHTML = live('serving').sort((a, b) => a.name.localeCompare(b.name)).map(x => li(x, esc(x.label), `${esc(x.name)} · ${unitTxt(x.g, x.key.startsWith('dish:'))}`)).join('') || '<li class="hint">None yet. Pick a food, set the amount, then Save as my serving.</li>';
   { const fac = portionFactors(), n = live('food').filter(x => x.parts && x.edited).length, facts = portionFacts(fac, c => (byCode(c)?.en || c).split(',')[0]);
     $('f-learnst').textContent = n ? `Learning from ${n} photo dish${n > 1 ? "es" : ""} you corrected. A food needs 3 corrections before it shows here; changes are capped at ±50%.` : 'When you change the grams on a photo, Send learns which foods it over- or underestimates for you and adjusts the next photo.';
@@ -823,7 +966,7 @@ export function render() {
   $('l-dish').innerHTML = live('dish').map(x => li(x, esc(x.name), `${x.ing.map(i => esc(i.en.split(',')[0]) + ' ' + i.g + ' g').join(', ')} · ${round(x.kcal)} kcal, P ${round(x.protein, 1)}`)).join('');
   $('l-act-h').hidden = !acts.length;
   $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.src === 'Apple Health' ? 'Health' : x.name)} · ${x.min} min${x.kcal ? ' · ' + x.kcal + ' kcal' : ''}${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · effort ' + x.rpe + (x.rpeAuto ? ' from heart rate <button class="link" data-rerate="' + esc(x.id) + '">change</button>' : '') : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
-  $('m-names').innerHTML = [...new Set(live('move').map(x => x.what).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
+  $('m-names').innerHTML = [...new Set([...openProj().map(p => p.name), ...live('move').map(x => x.what).filter(Boolean)])].map(n => `<option value="${esc(n)}">`).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}${x.ref ? ' · ' + esc(x.who || 'reference') : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
   drawReady(); drawStrava(); drawData(); sGoal(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
@@ -842,6 +985,16 @@ if (stuck && !location.hash.includes('force')) {
   $('rs-go').onclick = () => { localStorage.removeItem('send.booting'); location.reload(); };
   throw new Error('safe start');
 }
+// On a phone Send can stay open for days. When it comes back on a new day, or after an hour away, the day and meal choices move on with it.
+{ let seen = Date.now(), day = today();
+  const wakeUp = () => {
+    if (document.visibilityState !== 'visible') { seen = Date.now(); return; }
+    if (Date.now() - seen > 36e5) { F.meal = mealNow(); fMeal(); }
+    if (day !== today()) { day = today(); C.day = O.day = F.day = day; ckEdit = false; part = null; Object.keys(CK).forEach(k => delete CK[k]); cWhen(); oWhen(); fWhen(); render(); }
+    seen = Date.now();
+  };
+  document.addEventListener('visibilitychange', wakeUp); addEventListener('pageshow', wakeUp); }
+$('f-weekbars').onclick = e => { const b = e.target.closest('[data-fday]'); if (!b) return; F.day = b.dataset.fday; fWhen(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 localStorage.setItem('send.booting', String(Date.now()));
 loadLocal(); route(); render(); window.__sendUp = true; document.getElementById('boot-slow')?.remove();
 localStorage.removeItem('send.booting');

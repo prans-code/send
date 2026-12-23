@@ -427,11 +427,13 @@ function closeStale() {
   const s = wallGet(); if (!s || Date.now() - s.last < STALE) return;
   W.s = s; wallMinutes(s.last); W.s = null; wallSet();
 }
-function wallMinutes(end) { const x = sessOf(W.s.day); if (x && !isWatch(x) && x.probs?.length) editSess({ min: Math.max(10, Math.min(300, Math.round((end - W.s.t0) / 3e5) * 5)) }, W.s.day); }
+function wallMinutes(end) { const x = sessOf(W.s.day); if (x && !isWatch(x) && x.probs?.length) editSess({ min: Math.max(10, Math.min(480, dayMin(Math.round((end - W.s.t0) / 3e5) * 5))) }, W.s.day); }
+// a second guided session adds its time to the first; time you typed in by hand is never made shorter
+function dayMin(len) { const [m, timed] = W.s.had || [0, false]; return timed ? m + len : Math.max(m, Math.min(300, len)); }
 $('c-start').onclick = () => {
   if (!wallGet()) {
-    const best = bestNow(), kind = wallKind();
-    W.s = { day: today(), t0: Date.now(), last: Date.now(), kind, best, phase: 'warm', wi: 0, wEnd: null, rest: null, cur: newProb(Math.max(0, (best ?? 1) - (kind === 'hard' ? 1 : 2))) };
+    const best = bestNow(), kind = wallKind(), was = sessOf(today());
+    W.s = { had: was ? [+was.min || 0, !!was.probs?.length] : null, day: today(), t0: Date.now(), last: Date.now(), kind, best, phase: 'warm', wi: 0, wEnd: null, rest: null, cur: newProb(Math.max(0, (best ?? 1) - (kind === 'hard' ? 1 : 2))) };
     wallSet();
   }
   C.day = wallGet().day; cWhen(); location.hash = 'wall';

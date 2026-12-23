@@ -516,4 +516,69 @@ a.link{color:var(--ac);font:600 14.5px var(--sans);text-underline-offset:4px;tex
 #tm-skip{display:block;margin:4px auto 0}
 #toast.act{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:3px 6px 3px 18px;width:max-content}
 #toast button{min-height:44px;padding:4px 14px;border:0;color:inherit;text-decoration:underline;text-underline-offset:3px}
+/* at the wall: big targets, one hand, chalky fingers */
+.gosess{width:100%;justify-content:flex-start;text-align:left;margin:14px 0 4px;padding:12px 18px;border-radius:18px;border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.gosess span{flex:1}.gosess b,.gosess small{display:block}
+.gosess b{font:400 21px/1.2 var(--serif)}.gosess small{font-weight:400;font-size:13.5px;opacity:.8}
+.gosess i{font:400 24px var(--sans)}
+.ctrl{display:block;margin:6px auto 0}button.link.ctrl{display:flex;justify-content:center}
+.wide{width:100%}
+.wl-k{color:var(--mut);font-size:14px;margin:8px 0 0}
+.wl-d{font-size:17px;line-height:1.45;margin:12px 0 0}
+.wcount{display:block;text-align:center;margin-top:24px}
+.wdots{display:flex;gap:6px;margin:24px 0 4px}.wdots i{flex:1;height:5px;border-radius:3px;background:var(--line)}.wdots .ok{background:var(--sage)}.wdots .on{background:var(--ac)}
+.wrest-row{display:grid;grid-template-columns:118px 1fr;gap:16px;align-items:center;min-height:128px}
+.rring{position:relative;width:118px;height:118px}.rring b{position:absolute;inset:0;display:grid;place-items:center;font:400 31px var(--serif)}
+.rring .ring .track{stroke-width:1.5}.rring .prog{stroke:var(--ac)}.rested .rring .prog{stroke:var(--sage)}.rested .wl-ph{color:var(--sage)}
+.wl-ph{font:400 22px/1.2 var(--serif);margin:0}.wl-tip{margin:4px 0 0;font-size:14.5px;line-height:1.4;color:var(--mut)}
+.wcard{margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}.wcard .chips{margin-top:8px}
+.wgrade{display:grid;grid-template-columns:60px 1fr 60px;align-items:center;text-align:center;margin-bottom:12px}
+.wgrade button{width:60px;height:60px;padding:0;font-size:26px;font-weight:400}
+.wgrade b{display:block;font:400 52px/1 var(--serif)}.wgrade small{display:block;color:var(--mut);font-size:13.5px;margin-top:4px}
+.wbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.wbtns button{min-height:68px;font-size:20px;border-radius:22px}
+.wbtns .ghost{border-color:var(--ink)}
+.wlog{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 16px}.wlog .hint{width:100%;margin:0}
+.wlog li:not(.hint){display:flex;align-items:center;gap:7px}.wlog b{font:400 18px var(--serif)}.wlog span{display:flex;gap:3px;align-items:center;font-size:12.5px;color:var(--mut)}
+.wlog i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--ac)}.wlog i.on{background:var(--sage);border-color:var(--sage)}
+#wl-end{margin-top:18px}
+.nums.three{grid-template-columns:repeat(3,1fr)}.nums.three>div{padding:10px 4px 10px 12px;line-height:1.25}.nums.three>div:first-child{padding-left:0}.nums.three>div+div{border-left:1px solid var(--line)}
+/* sore finger: a hand you tap, and how each spot is doing */
+#q-hand{margin-top:8px}.hand{display:block;width:min(100%,310px);margin:14px auto 6px}
+.hand .o path,.hand .i path{fill:none;stroke-linecap:round;stroke-linejoin:round}.hand .o path{stroke:var(--ink);stroke-width:21.4}.hand .i path{stroke:var(--paper);stroke-width:18.8}.hand .i path:first-child{fill:var(--paper)}.hand .o path:first-child{fill:var(--ink)}
+.hand .cr path{fill:none;stroke:var(--mut);stroke-width:1;stroke-linecap:round;opacity:.6}
+.sp{cursor:pointer;outline:none}.sp .t{fill:transparent}.sp .d{fill:var(--chalk);opacity:.75}.sp.on .t,.sp:focus-visible .t{fill:color-mix(in srgb,var(--ac) 18%,transparent);stroke:var(--ac);stroke-width:1.4}
+.sp.v1 .d,.trail .v1{fill:var(--warn);opacity:1}.sp.v2 .d,.sp.v3 .d,.trail .v2,.trail .v3{fill:var(--ac);opacity:1}.trail .v0{fill:var(--sage)}
+.trail .gl{fill:none;stroke:var(--line)}.trail .ln{fill:none;stroke:var(--mut);stroke-width:1.4;stroke-dasharray:2 4}
+.redflag{font-size:14.5px;padding:12px 16px;border-radius:16px;background:var(--tint);margin:16px 0}
+.nig{padding:14px 0;border-top:1px solid var(--line)}.nig h3{margin:0}.nig .nh{font:400 19px/1.25 var(--serif);margin:8px 0 2px}.nig.bad .nh{color:var(--ac)}.nig p{margin:2px 0 8px}
+/* a picture to keep */
+#sh-cv{display:block;width:100%;height:auto;aspect-ratio:4/5;margin:14px 0;border-radius:16px;border:1px solid var(--line)}
+/* drills */
+.drills+.hint a{color:var(--ac)}
+.wdrill{margin:18px 0 6px;padding:14px 16px;border:1px solid var(--line);border-radius:18px}.wdrill p{margin:4px 0 8px}.wdrill .dn{font:400 22px/1.2 var(--serif)}
+.drills summary{grid-template-columns:1fr auto 20px}.drills summary::after{grid-column:3}.drills summary .mut{font-size:13.5px}.drills p{margin:4px 0 12px}
+/* one project: the photo, your moves on it, and the line climber */
+.pjl{display:block;color:inherit;text-decoration:none}.pj{align-items:center;grid-template-columns:1fr 1fr auto;max-width:330px}.pj .link{text-align:center}
+.back{display:inline-block;text-decoration:none}
+.bigin{font:400 27px var(--serif);padding:2px 0;border:0;border-bottom:1.5px solid var(--line);border-radius:0;background:none}
+#pj-nophoto{margin:14px 0;padding:22px 18px;border:1.6px dashed var(--ac);border-radius:18px;text-align:center}#pj-nophoto p{margin:0 0 14px}
+.btnlike.pri svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+.bstage{position:relative;margin:12px -16px 0;background:var(--soft);overflow:hidden}
+@media(min-width:520px){.bstage{margin:12px 0 0;border-radius:16px}}
+.bstage img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bstage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y pinch-zoom;cursor:crosshair}
+.bm{cursor:pointer;touch-action:none;outline:none}.bm .tap{fill:transparent}.bm text{font:700 38px var(--sans);fill:#fff;pointer-events:none}
+.bm .dot{fill:#b4502f;stroke:#fff;stroke-width:5}.bm.f .dot{fill:#23201b}.bm.f text{font-size:30px}.bm.got .dot{fill:#4d7758}
+.bm .cx{fill:none;stroke:#fff;stroke-width:6;stroke-dasharray:4 14;stroke-linecap:round}.bm.sel .dot,.bm:focus-visible .dot{stroke:#ffd9a0;stroke-width:14}.bm.later{opacity:.45}
+.br{fill:none;stroke:#fff;stroke-width:5;stroke-dasharray:4 16;stroke-linecap:round;opacity:.9}.flag{fill:#4d7758;stroke:#fff;stroke-width:5;stroke-linejoin:round}
+.bstage .fb,.bstage .fl{fill:none;stroke-linecap:round;stroke-linejoin:round}.bstage .fb{stroke:#fff;stroke-width:30}.bstage .fl{stroke:#1f1d1a;stroke-width:15}.bstage .fh{fill:#fff;stroke:#1f1d1a;stroke-width:11}#pj-fig{pointer-events:none}
+.bstage+.chips{margin-top:10px}.bsel{margin-top:10px;padding:12px 14px;background:var(--tint);border-radius:16px}.bsel .chips{margin-top:8px}
+.btnplain{display:inline-block;cursor:pointer;color:var(--ac);font:600 14.5px var(--sans);text-decoration:underline;text-underline-offset:4px;padding:14px 0}
+#pj-far button{min-width:46px;padding:6px 10px}.hi .ln{fill:none;stroke:var(--ac);stroke-width:1.8}.hi circle{fill:var(--ac)}.hi .v{paint-order:stroke;stroke:var(--bg);stroke-width:6px;font:400 17px var(--serif)!important;fill:var(--ink)!important}
+/* what suits you: four walls, coloured by how your tries go */
+.prs{margin:6px 0 0}
+.cave{display:block;width:100%;height:auto;margin-top:6px}.cave path{fill:none;stroke-linecap:round}.cave .g{stroke:var(--ink);stroke-width:1.4}
+.cave .w{stroke:var(--mut);stroke-width:3}.cave .none{stroke:var(--line);stroke-dasharray:3 7}.cave .even{stroke:var(--ink);stroke-width:4}.cave .strong{stroke:var(--sage);stroke-width:7}.cave .weak{stroke:var(--ac);stroke-width:7}
+.cave text{font:400 11.5px var(--sans);fill:var(--mut)}.cave .l{font-weight:600;fill:var(--ink)}
+.pyr.hd{grid-template-columns:5em 1fr 4.6em}.pyr.hd b{font:400 15.5px var(--sans)}.pyr.hd i{background:var(--ink)!important;opacity:.55}.pyr.hd.strong i{background:var(--sage)!important;opacity:1}.pyr.hd.weak i{background:var(--ac)!important;opacity:1}
 @media(prefers-reduced-motion:reduce){body.enter *,body.enter *::before,body.enter *::after{animation:none!important}.puff{display:none}}

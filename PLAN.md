@@ -66,7 +66,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - Off-wall fills in the last session; the check-in finishes after the fifth answer.
 - Fixed: after midnight an open app logged under the day before; an "easy day" with tired fingers still said to climb.
 
-## Built 24 December 2026, waiting for your yes to go live; not tested on iPhone
+## Built and live 24 December 2026, not tested on iPhone yet
 - ~~At the wall (app/session.js): warm-up, rest timer, one tap per try, tired-fingers and six-tries advice, summary.~~
 - ~~What suits you on Progress: walls and holds compared with your own rate at the same grade; the volume day names your weakest style.~~
 - ~~Project page (app/beta.js): photo with your moves, a line climber that climbs them, high points, notes.~~

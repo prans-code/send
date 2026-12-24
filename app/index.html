@@ -105,18 +105,102 @@
 <section id="v-progress" hidden>
  <div class="say" id="pr-say"></div>
  <ul class="read" id="pr-facts"></ul>
+ <div id="pr-focus"></div>
  <div class="hrow"><h2>Sends by grade</h2><div class="chips" id="pr-span"></div></div>
  <div id="pr-pyr"></div>
+ <div id="pr-timed" hidden><h2>What suits you</h2><p class="prs" id="pr-suit"></p><div id="pr-cave"></div><div id="pr-holds"></div>
+ <h2>How long you stay good</h2><div id="pr-stam"></div></div>
  <h2>Climbing days a week</h2><div id="pr-weeks"></div>
  <h2>Training load, last two weeks</h2>
  <svg id="h-chart" class="chart" height="120" role="img" aria-label="Daily training load, last 14 days"></svg>
  <p class="hint" id="h-load"></p>
  <p class="hint"><i class="dot hot"></i> more than 1.5× your recent average. A guide only: no load number predicts injury.</p>
  <h2>Finger strength</h2><div id="pr-hang"></div>
+ <a class="rowlink" id="pr-share" href="#share"><span>A picture to keep</span><small>your climbing on one page</small></a>
+</section>
+
+<!-- AT THE WALL: guided session -->
+<section id="v-wall" hidden>
+ <div id="wl-warm"></div>
+ <div id="wl-climb" hidden>
+  <div class="wrest-row">
+   <div class="rring"><svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" class="track"/><circle cx="60" cy="60" r="54" class="prog" id="wl-ring" pathLength="1"/></svg><b id="wl-n" role="timer">0:00</b></div>
+   <div><p class="wl-ph" id="wl-ph"></p><p class="wl-tip" id="wl-tip" aria-live="polite"></p><button type="button" class="link" id="wl-act" hidden></button></div>
+  </div>
+  <div class="wcard">
+   <div class="wgrade"><button type="button" data-wg="-1" aria-label="Easier grade">−</button><div><b id="wl-g"></b><small id="wl-tries"></small></div><button type="button" data-wg="1" aria-label="Harder grade">+</button></div>
+   <div class="chips fit" id="wl-w" aria-label="Wall"></div>
+   <div class="chips fit" id="wl-h" aria-label="Main holds"></div>
+   <div class="chips" id="wl-p" aria-label="Project"></div>
+   <div class="wbtns"><button type="button" class="ghost" id="wl-fell">Fell</button><button type="button" class="pri" id="wl-sent">Sent</button></div>
+   <div id="wl-far" hidden></div>
+   <button type="button" class="link ctrl" id="wl-next" hidden>Move on to another problem</button>
+  </div>
+  <div class="wdrill" id="wl-drill" hidden></div>
+  <ul class="wlog" id="wl-log"></ul>
+  <button type="button" class="ghost small wide" id="wl-end">Finish session</button>
+  <button type="button" class="link ctrl voice"></button>
+ </div>
+ <div id="wl-done" hidden></div>
+ <div id="wl-research"></div>
+</section>
+
+<!-- ONE PAST SESSION -->
+<section id="v-session" hidden>
+ <a class="link back" href="#climb">‹ All climbing</a>
+ <div id="s-body"></div>
+</section>
+
+<!-- SORE FINGER -->
+<section id="v-hand" hidden>
+ <a class="link back" href="#hang">‹ Fingers</a>
+ <div class="chips fit" id="q-hand"></div>
+ <div id="q-map"></div>
+ <div id="q-ask"></div>
+ <p class="redflag"><b>See a doctor soon</b> if you heard a pop, it is swollen or bruised, or you can’t fully bend or straighten it.</p>
+ <div id="q-list"></div>
+ <div id="q-old"></div>
+ <div id="q-research"></div>
+</section>
+
+<!-- A PICTURE TO KEEP -->
+<section id="v-share" hidden>
+ <a class="link back" href="#progress">‹ Progress</a>
+ <div class="chips fit" id="sh-span"></div>
+ <canvas id="sh-cv" role="img"></canvas>
+ <div class="chips" id="sh-look"></div>
+ <button type="button" class="save" id="sh-go">Share or save</button>
+ <p class="hint ctr">Drawn on your phone. Your name, weight and health numbers are not on it.</p>
+</section>
+
+<!-- ONE PROJECT: photo, moves, high points -->
+<section id="v-project" hidden>
+ <a class="link back" href="#climb">‹ All climbing</a>
+ <input id="pj-name" class="bigin" maxlength="40" aria-label="Problem name" autocomplete="off">
+ <p class="hint" id="pj-sub"></p>
+ <div id="pj-nophoto"><p>Add a photo of the problem and tap the holds in the order you use them. Send then climbs it for you, move by move.</p>
+  <label class="pri btnlike wide" for="pj-file"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-cam"/></svg>Add a photo</label></div>
+ <input type="file" id="pj-file" accept="image/*" hidden>
+ <div id="pj-map" hidden>
+  <div class="bstage" id="pj-stage"><img id="pj-img" alt="Your photo of the problem"><svg id="pj-svg" preserveAspectRatio="none" role="group" aria-label="Moves marked on the photo"></svg></div>
+  <div class="chips fit" id="pj-limb" aria-label="What the next tap marks"></div>
+  <div class="bsel" id="pj-sel" hidden></div>
+  <p class="hint" id="pj-hint"></p>
+  <div class="tbtns"><button type="button" class="pri" id="pj-play">Watch it climbed</button><button type="button" class="ghost" id="pj-undo">Undo</button></div>
+ </div>
+ <div id="pj-tryf"><h2 id="pj-tryh">How far did you get?</h2><div class="chips wrap" id="pj-far"></div>
+  <div class="row2"><button type="button" class="ghost" id="pj-try">Log a try</button><button type="button" class="save" id="pj-sent">Sent it</button></div></div>
+ <div id="pj-highs"></div>
+ <div class="field"><label class="lab" for="pj-notes">Beta notes</label><textarea id="pj-notes" rows="3" placeholder="Left heel on before the slap. Breathe at 5."></textarea></div>
+ <div class="field"><span class="lab">Grade</span><div class="chips" id="pj-grade"></div></div>
+ <label class="link btnplain" id="pj-chg" for="pj-file" hidden>Use a different photo</label>
+ <details class="more research"><summary>Why bother mapping it</summary><p>In 21 advanced climbers, watching a real person climb the route first led to more tops than the other kinds of preview, and better climbers spend longer reading before they start. Neither study tested a drawing like this one.
+ <small>Morenas et al. 2021, Int J Environ Res Public Health, doi:10.3390/ijerph182312594 · Medernach et al. 2024, Psychol Sport Exerc, doi:10.1016/j.psychsport.2024.102654.</small></p></details>
 </section>
 
 <!-- CLIMB -->
 <section id="v-climb" hidden>
+ <button type="button" class="gosess" id="c-start"><span><b id="c-start-t">Start a session</b><small id="c-start-s">Warm-up, rest timer and tries, one tap at a time</small></span><i aria-hidden="true">›</i></button>
  <div class="chips when fit" id="c-when"></div>
  <div class="card sess" id="c-sess">
   <div class="shead" id="c-head"></div>
@@ -125,11 +209,11 @@
   <div id="c-sends" class="sends"></div>
   <div class="field" id="c-rpe-f"><span class="lab">Effort <b id="c-rpe-v">6</b> <span id="c-rpe-w" class="mut">hard</span></span><input type="range" id="c-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
   <div class="field" id="c-min-f"><span class="lab">Duration</span><div class="chips fit" id="c-min"></div></div>
-  <details class="more inl"><summary>Type and notes</summary>
+  <details class="more inl" id="c-more"><summary>Type and notes</summary>
    <div class="field"><div class="chips" id="c-type"></div></div>
    <div class="field"><textarea id="c-notes" rows="2" placeholder="Beta, projects, how fingers felt" aria-label="Notes"></textarea></div>
   </details>
-  <button class="ghost small" id="c-save">Log session without sends</button>
+  <button class="link" id="c-save">Log a session without sends</button>
  </div>
  <div class="hrow"><h2>Projects</h2><button type="button" class="link" id="p-new">Add a project</button></div>
  <div id="p-form" hidden>
@@ -143,7 +227,7 @@
 
 <!-- HANG -->
 <section id="v-hang" hidden>
- <a class="hg-ready" id="hg-ready" href="#home"></a>
+ <a class="hg-ready" id="hg-ready" href="#home"></a><div id="hg-sore"></div>
  <div class="field"><div class="chips wrap" id="h-proto"></div></div>
  <div class="timer" id="tm">
   <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" class="track"/><circle cx="100" cy="100" r="88" class="prog" id="tm-ring" pathLength="1"/></svg>
@@ -151,6 +235,7 @@
  </div>
  <div class="tbtns"><button class="pri" id="tm-go">Start</button><button class="ghost" id="tm-stop">Reset</button></div>
  <button type="button" class="link ctrl" id="tm-skip" hidden>Skip to the next step</button>
+ <button type="button" class="link ctrl voice"></button>
  <p class="hint ctr" id="h-dose"></p>
  <p class="hint ctr">Warm up first. Stop at any sharp finger pain.</p>
  <details class="more"><summary>Change times and sets</summary>
@@ -221,7 +306,7 @@
  <h2 id="f-dayname">Today</h2><ul class="list" id="l-food"></ul>
  <div id="f-week" hidden><h2>Protein this week</h2><div class="pweek" id="f-weekbars"></div><p class="hint" id="f-weektxt"></p></div>
  <details class="more">
-  <summary>My dishes</summary>
+  <summary>My dishes and servings</summary>
   <p class="hint">Build a plate once from table ingredients; it then shows in search.</p>
   <button class="ghost small" id="d-new">+ New dish</button>
   <div id="d-ed" class="card" hidden>
@@ -233,14 +318,10 @@
    <div class="row2"><button class="save" id="d-save">Save dish</button><button class="ghost" id="d-x">Cancel</button></div>
   </div>
   <ul class="list" id="l-dish"></ul>
- </details>
- <details class="more">
-  <summary>My servings</summary>
+  <h3>My servings</h3>
   <p class="hint">Saved from a food's amount screen. They show first next time, and photos use them as the size guide.</p>
   <ul class="list" id="l-serv"></ul>
- </details>
- <details class="more learned">
-  <summary>What Send has learned about your portions</summary>
+  <h3>What Send has learned about your portions</h3>
   <p class="hint" id="f-learnst"></p>
   <ul class="facts" id="f-learn"></ul>
  </details>
@@ -273,6 +354,8 @@
    <p class="hint">Angles come from one camera, so treat them as a guide. "Your usual" is the average of your last 10 saved tries.</p></details>
  </div>
  <h2>Saved</h2><ul class="list" id="l-move"></ul>
+ <details class="more" id="m-dr"><summary>Drills for easy days</summary><p class="hint">From climbing coaches. No study has tested them one by one.</p><ul class="wlist drills" id="m-drills"></ul>
+ <p class="hint">Collected from <a href="https://www.99boulders.com/?p=170" rel="noopener" target="_blank">Alex Beale, 99Boulders, 26 October 2020</a>, in Send’s own words.</p></details>
 </section>
 
 <!-- SETTINGS -->

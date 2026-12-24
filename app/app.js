@@ -73,10 +73,11 @@ function setMe(patch) { Object.assign(db.me, patch); put({ id: 'me', kind: 'me',
 export function afterSync() { const m = db.items.find(x => x.id === 'me'); if (m) { const { id, kind, day, upd, dirty, deleted, ...rest } = m; db.me = rest; } render(); }
 
 /* ================= small UI builders ================= */
-function chips(el, opts, get, set) {
+// few: { keep: () => values shown at first (null = all), label } keeps a rarely used row down to one quiet button
+function chips(el, opts, get, set, few) {
   // opts can be a function, for choices that change with the date
-  const draw = () => { el.innerHTML = (typeof opts === 'function' ? opts() : opts).map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${String(get()) === String(v)}">${esc(l)}</button>`).join(''); };
-  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); draw(); };
+  const draw = () => { const keep = few && !el.dataset.open ? few.keep() : null; el.classList.toggle('shut', !!keep && !keep.length); el.innerHTML = (typeof opts === 'function' ? opts() : opts).filter(([v]) => !keep || keep.includes(v)).map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${String(get()) === String(v)}">${esc(l)}</button>`).join('') + (keep ? `<button type="button" class="morec" data-more>${esc(few.label)}</button>` : ''); };
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('more' in b.dataset) { el.dataset.open = '1'; draw(); el.querySelector('button').focus({ preventScroll: true }); return; } delete el.dataset.open; set(b.dataset.v); draw(); };
   draw(); return draw;
 }
 function steppers(el, defs) {
@@ -92,6 +93,7 @@ function steppers(el, defs) {
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-st]')) e.target.blur(); });
   show(); return show;
 }
+const fewDays = get => ({ keep: () => get() === today() ? [] : null, label: 'Log for another day' });
 const whenOpts = () => { const t = today(); return [[t, 'Today'], [dayAdd(t, -1), 'Yesterday'], [dayAdd(t, -2), new Date(dayAdd(t, -2) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' })], [dayAdd(t, -3), new Date(dayAdd(t, -3) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' })]]; };
 const minOpts = [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [150, '2 h 30'], [180, '3 h']];
 
@@ -115,7 +117,7 @@ function route() {
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
-document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) location.hash = g.dataset.go; });
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (!g) return; if (g.dataset.go === 'start') { closeStale(); $('c-start').click(); } else location.hash = g.dataset.go; });
 $('gear').onclick = () => location.hash = 'set';
 
 /* ================= CLIMB ================= */
@@ -170,7 +172,7 @@ function editSess(patch, day = C.day) {
   const x = sessOf(day);
   put(x ? { ...x, ...patch } : { kind: 'climb', day, type: C.type, min: C.min, rpe: C.rpe, sends: [], hard: null, notes: '', t0: Date.now(), ...patch });
 }
-const cWhen = chips($('c-when'), () => { const o = whenOpts(); return o.some(([d]) => d === C.day) ? o : [[C.day, fmtD(C.day)], ...o]; }, () => C.day, v => { C.day = v; drawClimb(); });
+const cWhen = chips($('c-when'), () => { const o = whenOpts(); return o.some(([d]) => d === C.day) ? o : [[C.day, fmtD(C.day)], ...o]; }, () => C.day, v => { C.day = v; drawClimb(); }, fewDays(() => C.day));
 const cType = chips($('c-type'), ['Gym bouldering', 'Outdoor bouldering', 'Board', 'Limit bouldering', 'Volume', 'Technique'].map(x => [x, x]), () => sessOf(C.day)?.type || C.type, v => { C.type = v; if (sessOf(C.day)) editSess({ type: v }); });
 const cMin = chips($('c-min'), minOpts, () => sessOf(C.day)?.min ?? C.min, v => { C.min = +v; if (sessOf(C.day)) editSess({ min: +v }); });
 function effort(rangeId, valId, wordId, obj) { const r = $(rangeId); const show = () => { $(valId).textContent = r.value; $(wordId).textContent = EFFORT[r.value]; obj.rpe = +r.value; }; r.oninput = show; show(); return show; }
@@ -199,9 +201,9 @@ function drawClimb() {
   } else h = `<b>${esc(x.type)} · ${durTxt(+x.min || 0)}</b><small>Saving as you go${x.t0 ? ' · started ' + hm(x.t0) : ''}. A watch workout pasted later joins this session.</small>`;
   $('c-head').innerHTML = h;
   $('c-sends').innerHTML = Object.keys(cnt).sort((a, b) => b - a).map(g => `<button type="button" data-rm="${g}" aria-label="Remove one ${GR[g]}">${GR[g]}<i>× ${cnt[g]}</i></button>`).join('') + (x?.sends?.length ? `<span class="hint">${x.sends.length} send${x.sends.length > 1 ? 's' : ''}. Tap one to take it off.</span>` : '');
-  $('c-rpe-f').hidden = !!(x && isWatch(x) && !x.rpe);
+  $('c-rpe-f').hidden = !x || (isWatch(x) && !x.rpe); $('c-more').hidden = !x;
   if (x?.rpe && document.activeElement !== $('c-rpe')) { $('c-rpe').value = x.rpe; cEff(); }
-  $('c-min-f').hidden = !!(x && isWatch(x));
+  $('c-min-f').hidden = !x || isWatch(x);
   if (document.activeElement !== $('c-notes')) $('c-notes').value = x?.notes || '';
   $('c-save').hidden = !!x; cType(); cMin();
   // show two rows, or as many as reach two past your best or goal; the rest wait behind one button
@@ -214,7 +216,7 @@ function climbLi(x) {
   const extra = (isWatch(x) && !x.rpe ? rateChips(x) : '') + (x.joined?.length ? `<button type="button" class="link" data-split="${esc(x.id)}">Split the watch workout and taps again</button>` : '');
   return `<li><div><a class="pjl" href="#session/${esc(encodeURIComponent(x.id))}"><b>${esc(fmtD(x.day))} · ${esc(x.type === 'Climbing (watch)' ? 'Climbing' : x.type)}</b><small>${parts}</small></a>${extra}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`;
 }
-$('l-climb').onclick = e => { const b = e.target.closest('[data-split]'); if (!b) return; const w = db.items.find(x => x.id === b.dataset.split); if (w) { splitJoin(w); toast('Split'); } };
+$('l-climb').onclick = e => { if (e.target.closest('[data-past]')) { drawClimb.past = true; render(); return; } const b = e.target.closest('[data-split]'); if (!b) return; const w = db.items.find(x => x.id === b.dataset.split); if (w) { splitJoin(w); toast('Split'); } };
 
 /* ================= PROJECTS ================= */
 // {kind:'proj', name, grade, tries:[{d, n}], sent: day or null}. A try starts today's session if there is none; a send is added to it.
@@ -367,12 +369,12 @@ $('q-hand').onclick = e => { const b = e.target.closest('button'); if (b) { Q.ha
 { const pick = e => { const g = e.target.closest('[data-f]'); if (!g) return; e.preventDefault(); const x = { hand: Q.hand, f: g.dataset.f, s: g.dataset.s }; Q.sel = Q.sel && Q.sel.f === x.f && Q.sel.s === x.s ? null : x; drawHand(); if (Q.sel) $('q-ask').scrollIntoView({ block: 'nearest' }); };
   $('q-map').addEventListener('click', pick); $('q-map').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pick(e); }); }
 $('q-ask').onclick = e => { const b = e.target.closest('#q-lv button'); if (b) logSpot(Q.sel, +b.dataset.v); };
-$('v-hand').addEventListener('click', e => { const b = e.target.closest('[data-nig] button'); if (b) logSpot(db.items.find(x => x.id === b.parentNode.dataset.nig), +b.dataset.v); });
+$('main').addEventListener('click', e => { const b = e.target.closest('[data-nig] button'); if (b) logSpot(db.items.find(x => x.id === b.parentNode.dataset.nig), +b.dataset.v); });
 $('q-research').innerHTML = HAND_RESEARCH;
 // one line on Home and Fingers: which finger, or how is it today
 function sorePrompt(fv) {
   const t = today(), open = openSpots(niggles()).sort((a, b) => b.log.at(-1).v - a.log.at(-1).v), sharp = open[0]?.log.at(-1).v === 3 && open[0].log.at(-1).d === t, due = !sharp && open.find(n => !n.log.some(x => x.d === t));
-  if (due) return `<a class="nudge" href="#hand">${esc(spotName(due))}: how is it today?<b>›</b></a>`;
+  if (due) return `<div class="nig ask"><a href="#hand">${esc(spotName(due))}, today<b aria-hidden="true">›</b></a><div class="chips fit" data-nig="${esc(due.id)}" aria-label="How is it today?">${LEVELS.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div></div>`;
   if (open.length) return `<a class="nudge" href="#hand">${esc(spotName(open[0]))}: ${esc(handAdvice(open[0], t)[0].toLowerCase())}<b>›</b></a>`;
   return fv <= 2 ? '<a class="nudge" href="#hand">Which finger is it? Mark it and see if it heals<b>›</b></a>' : '';
 }
@@ -424,7 +426,8 @@ const newProb = (g, w, h) => ({ id: Date.now().toString(36) + Math.random().toSt
 const mmss = s => Math.floor(s / 60) + ':' + pad(Math.floor(s % 60));
 function wallKind() { const d = PLAN?.days[0]?.type; return ['hard', 'volume', 'technique', 'gentle'].includes(d) ? d : 'volume'; }
 function closeStale() {
-  const s = wallGet(); if (!s || Date.now() - s.last < STALE) return;
+  const s = wallGet(); if (s?.phase === 'done' && location.hash !== '#wall') { W.s = null; wallSet(); return; }   // rated or not, leaving the summary ends the session
+  if (!s || Date.now() - s.last < STALE) return;
   W.s = s; wallMinutes(s.last); W.s = null; wallSet();
 }
 function wallMinutes(end) { const x = sessOf(W.s.day); if (x && !isWatch(x) && x.probs?.length) editSess({ min: Math.max(10, Math.min(480, dayMin(Math.round((end - W.s.t0) / 3e5) * 5))) }, W.s.day); }
@@ -433,14 +436,14 @@ function dayMin(len) { const [m, timed] = W.s.had || [0, false]; return timed ? 
 $('c-start').onclick = () => {
   if (!wallGet()) {
     const best = bestNow(), kind = wallKind(), was = sessOf(today());
-    W.s = { had: was ? [+was.min || 0, !!was.probs?.length] : null, day: today(), t0: Date.now(), last: Date.now(), kind, best, phase: 'warm', wi: 0, wEnd: null, rest: null, cur: newProb(Math.max(0, (best ?? 1) - (kind === 'hard' ? 1 : 2))) };
+    W.s = { had: was ? [+was.min || 0, !!was.probs?.length] : null, day: today(), t0: Date.now(), last: Date.now(), kind, best, phase: 'warm', rest: null, cur: newProb(Math.max(0, (best ?? 1) - (kind === 'hard' ? 1 : 2))) };
     wallSet();
   }
   C.day = wallGet().day; cWhen(); location.hash = 'wall';
 };
 function drawStart() { drawQuick(); const s = wallGet(), on = s && Date.now() - s.last < STALE; $('c-start-t').textContent = on ? 'Back to your session' : 'Start a session'; $('c-start-s').textContent = on ? `Started ${hm(s.t0)}` : 'Warm-up, rest timer and tries, one tap at a time'; }
 // Home's climb button goes straight back to a running session
-function drawQuick() { const s = wallGet(), on = s && Date.now() - s.last < STALE, b = $('h-quick').children[0]; b.dataset.go = on ? 'wall' : 'climb'; b.lastChild.textContent = on ? 'Back to session' : 'Log a climb'; }
+function drawQuick() { const s = wallGet(), on = s && Date.now() - s.last < STALE, b = $('h-quick').children[0], did = sessOf(today()); b.dataset.go = on ? 'wall' : did ? 'climb' : 'start'; b.lastChild.textContent = on ? 'Back to session' : did ? 'Today’s climbs' : 'Start climbing'; }
 function openWall() {
   closeStale(); W.s = wallGet(); if (!W.s) { location.replace('#climb'); return; }
   navigator.wakeLock?.request('screen').then(w => { if (W.s && !$('v-wall').hidden) { W.wake?.release?.().catch(() => { }); W.wake = w; } else w.release(); }).catch(() => { });
@@ -453,11 +456,8 @@ function drawWall() {
   const s = W.s; if (!s) return; if (s.phase === 'climb') drawDrill();
   $('wl-warm').hidden = s.phase !== 'warm'; $('wl-climb').hidden = s.phase !== 'climb'; $('wl-done').hidden = s.phase !== 'done'; $('wl-research').hidden = s.phase === 'done';
   if (s.phase === 'warm') {
-    const st = warmup(s.kind, s.best, GR), [t, d, sec] = st[s.wi];
-    $('wl-warm').innerHTML = `<p class="wl-k">Warm-up, ${s.wi + 1} of ${st.length}</p><div class="say"><p>${esc(t)}</p></div><p class="wl-d">${esc(d)}</p>${sec ? `<b class="count wcount" id="wl-wn">${s.wEnd ? '' : mmss(sec)}</b>` : ''}
-      <div class="wdots" aria-hidden="true">${st.map((_, i) => `<i class="${i < s.wi ? 'ok' : i === s.wi ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="tbtns">${sec && !s.wEnd ? '<button type="button" class="pri" data-ww="go">Start</button><button type="button" class="ghost" data-ww="next">Skip</button>' : `<button type="button" class="pri" data-ww="next">${s.wi === st.length - 1 ? 'Start climbing' : 'Done, next'}</button><button type="button" class="ghost" data-ww="back"${s.wi ? '' : ' disabled'}>Back</button>`}</div>
-      <button type="button" class="link ctrl" data-ww="skip">I’m already warm</button>`;
+    $('wl-warm').innerHTML = `<div class="say"><p>Warm up first</p></div><ol class="wsteps">${warmup(s.kind, s.best, GR).map(([t, d, sec]) => `<li><b>${esc(t)}</b>${sec ? `<small>${sec / 60} min</small>` : ''}<p>${esc(d)}</p></li>`).join('')}</ol>
+      <button type="button" class="save" data-ww="skip">I’m warm, start climbing</button>`;
   } else if (s.phase === 'climb') {
     const c = s.cur, probs = wallProbs(), done = [...probs, ...(c.n ? [c] : [])], p = c.p && db.items.find(x => x.id === c.p);
     $('wl-g').textContent = GR[c.g]; $('wl-tries').textContent = p ? `${p.name}, ${c.n ? `${c.n} ${c.n === 1 ? 'try' : 'tries'} today` : 'no tries yet today'}` : c.n ? `${c.n} ${c.n === 1 ? 'try' : 'tries'}` : 'first try';
@@ -476,7 +476,6 @@ function drawWall() {
 const wallFade = () => W.fade?.d === W.s.day ? W.fade.v : (W.fade = { d: W.s.day, v: stamina(live('climb').filter(c => c.day < W.s.day && c.day >= dayAdd(W.s.day, -180))).fade }).v;
 function wallFrame() {
   const s = W.s; if (!s) return;
-  if (s.phase === 'warm') { const el = $('wl-wn'); if (el && s.wEnd) { const left = Math.ceil((s.wEnd - Date.now()) / 1000); el.textContent = left > 0 ? mmss(left) : 'Done'; if (left <= 0 && W.said !== s.wEnd) { W.said = s.wEnd; if (left > -3) cue('Done'); } } return; }
   if (s.phase !== 'climb') return;
   const r = s.rest, el = r ? (Date.now() - r.at) / 1000 : 0, ready = r && el >= r.sec, resting = !!r && !ready;
   $('wl-n').textContent = r ? mmss(ready ? el : Math.ceil(r.sec - el)) : '–';
@@ -486,12 +485,7 @@ function wallFrame() {
   const a = advice({ cur: s.cur, probs: wallProbs(), best: s.best, finger: R?.finger.score, resting, fade: wallFade(), mins: (Date.now() - s.t0) / 6e4 }), key = JSON.stringify(a);
   if (wallFrame.k !== key) { wallFrame.k = key; $('wl-tip').textContent = a?.text || ''; const b = $('wl-act'); b.hidden = !a?.act; b.dataset.act = a?.act || ''; b.textContent = { end: 'Finish session', proj: 'Make it a project', next: 'Climb something else' }[a?.act] || ''; }
 }
-$('wl-warm').onclick = e => {
-  const b = e.target.closest('[data-ww]'); if (!b) return; const s = W.s, st = warmup(s.kind, s.best, GR), k = b.dataset.ww; wallTap();
-  if (k === 'go') s.wEnd = Date.now() + st[s.wi][2] * 1000;
-  else { s.wEnd = null; if (k === 'back') s.wi = Math.max(0, s.wi - 1); else if (k === 'skip' || s.wi === st.length - 1) s.phase = 'climb'; else s.wi++; }
-  wallSet(); drawWall(); window.scrollTo(0, 0);
-};
+$('wl-warm').onclick = e => { if (!e.target.closest('[data-ww]')) return; W.s.phase = 'climb'; wallTap(); wallSet(); drawWall(); window.scrollTo(0, 0); };
 $('v-wall').addEventListener('click', e => {
   const s = W.s, g = e.target.closest('[data-wg]'), c = e.target.closest('#wl-w button,#wl-h button,#wl-p button'); if (!s || (!g && !c)) return; wallTap();
   // changing the grade or project after a try means a different problem; the wall and holds can be filled in late
@@ -562,8 +556,8 @@ const showH = steppers($('h-steps'), [
   { id: 'sets', label: 'Sets', get: () => H.sets, set: v => H.sets = v, step: 1, min: 1 },
   { id: 'sr', label: 'Rest between sets (s)', get: () => H.setRest, set: v => H.setRest = v, step: 30, min: 0 },
 ]);
-chips($('h-proto'), Object.entries(PROTO).map(([k, p]) => [k, p ? p[5] : 'Custom']), () => proto, v => { proto = v; const p = PROTO[v]; if (p) [H.on, H.off, H.reps, H.sets, H.setRest] = p; showH(); resetTm(); drawDose(); });
-$('h-steps').addEventListener('click', () => { proto = 'cus'; document.querySelectorAll('#h-proto button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'cus')); resetTm(); drawDose(); });
+const drawProto = chips($('h-proto'), Object.entries(PROTO).map(([k, p]) => [k, p ? p[5] : 'Custom']), () => proto, v => { proto = v; const p = PROTO[v]; if (p) [H.on, H.off, H.reps, H.sets, H.setRest] = p; showH(); resetTm(); drawDose(); }, { keep: () => [...new Set(['max', 'easy', proto])], label: 'Other hangs' });
+$('h-steps').addEventListener('click', () => { proto = 'cus'; drawProto(); resetTm(); drawDose(); });
 let ac = null, tick = null, wake = null;
 function beep(f, d) { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.value = .25; o.start(); o.stop(ac.currentTime + d); } catch { } }
 // a beep, and a spoken word when Voice is on (Fingers screen)
@@ -664,7 +658,7 @@ const TPL = {
   'Shoulders': [['Band external rotation', 3, 15, ''], ['Scapular pull-up', 3, 8, ''], ['Y-T-W raise', 2, 10, ''], ['Face pull', 3, 12, '']],
   'Cardio': [['Easy run or cycle (min)', 1, 30, '']],
 };
-const oWhen = chips($('o-when'), whenOpts, () => O.day, v => O.day = v);
+const oWhen = chips($('o-when'), whenOpts, () => O.day, v => O.day = v, fewDays(() => O.day));
 // Starts from what you did last time in this session, so you only change what is different today
 let drawTpl;
 function pickTpl(v) {
@@ -703,7 +697,7 @@ function resultsHtml(list) { return list.map((f, i) => `<li data-i="${i}"><div><
 let fRes = [], pick = null;
 const mealNow = () => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snack' : 'Dinner'; };
 const F = { g: 100, meal: mealNow(), day: today() };
-const fWhen = chips($('f-when'), whenOpts, () => F.day, v => { F.day = v; render(); });
+const fWhen = chips($('f-when'), whenOpts, () => F.day, v => { F.day = v; render(); }, fewDays(() => F.day));
 $('f-q').oninput = () => { fRes = searchFoods($('f-q').value); $('f-res').innerHTML = resultsHtml(fRes) || ($('f-q').value.length > 1 ? '<li class="hint">Nothing found. Try the English name, or take a photo.</li>' : ''); };
 $('f-res').onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; pick = fRes[li.dataset.i]; openPick(); };
 // Saved servings: records {kind:'serving', key, name, label, g}. key = food code (FCTB, or 'U'+USDA food code), or 'dish:'+id for my dishes (g = plates).
@@ -1039,7 +1033,7 @@ function drawPlan() {
   $('w-list').innerHTML = PLAN.days.map((d, i) => {
     const [title, text, go] = dayText(d, PLAN.ctx), wd = i ? new Date(d.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' }) : 'Today', w = i === 0 && PLAN.why ? PLAN.why + ' ' : '';
     return `<li><details data-day="${d.day}"${open.includes(d.day) ? ' open' : ''}><summary><span class="wk">${wd}</span><b>${esc(title)}</b>${d.fixed ? '<em>your choice</em>' : ''}</summary><p>${esc(w + text)}</p>
-      ${go && i === 0 && d.type !== 'done' ? `<button type="button" class="link" data-go="${go}"${d.focus ? ` data-tpl="${esc(d.focus)}"` : ''}>Start</button>` : ''}
+      ${go && i === 0 && d.type !== 'done' ? `<button type="button" class="link" data-go="${go === 'climb' ? 'start' : go}"${d.focus ? ` data-tpl="${esc(d.focus)}"` : ''}>Start</button>` : ''}
       ${d.type === 'done' ? '' : `<div class="chips fit">${[['', 'Send decides'], ['climb', 'I’ll climb'], ['off', 'Day off']].map(([v, l]) => `<button type="button" data-day="${d.day}" data-fix="${v}" aria-pressed="${(d.fixed || '') === v}">${l}</button>`).join('')}</div>`}</details></li>`; }).join('');
   $('w-note').textContent = PLAN.sore ? worstNow(niggles(), today()) >= 2 ? 'No hard days for now, because of the finger you marked as sore.' : 'No hard days for now: they come back once your fingers feel fine at the check-in.' : !R ? 'Check in on Home and the plan follows how you feel today.' : PLAN.ctx.hangs ? '' : 'Do one strength test in Fingers and max hangs join your hard days.';
   $('w-days').innerHTML = WD.map(([v, l]) => `<button type="button" data-v="${v}" aria-label="${WDN[v]}" aria-pressed="${(db.me.planDays || []).includes(v)}">${l}</button>`).join('');
@@ -1075,9 +1069,10 @@ function drawReady() {
   const fRecs = [...live('hang'), ...live('hangs'), ...live('train')], best = maxGrade(live('climb'), t, dayAdd), loads = [...live('climb'), ...fRecs].map(x => ({ day: x.day, kind: x.kind, type: x.type, rpe: +x.rpe || 0, top: x.hard ?? -1, ...fingerLoad(x, best) })).filter(l => l.fl > 0);
   if (!check || ckEdit) {
     if (check && !Object.keys(CK).length) ITEMS.forEach(([k]) => CK[k] = raw[k]);
-    $('hg-ready').innerHTML = '<div><b>Ready to hang?</b><small>Answer 5 quick questions on Home to see your finger score.</small></div><span>›</span>';
+    $('hg-ready').innerHTML = '<div><b>Ready to hang?</b><small>Check in on Home to see your finger score. On a usual day it is one tap.</small></div><span>›</span>';
     R = null; $('r-why').innerHTML = ''; makePlan(null, loads, best); drawYou();
-    $('r-card').innerHTML =
+    const u = usualDay(checks, t);
+    $('r-card').innerHTML = (ckEdit ? '' : `<button type="button" class="asusual" id="r-usual"><b>${u.own ? 'Same as usual' : 'All fine'}</b><small>${u.own ? ITEMS.map(([k, l, w]) => `${l.toLowerCase()} ${w[u.v[k] - 1]}`).join(', ') : 'nothing sore, nothing off'}</small></button><p class="hint ctr">or tell Send what is different today</p>`) +
       ITEMS.map(([k, label, words]) => `<div class="ck"><div><span>${label}</span><em${CK[k] ? '' : ' class="rng"'}>${CK[k] ? words[CK[k] - 1] : words[0] + ' … ' + words[4]}</em></div><div class="dots" data-ck="${k}">${words.map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${CK[k] == i + 1}" aria-label="${label}: ${w}"></button>`).join('')}</div></div>`).join('') +
       (ckEdit ? '<button class="save" id="r-save">Update today’s plan</button>' : '<p class="hint">Your plan for today appears after the fifth answer.</p>');
     return;
@@ -1108,7 +1103,7 @@ function drawReady() {
   const led = d0.type === 'done' || (off && r.band !== 'fix') || easier, [dt, dx, dg] = dayText(d0, PLAN.ctx);
   const both = !led && r.plan[0]?.[0] === 'Hang first, then climb';
   const steps = led ? [[dt, off ? PLAN.why + ' ' + dx : easier && PLAN.hMax ? dx + ' Your hard days are elsewhere this week.' : dx, dg, d0.focus], ...(d0.type === 'done' && PLAN.next ? [['Next climbing day', new Date(PLAN.next.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' }) + ': ' + dayText(PLAN.next, PLAN.ctx)[0].toLowerCase() + '.', 'plan']] : []), ...(fr.forecast ? [] : fr.plan)] : both ? [...fr.plan, ...r.plan.slice(1)] : [...r.plan, ...fr.plan];
-  const plan = steps.map(([a, b, go, tpl]) => `<li${go ? ` data-go="${go}" role="button" tabindex="0"` : ''}${tpl ? ` data-tpl="${esc(tpl)}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span aria-hidden="true">›</span>' : ''}</li>`).join('');
+  const plan = steps.map(([a, b, g, tpl]) => [a, b, g === 'climb' && d0.type !== 'done' ? 'start' : g, tpl]).map(([a, b, go, tpl]) => `<li${go ? ` data-go="${go}" role="button" tabindex="0"` : ''}${tpl ? ` data-tpl="${esc(tpl)}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span aria-hidden="true">›</span>' : ''}</li>`).join('');
   $('r-card').innerHTML = `${ask}<div class="hrow"><h2>${both ? 'Hang first, then climb' : 'Today'}</h2><button class="link" id="r-edit" type="button">Change check-in</button></div><ul class="todo">${plan}</ul>${both ? '<p class="hint">Or split them across two days.</p>' : ''}${led && off && r.score >= 55 && fv > 1 ? '<button type="button" class="link" id="r-climb">Climb today anyway</button>' : ''}${sorePrompt(fv)}${healing(fr, t, dayAdd)}`;
   $('r-why').innerHTML = `<details class="more why"><summary>How Send worked this out</summary><p><b>Climb ${r.score} of 100.</b> ${esc(r.why.join(' ') || 'From your check-in.')}</p><p><b>Fingers ${fr.score} of 100.</b> ${esc(fr.why.join(' '))}</p>${LEARN}${R_RESEARCH}</details>`;
 }
@@ -1135,13 +1130,19 @@ function drawYou() {
 }
 { const pick = e => { const g = e.target.closest('[data-part]'); if (!g) return; e.preventDefault(); const p = g.dataset.part, num = g.closest('#h-nums'); part = part === p ? null : p; drawYou(); if (num) $('h-nums').querySelector(`[data-part=${p}]`)?.focus({ preventScroll: true }); };
   $('h-you').addEventListener('click', pick); $('h-nums').addEventListener('click', pick); $('h-you').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pick(e); }); }
+// your usual day: the middle answer on each line over your last 14 check-ins; before 5 of them, a plain "fine"
+function usualDay(checks, t) {
+  const p = checks.filter(c => c.day < t && !c.quick).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 14), own = p.length >= 5;
+  return { own, v: Object.fromEntries(ITEMS.map(([k]) => { const v = p.map(c => +c[k] || 3).sort((a, b) => a - b); return [k, own ? v[(v.length - 1) >> 1] : 4]; })) };
+}
 function saveCheck() {
   if (ITEMS.some(([k]) => !CK[k])) { toast('Tap one answer on each line'); return; }
   const old = live('check').find(c => c.day === today()), rec = { ...(old || {}), kind: 'check', day: today(), ...CK };
-  ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); delete rec.sc; put(rec); if ($('v-home').hidden === false) window.scrollTo({ top: 0, behavior: 'smooth' });
+  ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); delete rec.sc; delete rec.quick; put(rec); if ($('v-home').hidden === false) window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 $('r-card').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('li[data-go]')) e.target.click(); });
 $('r-card').addEventListener('click', e => {
+  if (e.target.closest('#r-usual')) { const u = usualDay(live('check'), today()); put({ kind: 'check', day: today(), ...u.v, quick: true }); toast('Checked in', () => { const c = live('check').find(x => x.day === today() && x.quick); if (c) put({ ...c, deleted: true }); }); Object.keys(CK).forEach(k => delete CK[k]); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const b = e.target.closest('[data-ck] button');
   if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); const em = b.closest('.ck').querySelector('em'); em.className = ''; em.textContent = ITEMS.find(i => i[0] === k)[2][CK[k] - 1];
     if (!ckEdit) { clearTimeout(drawReady.h); if (ITEMS.every(([k]) => CK[k])) drawReady.h = setTimeout(saveCheck, 600); } return; }   // a moment to change the last tap
@@ -1277,7 +1278,7 @@ export function render() {
   const hot = (i, v) => { const prior = days.slice(Math.max(0, i - 7), i).map(x => x[1]).filter(Boolean); const a = prior.reduce((s, x) => s + x, 0) / (prior.length || 1); return prior.length >= 2 && v > 1.5 * a; };
   drawDays(days, mx, hot);
   { const n = all.filter(x => x.day > dayAdd(t, -14) && x.day <= t).length; $('h-wk').textContent = n ? n + (n === 1 ? ' session' : ' sessions') + ' in 2 weeks' : ''; }
-  $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(climbLi).join('') || '<li class="hint">No sessions yet.</li>';
+  $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, drawClimb.past ? 60 : 5).map(climbLi).join('') + (climbs.length > 5 && !drawClimb.past ? '<li><button type="button" class="link" data-past>Older sessions</button></li>' : '') || '<li class="hint">No sessions yet.</li>';
   drawClimb(); drawProj(); drawStart(); if (!$('v-wall').hidden && W.s?.phase === 'done') drawWall(); if (!$('v-project').hidden && !J.play) drawProject(); if (!$('v-progress').hidden) drawProgress();
   $('l-hang').innerHTML = [...live('hang'), ...live('hangs')].sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => x.kind === 'hangs'
     ? (x.rpe ? li(x, `${esc(fmtD(x.day))} · ${esc(x.name)}`, `${x.sets} × ${x.reps} · ${x.on} s on · ${x.min} min · ${EFFORT[x.rpe]}`) : `<li><div><b>${esc(fmtD(x.day))} · ${esc(x.name)}</b><small>${x.sets} × ${x.reps} · ${x.on} s on · how hard was it?</small>${rateChips(x)}</div></li>`)

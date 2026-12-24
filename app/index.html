@@ -209,11 +209,11 @@
   <div id="c-sends" class="sends"></div>
   <div class="field" id="c-rpe-f"><span class="lab">Effort <b id="c-rpe-v">6</b> <span id="c-rpe-w" class="mut">hard</span></span><input type="range" id="c-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
   <div class="field" id="c-min-f"><span class="lab">Duration</span><div class="chips fit" id="c-min"></div></div>
-  <details class="more inl"><summary>Type and notes</summary>
+  <details class="more inl" id="c-more"><summary>Type and notes</summary>
    <div class="field"><div class="chips" id="c-type"></div></div>
    <div class="field"><textarea id="c-notes" rows="2" placeholder="Beta, projects, how fingers felt" aria-label="Notes"></textarea></div>
   </details>
-  <button class="ghost small" id="c-save">Log session without sends</button>
+  <button class="link" id="c-save">Log a session without sends</button>
  </div>
  <div class="hrow"><h2>Projects</h2><button type="button" class="link" id="p-new">Add a project</button></div>
  <div id="p-form" hidden>
@@ -306,7 +306,7 @@
  <h2 id="f-dayname">Today</h2><ul class="list" id="l-food"></ul>
  <div id="f-week" hidden><h2>Protein this week</h2><div class="pweek" id="f-weekbars"></div><p class="hint" id="f-weektxt"></p></div>
  <details class="more">
-  <summary>My dishes</summary>
+  <summary>My dishes and servings</summary>
   <p class="hint">Build a plate once from table ingredients; it then shows in search.</p>
   <button class="ghost small" id="d-new">+ New dish</button>
   <div id="d-ed" class="card" hidden>
@@ -318,14 +318,10 @@
    <div class="row2"><button class="save" id="d-save">Save dish</button><button class="ghost" id="d-x">Cancel</button></div>
   </div>
   <ul class="list" id="l-dish"></ul>
- </details>
- <details class="more">
-  <summary>My servings</summary>
+  <h3>My servings</h3>
   <p class="hint">Saved from a food's amount screen. They show first next time, and photos use them as the size guide.</p>
   <ul class="list" id="l-serv"></ul>
- </details>
- <details class="more learned">
-  <summary>What Send has learned about your portions</summary>
+  <h3>What Send has learned about your portions</h3>
   <p class="hint" id="f-learnst"></p>
   <ul class="facts" id="f-learn"></ul>
  </details>

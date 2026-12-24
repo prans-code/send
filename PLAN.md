@@ -66,7 +66,23 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - Off-wall fills in the last session; the check-in finishes after the fifth answer.
 - Fixed: after midnight an open app logged under the day before; an "easy day" with tired fingers still said to climb.
 
+## Built and live 24 December 2026, not tested on iPhone yet
+- ~~At the wall (app/session.js): warm-up, rest timer, one tap per try, tired-fingers and six-tries advice, summary.~~
+- ~~What suits you on Progress: walls and holds compared with your own rate at the same grade; the volume day names your weakest style.~~
+- ~~Project page (app/beta.js): photo with your moves, a line climber that climbs them, high points, notes.~~
+- ~~Sore finger (app/hand.js): tap the spot, daily level, cautious advice. A sore or sharp spot overrides a rosier check-in on every screen.~~
+- ~~Drills (app/drills.js) and an optional voice for the timers.~~
+- ~~Your picture (app/wrap.js): 30 days, 3 months or a year on one page to share.~~
+- ~~One session, try by try (tap a day on Climb), and your high point noted during a session (app/tries.js).~~
+- ~~How long you stay good, on Progress: tries that were sends, by half hour, against your usual.~~
+- ~~Work on next (app/focus.js): one thing to work on, picked from everything Send has worked out.~~
+- ~~Fewer false alarms: "What suits you", "How long you stay good" and "What Send has learned" now need a difference bigger than luck (checked on made-up logs).~~
+- ~~Fewer taps (24 December): one-tap check-in on a usual day, Start climbing on Home, warm-up on one screen, sore finger rated on Home and Fingers, rarely used fields folded away.~~
+- Next, once you have tried it: film one or two climbs with a still phone so Move can be tuned (item 2).
+- To decide: body weight against the food log (item 9); an easier week every few weeks.
+
 ## Waiting on a test on your iPhone
+- A session at the wall: rest timer with the screen on, the voice, and adding a project photo from the camera roll.
 - Move v2: the review player, annotated video and climb check, on your own climbs.
 - Meal photo with the new portion fixes, on a real meal.
 - The new Home, Climb, Food search and Fingers screens, and Move with a moving camera.

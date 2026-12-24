@@ -33,5 +33,5 @@ export function story(climbs, { GR, goal, today, dayAdd, fmtD }) {
   if (now.n || was.n) facts.push(`${now.n} sends in the last 4 weeks${was.n ? `, ${now.n === was.n ? 'the same as' : now.n > was.n ? 'up from' : 'down from'}${now.n === was.n ? '' : ' ' + was.n + ' in'} the 4 before` : ''}.`);
   if (now.hard || was.hard) facts.push(`${now.hard} of them at ${GR[Math.max(0, top.g - 1)]} or harder${was.n ? `, against ${was.hard} before` : ''}.`);
   if (goal != null && goal > top.g) facts.push(`${goal - top.g === 1 ? 'One grade' : goal - top.g + ' grades'} to your goal, ${GR[goal]}.`); else if (goal != null) facts.push(`You have reached your goal, ${GR[goal]}. Set a new one in Settings.`);
-  return [prev ? `${GR[prev.g]} in ${since(prev.day)}, ${GR[top.g]} in ${since(top.day)}.` : `Your best so far is ${GR[top.g]}, on ${fmtD(top.day)}.`, facts];
+  return [prev && since(prev.day) === since(top.day) ? `${GR[prev.g]}, then ${GR[top.g]}, both in ${since(top.day)}.` : prev ? `${GR[prev.g]} in ${since(prev.day)}, ${GR[top.g]} in ${since(top.day)}.` : `Your best so far is ${GR[top.g]}, on ${fmtD(top.day)}.`, facts];
 }

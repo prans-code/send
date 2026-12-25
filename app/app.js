@@ -925,8 +925,8 @@ async function drawCoach() {
     + bar('Hip average', s.hipAvg, '°', vs('hipAvg', s.hipAvg, ['Straighter than usual', 'info'], ['More bent than usual', 'info']))
     + bar('Knee average', s.kneeAvg, '°', vs('kneeAvg', s.kneeAvg, ['Straighter than usual', 'info'], ['More bent than usual', 'info']))
     + bar('Tracking quality', s.track, '%', s.track >= 70 ? ['Good', 'ok'] : s.track >= 45 ? ['OK', 'info'] : ['Weak', 'fix']);
-  const ref = isRef ? null : same.find(x => x.ref && x.path);
-  $('m-cmp').innerHTML = ref ? compare(s, ref) : !isRef && name && same.some(x => x.ref) ? '<p class="hint">Your reference for this problem was saved before paths were kept: film and save it again to compare.</p>' : '';
+  const ref = isRef ? null : same.find(x => x.ref && x.path && x.mv === s.mv);
+  $('m-cmp').innerHTML = ref ? compare(s, ref) : !isRef && name && same.some(x => x.ref) ? '<p class="hint">Your reference for this problem was measured the old way: open their video and save it again to compare.</p>' : '';
 }
 addEventListener('send:coach', e => { poseRes = e.detail; $('m-ai').innerHTML = ''; $('m-ai-go').hidden = !!e.detail?.fail; drawCoach(); });
 $('m-who').onclick = e => { const b = e.target.closest('button'); if (!b) return; isRef = b.dataset.v === 'ref'; $('m-who').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('m-refname').hidden = !isRef; drawCoach(); };

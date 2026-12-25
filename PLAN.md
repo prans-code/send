@@ -13,6 +13,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - **Arm-pull bug fixed:** a move is only called "arms" or "legs" when the change is clear. The false call on the V3 video is gone.
    - **Not yet checked:** roof mode on a video filmed with a still camera; none was available. The V3 path is still 6.5×: partly real sideways movement, possibly some camera shake.
 2. **Make Move aware of wall angle and style.** Done so far: Auto wall detection from body lean (22 December 2026), with buttons to override it. Results on the test videos: both vertical walls were detected as vertical, and the roof as roof (best guess). The roof rule was tuned on only one roof video, and the slab and overhang limits are untested guesses. Your own videos will tell us more. Still to do: hips in versus hips out from a side view, and per-style limits.
+   - **Tuned on top climbers, 25 December 2026** (freely licensed Wikimedia Commons footage, not kept in the repository; see "Move on top climbers" below). Still to do: a steep wall filmed from the side can be taken for a vertical one, slab is unproven, and hips in versus hips out.
 2b. **Interface and ease-of-use pass.** Your feedback, 22 December 2026:
    - **Move: a moving camera blocks coaching.** Coach anyway: joint angles don't depend on the camera, so keep those, and skip only path/flow when the camera moved.
    - **Move: too much text, too much scrolling.** Show one short verdict first; fold research and details away.
@@ -46,6 +47,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
      - Ego-Exo4D: has expert versus non-expert labels for climbing.
      - The Way Up (2025): 22 videos with hold-usage labels.
    - Access and licences are not checked yet.
+   - The Way Up is CC BY 4.0, a 20.9 GB download (checked 25 December 2026; not used yet).
    - Main risk: "good" depends on the wall, the problem and the climber's height, so labels have to be per move and per style, not per photo.
    - A realistic first step: compare your tries with stronger climbers on the same problem. Move already does this.
 6. **Ideas from other apps** (compared 22 December 2026):
@@ -54,7 +56,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - Optional Tindeq Progressor force sensor (about £165), so Send could measure real finger force. Its Bluetooth protocol is public.
    - Skip: route databases and social features.
 7. **Kaggle holds dataset** (alirezachahardoli/object-detection-climbing-holds): about 192 MB of hold photos labelled for detection, from May 2024. The licence is unstated, so it can't be used in Send as things stand. Downloading it probably needs your Kaggle sign-in. It could later help Move tell when a hand or foot is on a hold. It can't tell good climbing from bad.
-8. **"Best of the best" reference library.** Use freely licensed elite videos (Commons has IFSC competition clips) as reference climbers. They need a fixed camera first: see item 1.
+8. **"Best of the best" reference library.** Use freely licensed elite videos (Commons has IFSC competition clips) as reference climbers. They need a fixed camera first: see item 1. Checked 25 December 2026: Commons has few usable ones, mostly edited films; Rakovec 2019 and Garnbret 2017 are the best single shots.
 9. **Body-weight check of the food log.** If logged intake and your weight trend disagree for 2–3 weeks, adjust.
 
 ## Built 23 December 2026, not tested on iPhone
@@ -80,6 +82,16 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - ~~Fewer taps (24 December): one-tap check-in on a usual day, Start climbing on Home, warm-up on one screen, sore finger rated on Home and Fingers, rarely used fields folded away.~~
 - Next, once you have tried it: film one or two climbs with a still phone so Move can be tuned (item 2).
 - To decide: body weight against the food log (item 9); an easier week every few weeks.
+
+## Move on top climbers (25 December 2026), not tested on iPhone yet
+Tuned on 10 short clips and checked on 4 kept aside: Janja Garnbret (lead final, 2017), Lučka Rakovec (World Cup bouldering, 2019), Chris Sharma and a 9a+ cave route, plus two clips of slab climbing. All CC BY from Wikimedia Commons. The four kept aside: two of Garnbret and one of Sharma came out right, including a 24 s one-arm rest; one of Sharma filmed from the side was wrong (steep wall taken for vertical, and two "Work on it" marks).
+- ~~Stay on one climber: Move used to jump to the person on the next problem without saying so. Now it finds everyone first, follows the one who climbs, and offers "Not you?" when someone else was in view (app/who.js).~~
+- ~~Pauses: the old speed rule found none in about 100 s of World Cup bouldering. A pause is now hips that stay in one small patch of wall for a second.~~
+- ~~A pause on a straight arm counts as a rest, not as hesitating. A pause with the arms hidden behind the body is not judged.~~
+- ~~Cut-offs: "Work on it" now starts beyond what these climbers did on hard climbs. They paused on bent arms for up to 71% of the time while still getting up the wall, up to 10 s at a time, and used a straight arm in a third to a half of their pauses on hard boulders.~~
+- ~~Heel hooks and lying-sideways positions no longer count as standing on your feet.~~
+- Not proven: these are few clips and the labels are Claude's own by eye. No beginner's clip and no ordinary phone clip has been checked; two of your own climbs, one easy and one hard, would show whether the cut-offs suit you.
+- Tries saved before this were measured another way, so they are not compared with new ones.
 
 ## Waiting on a test on your iPhone
 - A session at the wall: rest timer with the screen on, the voice, and adding a project photo from the camera roll.

@@ -28,7 +28,7 @@ export async function POST(request) {
   const f = body.facts || {}, facts = {};
   facts.evidence = (Array.isArray(f.evidence) ? f.evidence : []).slice(0, 8).map(x => String(x).slice(0, 260));
   if (['slab', 'vertical', 'overhang', 'roof'].includes(f.wall)) facts.wall = f.wall;
-  for (const k of ['moveBL', 'climbSec', 'riseBL', 'travelBL', 'pathRatio', 'stops', 'stopPct', 'longStop', 'straightStops', 'stopsKnown', 'ups', 'legUps', 'gie', 'verdict']) if (f[k] != null) facts[k] = typeof f[k] === 'string' ? f[k].slice(0, 120) : +f[k];
+  for (const k of ['moveBL', 'climbSec', 'riseBL', 'travelBL', 'pathRatio', 'stops', 'stopPct', 'longStop', 'restPct', 'waitPct', 'hidPct', 'longWait', 'straightStops', 'stopsKnown', 'ups', 'legUps', 'gie', 'verdict']) if (f[k] != null) facts[k] = typeof f[k] === 'string' ? f[k].slice(0, 120) : +f[k];
   facts.snapshotSeconds = frames.map(x => Math.round(x.t));
   const key = geminiKey(); if (!key) return json(503, { error: 'AI is not switched on yet.' });
   try {

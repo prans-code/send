@@ -78,6 +78,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - ~~Work on next (app/focus.js): one thing to work on, picked from everything Send has worked out.~~
 - ~~Fewer false alarms: "What suits you", "How long you stay good" and "What Send has learned" now need a difference bigger than luck (checked on made-up logs).~~
 - ~~Fewer taps (24 December): one-tap check-in on a usual day, Start climbing on Home, warm-up on one screen, sore finger rated on Home and Fingers, rarely used fields folded away.~~
+- ~~Friendlier screens (25 December 2026): the check-in is one button plus five words you can change; a greeting by name; words with a thin line instead of scores on Home; plain names for the sessions; effort in four words; short climb and food lines; delete moved inside the session or project; a small moment for the first send at your hardest grade.~~ Checked in a test browser, not on an iPhone yet.
 - Next, once you have tried it: film one or two climbs with a still phone so Move can be tuned (item 2).
 - To decide: body weight against the food log (item 9); an easier week every few weeks.
 

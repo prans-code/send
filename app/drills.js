@@ -19,8 +19,8 @@ export const DRILLS = [
 export function pickDrill({ weak = null, move = null, done = [], day = '', skip = 0 }) {
   const want = [];
   if (move) {
-    if (move.straightArms != null && move.straightArms < 60) want.push(['arms', `In your last filmed climb your arms were straight at ${Math.round(move.straightArms)}% of stops.`]);
-    if (move.stops >= 4) want.push(['flow', `Your last filmed climb had ${move.stops} long stops.`]);
+    if (move.stopsKnown >= 3 && move.straightStops / move.stopsKnown < .5) want.push(['arms', `In your last filmed climb your arms were straight in ${move.straightStops} of ${move.stopsKnown} pauses.`]);
+    if (move.waitPct > 35) want.push(['flow', `In your last filmed climb you paused on bent arms for ${move.waitPct}% of the time.`]);
     if (move.overKnown && move.overPct != null && move.overPct < 50) want.push(['feet', `In your last filmed climb your weight was over your feet ${Math.round(move.overPct)}% of the time.`]);
   }
   if (weak) want.push([weak, null]);

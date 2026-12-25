@@ -46,8 +46,10 @@ const IDX = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
 const LIMBS = [15, 16, 27, 28];   // hands (wrists) and feet (ankles): the points that can be on a hold
 const VIS = .5, HVIS = .3;     // hips get a lower bar: they are the point most often half-hidden by the arms or the wall
 export const OVER = .15;       // weight counts as "over the feet" when the centre of mass is no more than this many torso lengths outside the standing feet, sideways (this app's own rule)
+const UNDER = .35;                   // a foot must be this many torso lengths below the hips to count as one you stand on (this app's own rule)
 const STILL_LIMB = .15, WIN = 500;  // a hand or foot that moves less than this many torso lengths in 0.5 s is taken to be on a hold (this app's own rule)
-import { makeStab, grab, apply as applyT, invert as invT, scaleOf } from './stab.js';
+import { makeWho, body } from './who.js';
+import { makeStab, grab, CUT, compose, apply as applyT, invert as invT, scaleOf } from './stab.js';
 const GREEN = '#3ddc84', RED = '#c8452e', YEL = '#ffd84a';
 
 /* ---------- wall angle ---------- */
@@ -67,8 +69,9 @@ export function guessWall(rs) {
   const p = rs.map(r => r.pitch).filter(x => x != null).sort((a, b) => a - b), t = rs.map(r => r.tilt).filter(x => x != null).sort((a, b) => a - b);
   if (p.length < 15) return null;
   const pm = p[p.length >> 1], tm = t.length ? t[t.length >> 1] : 0;
-  const wall = (pm >= 15 && tm >= 35) || pm >= 25 || tm >= 50 ? 'roof' : pm >= 9 ? 'overhang' : pm <= -9 ? 'slab' : 'vertical';
-  const sure = wall === 'roof' ? ((pm >= 20 && tm >= 40) || tm >= 55) : wall === 'vertical' ? Math.abs(pm) <= 5 : false;
+  // leaning towards the wall comes first: on an easy slab people crouch forward so far that the tilt alone looks like a roof
+  const wall = pm <= -9 ? 'slab' : (pm >= 15 && tm >= 35) || pm >= 25 || tm >= 50 ? 'roof' : pm >= 12 ? 'overhang' : 'vertical'; // 12, not 9: one World Cup boulder measured 1 to 11 degrees from four clips
+  const sure = wall === 'roof' ? ((pm >= 20 && tm >= 40) || tm >= 55) : wall === 'vertical' ? Math.abs(pm) <= 5 && tm < 35 : false;
   return { wall, sure, pitch: Math.round(pm), tilt: Math.round(tm), n: p.length };
 }
 let effCache = { n: -1, w: 'vertical' };
@@ -82,7 +85,7 @@ function lean(row, P, W) {
   const ok = i => (P(i).v ?? 1) > VIS; if (!(ok(11) && ok(12) && ok(23) && ok(24))) return;
   const sx = (P(11).x + P(12).x) / 2, sy = (P(11).y + P(12).y) / 2, hx = (P(23).x + P(24).x) / 2, hy = (P(23).y + P(24).y) / 2;
   row.tilt = Math.round(Math.abs(Math.atan2(sx - hx, hy - sy)) * 180 / Math.PI);
-  if (W) { const m = (a, b, k) => (W[a][k] + W[b][k]) / 2, vy = m(11, 12, 'y') - m(23, 24, 'y'), vz = m(11, 12, 'z') - m(23, 24, 'z'); row.pitch = Math.round(Math.atan2(-vz, -vy) * 180 / Math.PI); }
+  if (W) { const m = (a, b, k) => (W[a][k] + W[b][k]) / 2, vy = m(11, 12, 'y') - m(23, 24, 'y'), vz = m(11, 12, 'z') - m(23, 24, 'z'), vx = m(11, 12, 'x') - m(23, 24, 'x'); row.pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, -vz / (Math.hypot(vx, vy, vz) || 1)))) * 180 / Math.PI); }
 }
 
 /* ---------- camera motion: follow it instead of refusing the video ---------- */
@@ -167,8 +170,7 @@ const HOLD = .5; // seconds a joint (or the whole body) is held in place when th
 const w3 = (i, p, t) => { const f = WF[i] ||= [new OneEuro(), new OneEuro(), new OneEuro()]; return { x: f[0].f(p.x, t), y: f[1].f(p.y, t), z: f[2].f(p.z, t), v: p.visibility ?? 1 }; };
 const ang3 = (a, b, c) => { const u = [a.x - b.x, a.y - b.y, a.z - b.z], w = [c.x - b.x, c.y - b.y, c.z - b.z], d = Math.hypot(...u) * Math.hypot(...w) || 1; return Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / d))) * 180 / Math.PI; };
 function boneBad(n, len) { const a = bl[n] ||= [], m = a.length >= 10 ? med(a) : null, bad = m != null && Math.abs(len / m - 1) > .25; if (!bad) { a.push(len); if (a.length > 90) a.shift(); } return bad; }
-function apply3d(row, W3, t) {
-  const Q = {}; for (const i of IDX) Q[i] = w3(i, W3[i], t);
+function apply3d(row, Q) {
   const ok = i => Q[i].v > ((i === 23 || i === 24) ? HVIS : VIS), len = (a, b) => Math.hypot(Q[a].x - Q[b].x, Q[a].y - Q[b].y, Q[a].z - Q[b].z);
   let used = 0, rej = 0;
   for (const [k, n1, n2, a, b, c] of [['le', 'ual', 'fal', 11, 13, 15], ['re', 'uar', 'far', 12, 14, 16], ['lk', 'thl', 'shl', 23, 25, 27], ['rk', 'thr', 'shr', 24, 26, 28]]) {
@@ -191,15 +193,84 @@ function limbs(row, P, Pw, t) {
   if (row.cut) hist.length = 0;
   hist.push({ t, p: cur }); while (hist.length && t - hist[0].t > WIN) hist.shift();
   row.con = con; row.lp = cur;
+  // the arm that holds you up: hand above its shoulder. With one hand off to shake or chalk up, the average of both elbows would call a
+  // straight-armed rest "bent", so pauses are judged on the straightest arm that is up on a hold (this app's own rule).
+  const up = [[15, 11, 'le'], [16, 12, 're']].filter(([h, s, k]) => row[k] != null && P(h).v > VIS && P(h).y < P(s).y - .1 * Ti);
+  row.hang = up.length ? Math.max(...up.map(([, , k]) => row[k])) : null;
   const com = row.w?.com || row.com;
   if (com && T > 0) { // standing base: the feet on holds (or, until holds are known, the visible ankles)
-    let feet = [27, 28].filter(i => cur[i] && con[i]); if (!feet.length) feet = [27, 28].filter(i => cur[i]);
+    // a foot at hip height or above is a heel or toe hook, or a high step before the weight comes on: it pulls or steadies, nobody stands on it
+    const hip = row.w?.hip || row.hip, under = [27, 28].filter(i => cur[i] && hip && cur[i].y - hip.y > UNDER * T);
+    let feet = under.filter(i => con[i]); if (!feet.length) feet = under;
     if (feet.length) {
       const xs = feet.map(i => cur[i].x), m = feet.length === 1 ? .2 * T : .1 * T, lo = Math.min(...xs) - m, hi = Math.max(...xs) + m;
       row.over = Math.max(0, lo - com.x, com.x - hi) / T; row.sgn = com.x < lo ? -1 : com.x > hi ? 1 : 0;
       const xi = feet.map(i => img[i]), mi = m / T * Ti; row.sp = [Math.min(...xi) - mi, Math.max(...xi) + mi]; // the same base in the picture, for drawing
     }
   }
+}
+
+/* ---------- who is the climber? ---------- */
+// The tracker follows one body, and in a busy gym or a crowd it can jump to someone else. So a saved video is first gone through quickly
+// (eight frames a second, smaller model) for up to three people; who.js joins them into tracks and picks the one that climbs. The full pass then hides the rest of the
+// picture from the tracker, so there is nobody else to jump to. (Tracking everyone in every frame was slower and drew more skeletons upside down.)
+let who = null, scanned = [], chosen = -1, guide = null, faces = {}, obs = [], join = null, lastBox = null;
+const boxOf = P => { const xs = P.map(p => p.x), ys = P.map(p => p.y); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
+const cutout = (v, b, W, H) => { // a small picture of one person, for "coach someone else"
+  const s = Math.min(W, H, Math.max(b[1] - b[0], b[3] - b[2], 40) * 1.25), x = Math.max(0, Math.min(W - s, (b[0] + b[1] - s) / 2)), y = Math.max(0, Math.min(H - s, (b[2] + b[3] - s) / 2));
+  const c = document.createElement('canvas'); c.width = c.height = 144; c.getContext('2d').drawImage(v, x, y, s, s, 0, 0, 144, 144); return c.toDataURL('image/jpeg', .75);
+};
+async function scan(v) {
+  const L = await landmarker('full'), W = v.videoWidth, H = v.videoHeight, step = 1 / 8; let last = null, n = 0;
+  who = makeWho(); scanned = []; faces = {};
+  await L.setOptions({ numPoses: 3 });
+  for (let t = 0; t < v.duration && running; t += step) {
+    await seek(v, t); const ms = Math.round(t * 1000), r = L.detectForVideo(v, detLast = detBase + ms + 1), g = n++ % 2 ? null : grab(v, W, H).g, cut = !!(g && last && unlike(last, g) > CUT); if (g) last = g;
+    const B = (r.landmarks || []).map(a => body(a, W, H, (x, y) => ({ x, y }))), ids = who.step(ms, B, cut);
+    scanned.push({ t: ms, c: B.map((b, i) => ({ id: ids[i], bb: b.bb })).filter(c => c.id >= 0) });
+    ids.forEach((id, i) => { if (id >= 0 && who.tracks[id].n % 16 === 5 && !(faces[id]?.q > B[i].q)) faces[id] = { q: B[i].q, url: cutout(v, B[i].bb, W, H) }; });
+    $('m-st').textContent = `Finding the climber… ${Math.round(t / v.duration * 100)}%`;
+  }
+  await L.setOptions({ numPoses: 1 }); detBase = detLast + 1000;
+}
+// how different two small grey pictures are, in standard deviations of brightness (a change of shot scores high, a pan much less)
+function unlike(a, b) { const z = g => { let m = 0, s = 0; for (const x of g) m += x; m /= g.length; for (const x of g) s += (x - m) ** 2; s = Math.sqrt(s / g.length) || 1; return [m, s]; }, [m, s] = z(a), [n, q] = z(b); let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs((a[i] - m) / s - (b[i] - n) / q); return d / a.length; }
+// Follow this track (default: the best one). The rest is only hidden when somebody else was really there.
+export function pickPerson(id) {
+  chosen = id ?? who.best(); guide = null; if (chosen < 0) return;
+  const g = who.group(chosen), rivals = who.tracks.some((k, i) => !g.has(i) && k.n >= 4);
+  if (rivals) guide = scanned.map(f => ({ t: f.t, bb: f.c.find(c => g.has(c.id))?.bb })).filter(f => f.bb);
+}
+// Other people Send could coach instead: in view for 3 s or more, and at a quarter or more of the chosen one's score.
+function others() {
+  if (!who || chosen < 0) return [];
+  const seen = new Set(who.group(chosen)), top = who.score(chosen), out = [];
+  who.tracks.map((k, i) => i).sort((a, b) => who.score(b) - who.score(a)).forEach(i => { if (seen.has(i)) return; who.group(i).forEach(x => seen.add(x));
+    // one person can leave two overlapping tracks (each seen in turn): two that stay in the same place are shown once
+    const at = k => ({ x: med(k.xs), y: med(k.ys) }), k = who.tracks[i], p = at(k), twice = out.some(o => { const q = at(who.tracks[o.id]); return Math.hypot(p.x - q.x, p.y - q.y) < 1.5 * k.T; });
+    if (!twice && k.on >= 3000 && who.score(i) >= .25 * top && faces[i]) out.push({ id: i, url: faces[i].url }); });
+  return out.slice(0, 2);
+}
+// Shown only when someone else was in view long enough to be mixed up with you: one tap coaches the other person instead.
+function drawPick() {
+  const el = $('m-pick'), o = srcIsFile ? others() : []; el.hidden = !o.length; if (!o.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="mv-pick"><span class="lab">Send coached this climber. Not you?</span><div>${faces[chosen] ? `<img class="on" src="${faces[chosen].url}" alt="The climber Send coached">` : ''}${o.map(x => `<button type="button" data-id="${x.id}" aria-label="Coach this person instead"><img src="${x.url}" alt=""></button>`).join('')}</div></div>`;
+  el.querySelectorAll('button').forEach(b => b.onclick = () => runVideo(srcBlob, +b.dataset.id).catch(e => { $('m-st').textContent = 'Could not read the video again: ' + e.message; }));
+}
+// The part of the picture the tracker may see at time t (ms), in pixels: around the climber, with room to move.
+let mask = null;
+function view(v, t, W, H) {
+  let b = null;
+  if (guide?.length) {
+    let i = guide.findIndex(g => g.t >= t); if (i < 0) i = guide.length - 1; const q = guide[i], p = guide[Math.max(0, i - 1)], k = q.t > p.t ? Math.max(0, Math.min(1, (t - p.t) / (q.t - p.t))) : 1;
+    if (Math.min(Math.abs(q.t - t), Math.abs(p.t - t)) <= 1500) b = p.bb.map((x, n) => x + (q.bb[n] - x) * k);
+    if (lastBox && t - lastBox.t < 300) b = b ? [Math.min(b[0], lastBox.b[0]), Math.max(b[1], lastBox.b[1]), Math.min(b[2], lastBox.b[2]), Math.max(b[3], lastBox.b[3])] : lastBox.b;
+  } else if (!srcIsFile && lastBox && t - lastBox.t < 700) b = lastBox.b; // live: stay with the person being followed
+  if (!b) return v;
+  const m = .35 * Math.max(b[1] - b[0], b[3] - b[2]) + .02 * H, x = Math.max(0, b[0] - m), y = Math.max(0, b[2] - m), w = Math.min(W, b[1] + m) - x, h = Math.min(H, b[3] + m) - y;
+  if (w < 20 || h < 20) return v;
+  mask ||= document.createElement('canvas'); if (mask.width !== W || mask.height !== H) { mask.width = W; mask.height = H; }
+  const c = mask.getContext('2d'); c.fillStyle = '#777'; c.fillRect(0, 0, W, H); c.drawImage(v, x, y, w, h, x, y, w, h); return mask;
 }
 
 /* ---------- one frame, live or from a file ---------- */
@@ -209,47 +280,82 @@ function frame(v, cv, t, kind) {
   const W = cv.width, H = cv.height;
   cx.drawImage(v, 0, 0, W, H);
   detLast = detBase + Math.round(t) + 1;
-  const r = lms[kind].detectForVideo(v, detLast);
-  const raw = r.landmarks?.[0], wraw = r.worldLandmarks?.[0];
-  const ts = t / 1000, S = {};
+  const r = lms[kind].detectForVideo(view(v, t, W, H), detLast), raw = r.landmarks?.[0], wraw = r.worldLandmarks?.[0], ts = t / 1000;
+  if (!thumbs.length || t - thumbs.at(-1).t >= 1000) { const c = document.createElement('canvas'), k = 320 / W; c.width = 320; c.height = Math.round(H * k); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); thumbs.push({ t, url: c.toDataURL('image/jpeg', .7) }); }
   if (!raw) { // lost the whole body for a moment: keep showing the last pose instead of flickering
-    if (lastDraw && ts - lastDraw.ts < HOLD) { overlay(cx, W, H, lastDraw.P, lastDraw.row); return; }
+    if (lastDraw && ts - lastDraw.ts < HOLD) return overlay(cx, W, H, lastDraw.P, lastDraw.row);
     $('m-live-v').innerHTML = '<span>No body found: step back</span>'; return;
   }
+  { const b = boxOf(IDX.map(i => raw[i])); lastBox = { t, b: [b[0] * W, b[1] * W, b[2] * H, b[3] * H] }; }
+  const cam = camStep(v, raw, t, W, H), keep = a => { const o = {}; for (const i of IDX) o[i] = { x: a[i].x, y: a[i].y, z: a[i].z, visibility: a[i].visibility ?? 1 }; return o; };
+  const o = { t, W, H, cam, box: camStep.box, p: keep(raw), w: wraw ? keep(wraw) : null }; obs.push(o);
+  const S = {};
   for (const i of IDX) {
-    const vis = raw[i].visibility ?? 1, h = held[i];
+    const vis = o.p[i].visibility, h = held[i];
     if (vis < VIS && h && ts - h.t < HOLD) S[i] = { ...h.p }; // one joint briefly hidden: hold its last good place
-    else { S[i] = smooth(i, raw[i], ts); if (vis >= VIS) held[i] = { p: S[i], t: ts }; }
+    else { S[i] = smooth(i, o.p[i], ts); if (vis >= VIS) held[i] = { p: S[i], t: ts }; }
   }
-  const P = i => ({ x: S[i].x * W, y: S[i].y * H, v: S[i].v });
-  const cam = camStep(v, raw, t, W, H); let M = cam.M;
-  const row = measure(P); row.t = t; row.cam = cam.moved;
-  let Pw = i => { const p = P(i), q = applyT(M, p.x, p.y); return { x: q.x, y: q.y, v: p.v }; }, rw = measure(Pw);
-  // after a cut, join the new shot to the old one: assume the hips stayed where they were and the body kept its size
-  if (cam.brk && row.hip && row.torso > 0 && lastWall) {
-    const k = lastWall.torso / row.torso; M = [k, 0, lastWall.hip.x - k * row.hip.x, lastWall.hip.y - k * row.hip.y]; stab.rebase(toG(M, cam.k));
-    Pw = i => { const p = P(i), q = applyT(M, p.x, p.y); return { x: q.x, y: q.y, v: p.v }; }; rw = measure(Pw);
-  }
-  row.w = { hip: rw.hip, sh: rw.sh, torso: rw.torso, com: rw.com, ank: rw.ank }; row.M = M.map(x => Math.round(x * 1e4) / 1e4); row.how = cam.how; row.sres = cam.res; row.bx = camStep.box; if (cam.brk) row.cut = true;
-  if (rw.hip && rw.torso > 0) lastWall = { hip: rw.hip, torso: rw.torso };
-  lean(row, Pw, wraw);
-  if (wraw) apply3d(row, wraw, ts);
-  limbs(row, P, Pw, t);
-  row.k = IDX.map(i => [Math.round(S[i].x * 1e4) / 1e4, Math.round(S[i].y * 1e4) / 1e4, Math.round(S[i].v * 100) / 100]); // for the replay video
-  if (!thumbs.length || t - thumbs.at(-1).t >= 1000) { const c = document.createElement('canvas'), k = 320 / W; c.width = 320; c.height = Math.round(H * k); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); thumbs.push({ t, url: c.toDataURL('image/jpeg', .7) }); }
+  const row = makeRow(o, S, o.w && (i => w3(i, o.w[i], ts)));
   rows.push(row);
-  overlay(cx, W, H, P, row);
-  lastDraw = { ts, row, P: i => ({ ...P(i) }) }; { const snap = {}; for (const i of IDX) snap[i] = P(i); lastDraw.P = i => snap[i]; }
-  // a small snapshot about once a second, for the timeline of key moments
+  const snap = {}; for (const i of IDX) snap[i] = { x: S[i].x * W, y: S[i].y * H, v: S[i].v };
+  overlay(cx, W, H, i => snap[i], row); lastDraw = { ts, row, P: i => snap[i] };
   const f = x => x == null ? '–' : Math.round(x) + '°';
   const ovr = STEEP(effWall()) ? null : row.over, hc = ovr == null ? '#fff' : ovr <= OVER ? GREEN : '#ff7a62';
   $('m-live-v').innerHTML = `<span>Elbows ${f(row.le)} / ${f(row.re)}</span><span style="color:${hc}">Weight over feet ${ovr == null ? (STEEP(effWall()) ? 'not judged on steep walls' : '–') : ovr <= OVER ? 'yes' : 'no'}</span><span>Knees ${f(row.lk)} / ${f(row.rk)}</span><span>Tracking ${row.q}%</span>`;
 }
+const resetPerson = () => { filt = {}; WF = {}; bl = {}; hist = []; held = {}; lastDraw = null; lastWall = null; join = null; makeRow.cut = false; };
 
-function prep() { closePlayer(); rows = []; thumbs = []; filt = {}; WF = {}; bl = {}; hist = []; held = {}; lastDraw = null; stab = null; camRing = []; lastWall = null; srcBlob = null; srcIsFile = false; detBase = detLast + 1000; $('m-res').hidden = true; $('m-stage').hidden = false; $('m-ctl').hidden = false; $('m-vid-out').innerHTML = ''; $('m-vid-st').textContent = ''; }
+// everything Send keeps about one frame of one person. S: smoothed landmarks (0-1, with v); w: i -> smoothed 3-D point, or null
+function makeRow(o, S, w) {
+  const { t, W, H, cam } = o, P = i => ({ x: S[i].x * W, y: S[i].y * H, v: S[i].v });
+  let M = join ? compose(join, cam.M) : cam.M;
+  const row = measure(P); row.t = t; row.cam = cam.moved;
+  const wall = () => i => { const p = P(i), q = applyT(M, p.x, p.y); return { x: q.x, y: q.y, v: p.v }; };
+  let Pw = wall(), rw = measure(Pw);
+  // after a cut, join the new shot to the old one: assume the hips stayed where they were and the body kept its size
+  if (cam.brk || makeRow.cut) {
+    makeRow.cut = true;
+    if (row.hip && row.torso > 0 && lastWall) {
+      const k = lastWall.torso / row.torso, M2 = [k, 0, lastWall.hip.x - k * row.hip.x, lastWall.hip.y - k * row.hip.y];
+      join = compose(M2, invT(cam.M)); M = M2; Pw = wall(); rw = measure(Pw); row.cut = true; makeRow.cut = false;
+    }
+  }
+  row.w = { hip: rw.hip, sh: rw.sh, torso: rw.torso, com: rw.com, ank: rw.ank }; row.M = M.map(x => Math.round(x * 1e4) / 1e4); row.how = cam.how; row.sres = cam.res; row.bx = o.box;
+  if (rw.hip && rw.torso > 0) lastWall = { hip: rw.hip, torso: rw.torso };
+  const Q = w && Object.fromEntries(IDX.map(i => [i, w(i)]));
+  lean(row, Pw, Q);
+  if (Q) apply3d(row, Q);
+  limbs(row, P, Pw, t);
+  row.k = IDX.map(i => [Math.round(S[i].x * 1e4) / 1e4, Math.round(S[i].y * 1e4) / 1e4, Math.round(S[i].v * 100) / 100]); // for the replay video
+  return row;
+}
+
+// Smooths one point over the whole video, forwards and backwards, so the result does not trail behind the body as live smoothing must.
+// pts: [{ t, v, ...numbers }]; a hidden point (below VIS) keeps its last good place for HOLD seconds, as in the live view.
+function steady(pts, ks) {
+  let last = null; const a = pts.map(p => { if (p.v >= VIS) { last = p; return p; } return last && p.t - last.t < HOLD ? { ...last, t: p.t } : p; });
+  const out = a.map(p => ({ v: p.v }));
+  for (const k of ks) {
+    const run = (idx, sign) => { let f = new OneEuro(), was = null; const r = []; for (const i of idx) { const q = sign * a[i].t; if (was != null && q - was > 1) f = new OneEuro(); was = q; r[i] = f.f(a[i][k], q); } return r; };
+    const n = a.map((_, i) => i), f = run(n, 1), b = run([...n].reverse(), -1); n.forEach(i => out[i][k] = (f[i] + b[i]) / 2);
+  }
+  return out;
+}
+// Once the whole video is tracked, work every row out again from the steadied points.
+function settle() {
+  if (!obs.length) return;
+  resetPerson(); const n = obs.length, S = obs.map(() => ({})), Q = obs.map(() => ({})), w = obs.every(o => o.w);
+  for (const i of IDX) {
+    steady(obs.map(o => ({ t: o.t / 1000, v: o.p[i].visibility, x: o.p[i].x, y: o.p[i].y })), ['x', 'y']).forEach((p, k) => S[k][i] = p);
+    if (w) steady(obs.map(o => ({ t: o.t / 1000, v: o.w[i].visibility, x: o.w[i].x, y: o.w[i].y, z: o.w[i].z })), ['x', 'y', 'z']).forEach((p, k) => Q[k][i] = p);
+  }
+  rows = []; for (let k = 0; k < n; k++) rows.push(makeRow(obs[k], S[k], w ? i => Q[k][i] : null));
+}
+
+function prep() { closePlayer(); rows = []; thumbs = []; obs = []; lastBox = null; resetPerson(); stab = null; camRing = []; srcBlob = null; srcIsFile = false; detBase = detLast + 1000; $('m-res').hidden = true; $('m-stage').hidden = false; $('m-ctl').hidden = false; $('m-vid-out').innerHTML = ''; $('m-vid-st').textContent = ''; }
 
 export async function startLive() {
-  stopAll(); prep();
+  stopAll(); prep(); who = null; guide = null; chosen = -1;
   await landmarker('full'); cur = 'full';
   const v = $('m-vid'), cv = $('m-cv');
   stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
@@ -266,19 +372,28 @@ export async function startLive() {
   loop();
 }
 
-export async function runVideo(file) {
+const seek = (v, t) => new Promise(r => { v.onseeked = r; v.currentTime = t; });
+// person: a track number from the last scan, to coach somebody else in the same video
+export async function runVideo(file, person) {
   stopAll(); prep();
   await landmarker('heavy'); cur = 'heavy';
   const v = $('m-vid'), cv = $('m-cv');
   srcBlob = file; srcIsFile = true;
   v.srcObject = null; v.src = URL.createObjectURL(file);
   await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('this video format cannot be read')); });
-  const step = Math.max(1 / 30, v.duration / 900); // every frame for clips up to 30 s
+  // every frame for clips up to 30 s, then fewer, but never under 8 a second: telling a still hand from a moving one needs that (a lead climb takes minutes)
+  const step = Math.min(1 / 8, Math.max(1 / 30, v.duration / 900));
   running = true;
-  for (let t = 0; t < v.duration && running; t += step) {
-    await new Promise(r => { v.onseeked = r; v.currentTime = t; });
+  // finding the climber is a help, not a must: if it fails (an old phone, no signal for the second model), track one body as before
+  if (person == null || !who) try { await scan(v); } catch (e) { who = null; detBase = detLast + 1000; await lms.full?.setOptions({ numPoses: 1 }).catch(() => { }); }
+  if (!running) return;
+  if (who) pickPerson(person); else { chosen = -1; guide = null; }
+  // only the part with the climber in view: before and after it the tracker would settle on a spectator or a hold
+  const on = chosen < 0 ? [] : [...who.group(chosen)].map(i => who.tracks[i]), from = on.length ? Math.max(0, Math.min(...on.map(k => k.from)) / 1000 - .5) : 0, to = on.length ? Math.min(v.duration, Math.max(...on.map(k => k.t)) / 1000 + .5) : v.duration;
+  for (let t = Math.ceil(from / step) * step; t < to && running; t += step) {
+    await seek(v, t);
     frame(v, cv, Math.round(t * 1000), 'heavy');
-    $('m-st').textContent = `Tracking video… ${Math.round(t / v.duration * 100)}%`;
+    $('m-st').textContent = `Tracking video… ${Math.round((t - from) / (to - from || 1) * 100)}%`;
   }
   if (running) finish();
 }
@@ -289,12 +404,15 @@ export async function finish() {
   if (rec && rec.state !== 'inactive') { const mt = rec.mimeType; await new Promise(ok => { rec.onstop = ok; rec.stop(); }); srcBlob = new Blob(recChunks, { type: mt }); }
   rec = null;
   $('m-ctl').hidden = true; $('m-live-v').innerHTML = '';
+  settle();
   const good = rows.filter(r => r.le != null || r.re != null || r.lh != null || r.rh != null || r.lk != null || r.rk != null || r.hip);
   if (!good.length) { $('m-st').textContent = 'No body was tracked. Film from further back with your whole body in view.'; return; }
   report(good);
 }
 // Analyse the tracked frames and show the result. Also run again when the wall angle is changed after a try.
 export const debugRows = () => rows; // for testing in the browser console
+export const debugObs = () => ({ obs, scanned, tracks: who?.tracks.map((k, i) => ({ i, n: k.n, from: k.from, to: k.t, T: k.T, q: k.qs / k.n, score: who.score(i) })), chosen, group: chosen < 0 ? [] : [...who.group(chosen)], guided: !!guide });
+export function debugReplay(o, wall = 'auto') { WALL = wall; obs = o; thumbs = []; settle(); return { rows, res: analyse(rows) }; } // re-judge a saved tracking without the video
 export function reanalyse() { const good = rows.filter(r => r.hip || r.le != null || r.re != null); if (good.length) report(good); }
 function report(good) {
   const pick = ks => good.flatMap(r => ks.map(k => r[k])).filter(x => x != null);
@@ -309,6 +427,7 @@ function report(good) {
   window.dispatchEvent(new CustomEvent('send:coach', { detail: res }));
   const bar = (n, v, u) => `<div class="b"><span>${n}</span><div class="t"><i style="width:${u === '%' ? v : (v || 0) / 1.8}%"></i></div><span>${v ?? '–'}${u}</span></div>`;
   $('m-bars').innerHTML = bar('Straight arms', s.straightArms, '%') + (s.overKnown && s.overPct != null ? bar('Weight over feet', s.overPct, '%') : '') + bar('Open hips', s.openHips, '%') + bar('Elbow avg', s.elbowAvg, '°') + bar('Hip avg', s.hipAvg, '°') + bar('Knee avg', s.kneeAvg, '°') + bar('Tracking quality', s.track, '%');
+  drawPick();
   $('m-vid-go').hidden = !srcBlob;
   if (srcBlob) { $('m-stage').hidden = true; openPlayer(); }
   $('m-res').hidden = false; $('m-st').textContent = `Tracked ${good.length} frames${s.track != null && s.track < 70 ? '. Tracking was weak: film from further back, in good light, with your hips in view' : ''}.`;
@@ -465,11 +584,41 @@ function hullPerimeter(pts) {
   for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length]; per += Math.hypot(b.x - a.x, b.y - a.y); }
   return per;
 }
-export const STILL = 0.2;      // hip speed below this many torso-lengths per second counts as "not moving"
+export const MV = 3;           // version of the measurements: pauses and paths from before 25 December 2026 were counted another way, so tries are only compared within a version
 export const MIN_STOP = 1.0;   // seconds; shorter pauses are part of a move
+// A pause is hips that stay inside a small patch of wall (a dispersion test, as used to find where eyes rest: Salvucci & Goldberg 2000),
+// not hips below a speed: at 30 frames a second, one pixel of tracking wobble already looks like movement, so a speed limit found no
+// pauses at all in 100 s of World Cup bouldering (25 December 2026). REST and STEP are this app's own, in torso lengths.
+export const REST = .3;
+const LYING = 45;              // torso tilt in the picture (degrees) from which weight over the feet is not judged
+export const STRAIGHT = 145;   // elbow angle (degrees) from which the arm counts as nearly straight during a pause
+const STEP = .12;              // hip movement smaller than this is wobble, and is not added to the path
+export function pauses(H, torso, rest = REST) {
+  const out = []; let a = 0;
+  while (a < H.length - 1) {
+    let x0 = H[a].x, x1 = x0, y0 = H[a].y, y1 = y0, b = a;
+    for (let i = a + 1; i < H.length && !H[i].gap && H[i].t - H[i - 1].t < 1; i++) {
+      x0 = Math.min(x0, H[i].x); x1 = Math.max(x1, H[i].x); y0 = Math.min(y0, H[i].y); y1 = Math.max(y1, H[i].y);
+      if (Math.hypot(x1 - x0, y1 - y0) > rest * torso) break; b = i;
+    }
+    const d = H[b].t - H[a].t;
+    if (d >= MIN_STOP) { out.push({ a, b, d }); a = b + 1; } else a++;
+  }
+  // a pause that carries on in almost the same place is one pause
+  const m = []; for (const s of out) { const p = m.at(-1), at = q => H[(q.a + q.b) >> 1]; if (p && H[s.a].t - H[p.b].t < .3 && !H[s.a].gap && Math.hypot(at(s).x - at(p).x, at(s).y - at(p).y) < rest * torso) { p.b = s.b; p.d = H[p.b].t - H[p.a].t; } else m.push(s); }
+  return m;
+}
+// the hip path with the wobble taken out: a new point only when the hips have moved STEP torso lengths
+const lengthOf = (H, i, j, torso) => { let l = 0, p = H[i]; for (let k = i + 1; k <= j; k++) { if (H[k].gap) { p = H[k]; continue; } const d = Math.hypot(H[k].x - p.x, H[k].y - p.y); if (d >= STEP * torso || k === j) { l += d; p = H[k]; } } return l; };
+// new places where a hand or foot settled, more than 0.3 torso lengths from its last settled spot
+function settled(H, torso) {
+  const mv = { h: 0, f: 0 };
+  for (const [ids, g] of [[[15, 16], 'h'], [[27, 28], 'f']]) for (const i of ids) { let prev = null, was = false; for (const h of H) { const c = !!h.r.con?.[i], p = h.r.lp?.[i]; if (c && !was && p) { if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) > .3 * torso) mv[g]++; prev = p; } was = c; } }
+  return mv;
+}
 function analyse(all) {
   // judge positions in wall coordinates (see camStep); the picture positions stay on the rows for drawing
-  const R = all.filter(r => r.hip && r.torso > 0).map(r => r.w?.hip && r.w.torso > 0 ? { ...r, ...r.w } : r);
+  const R = all.filter(r => r.hip && r.torso > 0 && r.q >= 35).map(r => r.w?.hip && r.w.torso > 0 ? { ...r, ...r.w } : r);
   if (R.length < 10) return { fail: true, kind: 'tracking', why: [`Your body was found in only ${R.length} of ${all.length} frames.`], tip: 'Film from further back, in good light, with your whole body in the picture.' };
   const qs = med(R.map(r => r.q)); if (qs != null && qs < 45) return { fail: true, kind: 'tracking', why: [`Tracking was weak (${Math.round(qs)}% of the joints seen on average).`], tip: 'Film from further back, in good light, with your whole body in the picture.' };
   const torso = med(R.map(r => r.torso)), wg = WALL === 'auto' ? guessWall(R) : null, wall = WALL === 'auto' ? (wg?.wall || 'vertical') : WALL, steep = STEEP(wall), roof = wall === 'roof';
@@ -494,18 +643,23 @@ function analyse(all) {
   const upF = R.map(r => r.ank != null && base != null && base - r.ank > .25 * torso), upH = R.map(r => (roof ? disp(r) : rise(r)) > .5);
   // the window runs from whichever showed the climb first to whichever showed it last
   const ends = [[upF.indexOf(true), upF.lastIndexOf(true)], [upH.indexOf(true), upH.lastIndexOf(true)]].filter(([x, y]) => x >= 0 && y - x >= 6);
-  const a = ends.length ? Math.min(...ends.map(e => e[0])) : -1, b = ends.length ? Math.max(...ends.map(e => e[1])) : -1;
+  let a = ends.length ? Math.min(...ends.map(e => e[0])) : -1, b = ends.length ? Math.max(...ends.map(e => e[1])) : -1;
   const lift = Math.max(0, ...R.map(r => r.ank != null && base != null ? (base - r.ank) / torso : 0));
   // the highest point the hips held for at least 5 tracked frames (a single glitch frame cannot fake a climb)
   const held5 = f => R.map(f).sort((x, y) => y - x)[Math.min(4, R.length - 1)];
   const top = held5(rise), far = held5(disp), feetUp = upF.indexOf(true) >= 0 && upF.lastIndexOf(true) - upF.indexOf(true) >= 6;
   // a climb: hips rose 1.2+ torso lengths; or, on a roof or a traverse, hips travelled 1.5+ in any direction with the feet off the start
   const isClimb = top >= 1.2 || (far >= 1.5 && (roof || feetUp));
-  if (!(a >= 0 && b - a >= 6) || !isClimb) return { fail: true, kind: 'notclimb', stats: { rise: Math.round(top * 10) / 10, lift: Math.round(lift * 10) / 10 },
+  // a clip that starts part-way up: no ground to measure from, but a hand stays above its shoulder most of the time, the hands go to new
+  // holds and the hips travel. Someone talking, walking or doing pull-ups does not do all three. (This app's own cut-offs.)
+  const armsUp = R.filter(r => r.hang != null).length / R.length, mvAll = settled(R.map(r => ({ r })), torso);
+  const midway = !isClimb && armsUp >= .6 && far >= .8 && mvAll.h >= 2;
+  if (midway) { a = 0; b = R.length - 1; }
+  if (!(a >= 0 && b - a >= 6) || !(isClimb || midway)) return { fail: true, kind: 'notclimb', stats: { rise: Math.round(top * 10) / 10, lift: Math.round(lift * 10) / 10 },
     why: [roof ? `Your hips moved ${Math.max(0, far).toFixed(1)} torso lengths from where they started. A roof climb needs about 1.5 or more (a torso length is shoulder to hip, roughly half a metre).` : `Your hips rose ${Math.max(0, top).toFixed(1)} torso lengths and moved ${Math.max(0, far).toFixed(1)} in all. A climb needs a rise of about 1.2, or 1.5 of travel with your feet off the ground (a torso length is shoulder to hip, roughly half a metre).`, `Your feet ${lift >= .25 ? 'left' : 'never left'} their starting height${lift >= .25 ? ' for only a moment' : ` (most they rose: ${lift.toFixed(1)} torso lengths; a climb needs about 0.25 for a sustained stretch)`}.`],
     tip: roof ? 'Film the whole roof from the side, full body in view, from the start holds.' : 'Film the whole climb from behind, full body in view, starting with both feet on the ground. If it was a roof, set the wall to Roof and it will be checked again.' };
   const W = R.slice(Math.max(0, a - 1), b + 2);
-  let H = W.map((r, i) => { const s = W.slice(Math.max(0, i - 1), i + 2); return { t: r.t / 1000, x: mean(s.map(q => q.hip.x)), y: mean(s.map(q => q.hip.y)), r }; });
+  let H = W.map((r, i) => { let a = i, b = i; while (a > 0 && r.t - W[a - 1].t <= 150) a--; while (b < W.length - 1 && W[b + 1].t - r.t <= 150) b++; const s = W.slice(a, b + 1); return { t: r.t / 1000, x: med(s.map(q => q.hip.x)), y: med(s.map(q => q.hip.y)), r }; });
   // drop the descent at the end (jumping or climbing down), when the hips fall more than a torso length
   let e = H.length - 1; while (e > 1 && H[e].y >= H[e - 1].y - .05 * torso) e--;
   if (!roof && H.at(-1).y - H[e].y > torso && e > 5) H = H.slice(0, e + 1);
@@ -513,20 +667,18 @@ function analyse(all) {
   H.forEach((h, i) => { h.gap = i > 0 && (!!h.r.cut || Math.hypot(h.x - H[i - 1].x, h.y - H[i - 1].y) / torso / Math.max(.02, h.t - H[i - 1].t) > 4); });
   const dur = H.at(-1).t - H[0].t; if (dur < 3) return { fail: true, kind: 'short', why: [`The climbing part lasted only ${dur.toFixed(1)} s.`], tip: 'Film the whole climb, from the first foot leaving the ground to the top.' };
   // 1. fluency: geometric index of entropy of the hip path, log2(2L / c)
-  let L = 0; for (let i = 1; i < H.length; i++) if (!H[i].gap) L += Math.hypot(H[i].x - H[i - 1].x, H[i].y - H[i - 1].y);
+  const L = lengthOf(H, 0, H.length - 1, torso);
   const c = hullPerimeter(H), gie = c > torso * .5 ? Math.log2(2 * L / c) : null;
-  // 2. stops: hip still for at least MIN_STOP seconds
-  const still = H.map((h, i) => i > 0 && Math.hypot(h.x - H[i - 1].x, h.y - H[i - 1].y) / torso / Math.max(.02, h.t - H[i - 1].t) < STILL);
-  const stops = []; let i0 = null;
-  for (let i = 0; i <= H.length; i++) {
-    if (i < H.length && still[i]) { if (i0 == null) i0 = i - 1; continue; }
-    if (i0 != null) { const d = H[i - 1].t - H[i0].t; if (d >= MIN_STOP) stops.push({ a: i0, b: i - 1, d }); i0 = null; }
-  }
+  // 2. stops: the hips stay in one small patch of wall for at least MIN_STOP seconds
+  const stops = pauses(H, torso);
   const stopTime = stops.reduce((s, x) => s + x.d, 0);
   // 3. arms while stopped: straight (hanging on the skeleton) or bent
   const elb = r => mean([r.le, r.re]), knee = r => mean([r.lk, r.rk]);
-  const stopArms = stops.map(st => mean(H.slice(st.a, st.b + 1).map(h => elb(h.r))));
-  const known = stopArms.filter(x => x != null), straightStops = known.filter(x => x >= 150).length;
+  const stopArms = stops.map(st => med(H.slice(st.a, st.b + 1).map(h => h.r.hang ?? null)));
+  const known = stopArms.filter(x => x != null), straightStops = known.filter(x => x >= STRAIGHT).length;
+  // a pause on a straight arm is a rest: good climbers use them on purpose, so only pauses on bent arms count as hesitation.
+  // From behind, the arms are often hidden by the body: those pauses are counted, but not judged
+  const restTime = stops.reduce((s, x, i) => s + (stopArms[i] >= STRAIGHT ? x.d : 0), 0), waits = stops.filter((x, i) => stopArms[i] != null && stopArms[i] < STRAIGHT), waitTime = waits.reduce((s, x) => s + x.d, 0);
   // 4. what drives the upward moves: knees extending (legs) or elbows bending (arms)
   const edges = [0, ...stops.flatMap(st => [st.a, st.b]), H.length - 1], ups = [];
   for (let k = 0; k < edges.length - 1; k++) {
@@ -546,11 +698,11 @@ function analyse(all) {
   const legUps = ups.filter(u => u.legs).length;
   // key moments, in video time
   const T0 = W[0].t / 1000, ts = h => h.r.t / 1000;
-  const tort = (i, j) => { let l = 0; for (let k = i + 1; k <= j; k++) if (!H[k].gap) l += Math.hypot(H[k].x - H[k - 1].x, H[k].y - H[k - 1].y); const d = Math.hypot(H[j].x - H[i].x, H[j].y - H[i].y); return { l: l / torso, ratio: l / Math.max(d, torso * .3) }; };
+  const tort = (i, j) => { const l = lengthOf(H, i, j, torso), d = Math.hypot(H[j].x - H[i].x, H[j].y - H[i].y); return { l: l / torso, ratio: l / Math.max(d, torso * .3) }; };
   const segs = []; for (let k = 0; k < edges.length - 1; k++) { const a = edges[k], b = edges[k + 1]; if (b - a >= 3 && ts(H[b]) - ts(H[a]) >= 1) segs.push({ a, b, ...tort(a, b) }); }
   const moments = [{ t: ts(H[0]), kind: 'info', key: 'start' }];
   const ht = i => (H[0].y - H[i].y) / torso, avgOf = (st, f) => mean(H.slice(st.a, st.b + 1).map(h => f(h.r)));
-  stops.forEach((st, k) => moments.push({ t: ts(H[st.a]), kind: stopArms[k] == null ? 'info' : stopArms[k] >= 150 ? 'ok' : 'fix', key: 'stop', d: st.d, arms: stopArms[k], ht: ht(st.a), over: steep ? null : avgOf(st, r => r.over), side: avgOf(st, r => r.sgn) }));
+  stops.forEach((st, k) => moments.push({ t: ts(H[st.a]), kind: stopArms[k] == null ? 'info' : stopArms[k] >= STRAIGHT ? 'ok' : 'fix', key: 'stop', d: st.d, arms: stopArms[k], ht: ht(st.a), over: steep ? null : avgOf(st, r => r.tilt > LYING ? null : r.over), side: avgOf(st, r => r.sgn) }));
   if (!roof) for (const up of ups) if (!up.legs) moments.push({ t: ts(H[up.s0]), end: ts(H[up.s1]), kind: 'fix', key: 'armpull', rise: up.rise, dE: up.dE, dK: up.dK });
   const moving = segs.filter(x => x.l > .5);
   if (moving.length >= 2) {
@@ -559,23 +711,24 @@ function analyse(all) {
     if (best !== worst && best.ratio < 1.4) moments.push({ t: ts(H[best.a]), end: ts(H[best.b]), kind: 'ok', key: 'clean', l: best.l, ratio: best.ratio, rise: (H[best.a].y - H[best.b].y) / torso });
   }
   // 5. hips over feet: sideways gap between hip centre and feet, in torso lengths (OVER, this app's own rule)
-  const ov = H.map(h => steep ? null : h.r.over), ovKnown = ov.filter(x => x != null), overPct = ovKnown.length ? Math.round(ovKnown.filter(x => x <= OVER).length / ovKnown.length * 100) : null;
+  // only while the body is fairly upright: lying sideways off a heel hook, nobody is standing on their feet
+  const ov = H.map(h => steep || h.r.tilt > LYING ? null : h.r.over), ovKnown = ov.filter(x => x != null), overPct = ovKnown.length ? Math.round(ovKnown.filter(x => x <= OVER).length / ovKnown.length * 100) : null;
   const offRuns = []; { let i0 = null; for (let i = 0; i <= H.length; i++) { const bad = i < H.length && ov[i] != null && ov[i] > OVER; if (bad && i0 == null) i0 = i; if (!bad && i0 != null) { const d = H[i - 1].t - H[i0].t; if (d >= 1.5) offRuns.push({ a: i0, b: i - 1, d, m: Math.max(...ov.slice(i0, i).filter(x => x != null)) }); i0 = null; } } }
   offRuns.sort((x, y) => y.d - x.d).slice(0, 2).forEach(o => moments.push({ t: ts(H[o.a]), end: ts(H[o.b]), kind: 'fix', key: 'hipsoff', d: o.d, gap: o.m, side: mean(ov.slice(o.a, o.b + 1).map((x, q) => H[o.a + q].r.sgn)) }));
   // 6. holds: a hand or foot counts as a new move when it settles somewhere more than 0.3 torso lengths from its last settled spot
-  const mv = { h: 0, f: 0 };
-  for (const [ids, g] of [[[15, 16], 'h'], [[27, 28], 'f']]) for (const i of ids) { let prev = null, was = false; for (const h of H) { const c = !!h.r.con?.[i], p = h.r.lp?.[i]; if (c && !was && p) { if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) > .3 * torso) mv[g]++; prev = p; } was = c; } }
+  const mv = settled(H, torso);
   const hk = H.filter(h => h.r.con && Object.keys(h.r.con).length), feetOff = hk.filter(h => (h.r.con[15] || h.r.con[16]) && !h.r.con[27] && !h.r.con[28] && (h.r.lp?.[27] || h.r.lp?.[28])).length;
   moments.push({ t: ts(H.at(-1)), kind: 'info', key: 'end' });
   moments.sort((a, b) => a.t - b.t);
-  // one-line verdict: each third of the climb
+  // one-line verdict: each third of the climb. Rests on a straight arm are not hesitation.
   const third = k => { const t0 = H[0].t + dur * k / 3, t1 = t0 + dur / 3, idx = H.map((h, i) => i).filter(i => H[i].t >= t0 && H[i].t <= t1); if (idx.length < 3) return null;
-    const st = stops.reduce((s, x) => s + Math.max(0, Math.min(t1, H[x.b].t) - Math.max(t0, H[x.a].t)), 0) / (t1 - t0), r = tort(idx[0], idx.at(-1)).ratio;
-    return st > .45 ? 'hesitant' : r > 1.8 ? 'searching' : st < .15 && r < 1.4 ? 'flowing' : 'steady'; };
+    const part = S => S.reduce((s, x) => s + Math.max(0, Math.min(t1, H[x.b].t) - Math.max(t0, H[x.a].t)), 0) / (t1 - t0), st = part(waits), all = part(stops), { l, ratio } = tort(idx[0], idx.at(-1));
+    // "searching" is moving back and forth without getting anywhere. Swaying through a long rest is not, and top climbers' paths wander more than you would think: 2 to 4 times the straight line
+    return st > .6 ? 'hesitant' : ratio > 3 && l > 2 && all < .3 ? 'searching' : all < .15 && ratio < 1.4 ? 'flowing' : 'steady'; };
   const verdict = [third(0), third(1), third(2)];
   thumbs.forEach(x => x.s = x.t / 1000);
-  const direct = Math.hypot(H.at(-1).x - H[0].x, H.at(-1).y - H[0].y), riseBL = (H[0].y - Math.min(...H.map(h => h.y))) / torso, save = { wall, wallAuto: WALL === 'auto', wallSure: wg ? wg.sure : null, wallPitch: wg?.pitch ?? null, wallTilt: wg?.tilt ?? null, ...camStats, camFollowed: camPct > 0 || cuts > 0, moveBL: Math.round(direct / torso * 10) / 10, riseBL: Math.round(riseBL * 10) / 10, travelBL: Math.round(L / torso * 10) / 10, pathRatio: Math.round(L / Math.max(direct, torso * .5) * 10) / 10, climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
-    handMoves: mv.h, footMoves: mv.f, feetOffPct: hk.length ? Math.round(feetOff / hk.length * 100) : null, holdsKnown: hk.length, overPct: steep ? null : overPct, overKnown: ovKnown.length, overRuns: offRuns.length, longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps,
+  const direct = Math.hypot(H.at(-1).x - H[0].x, H.at(-1).y - H[0].y), riseBL = (H[0].y - Math.min(...H.map(h => h.y))) / torso, save = { mv: MV, wall, wallAuto: WALL === 'auto', wallSure: wg ? wg.sure : null, wallPitch: wg?.pitch ?? null, wallTilt: wg?.tilt ?? null, ...camStats, camFollowed: camPct > 0 || cuts > 0, moveBL: Math.round(direct / torso * 10) / 10, riseBL: Math.round(riseBL * 10) / 10, travelBL: Math.round(L / torso * 10) / 10, pathRatio: Math.round(L / Math.max(direct, torso * .5) * 10) / 10, climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
+    handMoves: mv.h, footMoves: mv.f, feetOffPct: hk.length ? Math.round(feetOff / hk.length * 100) : null, holdsKnown: hk.length, overPct: steep ? null : overPct, overKnown: ovKnown.length, overShare: Math.round(ovKnown.length / H.length * 100), overRuns: offRuns.length, longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, restPct: Math.round(restTime / dur * 100), waitPct: Math.round(waitTime / dur * 100), hidPct: Math.round((stopTime - restTime - waitTime) / dur * 100), longWait: waits.length ? Math.round(Math.max(...waits.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps,
     // compact hip path for comparing with a reference climber: [seconds from start, x, height] in torso lengths
     t0: Math.round(ts(H[0]) * 10) / 10, path: H.filter((h, i) => !h.gap && i % Math.max(1, Math.ceil(H.length / 90)) === 0 || i === H.length - 1)
       .map(h => [Math.round((h.t - H[0].t) * 10) / 10, Math.round((h.x - H[0].x) / torso * 100) / 100, Math.round((H[0].y - h.y) / torso * 100) / 100]),

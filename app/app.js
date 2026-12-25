@@ -19,6 +19,8 @@ function toast(msg, undo) {
 
 const GR = ['V0', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'V17'];
 const EFFORT = ['', 'very easy', 'easy', 'easy', 'moderate', 'moderate', 'hard', 'hard', 'very hard', 'very hard', 'maximal'];
+const nearRate = r => +r <= 3 ? 2 : +r <= 5 ? 4 : +r <= 7 ? 6 : 8;
+const RATE = [[2, 'easy'], [4, 'moderate'], [6, 'hard'], [8, 'very hard']];
 
 /* ================= data store ================= */
 // Every record: {id, kind, day, upd, deleted?, ...fields}. Kept in localStorage, synced to Supabase when signed in.
@@ -99,7 +101,7 @@ const minOpts = [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [1
 
 /* ================= routing ================= */
 const VIEWS = ['home', 'climb', 'wall', 'project', 'hand', 'share', 'session', 'hang', 'train', 'food', 'move', 'set', 'plan', 'progress'];
-const TITLES = { home: 'Send', climb: 'Climbing', wall: 'At the wall', project: 'Project', hand: 'Sore finger', share: 'Your picture', session: 'One session', hang: 'Fingers', train: 'Off-wall', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
+const TITLES = { home: 'Send', climb: 'Climbing', wall: 'At the wall', project: 'Project', hand: 'Sore finger', share: 'Your picture', session: 'One session', hang: 'Fingers', train: 'Training', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
 let part = null; // the body part tapped on Home
 function route() {
   const [hv, hid] = location.hash.slice(1).split('/'), v = VIEWS.includes(hv) ? hv : 'home'; route.id = null; try { route.id = hid ? decodeURIComponent(hid) : null; } catch { }
@@ -111,7 +113,7 @@ function route() {
   document.body.classList.remove('enter'); void document.body.offsetWidth; document.body.classList.add('enter');
   clearTimeout(route.t); route.t = setTimeout(() => document.body.classList.remove('enter'), 1600);
   const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' ? 'progress' : v));
-  if ($('toast').classList.contains('act')) $('toast').classList.remove('on', 'act');
+  if ($('toast').classList.contains('act') && !toast.keep) $('toast').classList.remove('on', 'act'); toast.keep = false;
   if (part) { part = null; drawYou(); }
   if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
@@ -175,9 +177,6 @@ function editSess(patch, day = C.day) {
 const cWhen = chips($('c-when'), () => { const o = whenOpts(); return o.some(([d]) => d === C.day) ? o : [[C.day, fmtD(C.day)], ...o]; }, () => C.day, v => { C.day = v; drawClimb(); }, fewDays(() => C.day));
 const cType = chips($('c-type'), ['Gym bouldering', 'Outdoor bouldering', 'Board', 'Limit bouldering', 'Volume', 'Technique'].map(x => [x, x]), () => sessOf(C.day)?.type || C.type, v => { C.type = v; if (sessOf(C.day)) editSess({ type: v }); });
 const cMin = chips($('c-min'), minOpts, () => sessOf(C.day)?.min ?? C.min, v => { C.min = +v; if (sessOf(C.day)) editSess({ min: +v }); });
-function effort(rangeId, valId, wordId, obj) { const r = $(rangeId); const show = () => { $(valId).textContent = r.value; $(wordId).textContent = EFFORT[r.value]; obj.rpe = +r.value; }; r.oninput = show; show(); return show; }
-const cEff = effort('c-rpe', 'c-rpe-v', 'c-rpe-w', C);
-$('c-rpe').onchange = () => { if (sessOf(C.day)) editSess({ rpe: C.rpe }); };
 $('c-grades').innerHTML = GR.map((g, i) => `<button type="button" data-g="${i}">${g}</button>`).join('');
 $('c-grades').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; const x = sessOf(C.day), sends = [...(x?.sends || []), +b.dataset.g]; undoable(GR[b.dataset.g] + ' sent', () => editSess({ sends, hard: Math.max(...sends) })); puff(b); };
 $('c-harder').onclick = () => { drawClimb.all = true; drawClimb(); };
@@ -192,7 +191,7 @@ function drawClimb() {
   const x = sessOf(C.day), cnt = {}; (x?.sends || []).forEach(g => cnt[g] = (cnt[g] || 0) + 1);
   const dayName = C.day === today() ? 'Today' : C.day === dayAdd(today(), -1) ? 'Yesterday' : fmtD(C.day);
   let h;
-  if (!x) h = `<b>${dayName}: no session yet</b><small>Tap a grade each time you send a problem. It saves as you go.</small>`;
+  if (!x) h = `<b>${dayName === 'Today' ? 'Or just log your sends' : dayName}</b><small>Tap a grade for each one. It saves as you go.</small>`;
   else if (isWatch(x)) {
     const s = startOf(x);
     h = `<span class="badge">Watch</span><b>${esc(x.type === 'Climbing (watch)' ? 'Climbing' : x.type)} · ${durTxt(+x.min || 0)}</b><small>${[s && s.slice(11, 16), x.hr && x.hr + ' bpm average', x.kcal && x.kcal + ' kcal'].filter(Boolean).join(' · ')}${x.joined?.length ? ' · joined with your taps' : ''}</small>${x.rpe ? '' : `<p class="ask1">How hard was it?</p>${rateChips(x)}`}`;
@@ -202,7 +201,7 @@ function drawClimb() {
   $('c-head').innerHTML = h;
   $('c-sends').innerHTML = Object.keys(cnt).sort((a, b) => b - a).map(g => `<button type="button" data-rm="${g}" aria-label="Remove one ${GR[g]}">${GR[g]}<i>× ${cnt[g]}</i></button>`).join('') + (x?.sends?.length ? `<span class="hint">${x.sends.length} send${x.sends.length > 1 ? 's' : ''}. Tap one to take it off.</span>` : '');
   $('c-rpe-f').hidden = !x || (isWatch(x) && !x.rpe); $('c-more').hidden = !x;
-  if (x?.rpe && document.activeElement !== $('c-rpe')) { $('c-rpe').value = x.rpe; cEff(); }
+  if (x) $('c-rpe').innerHTML = rateChips(x);
   $('c-min-f').hidden = !x || isWatch(x);
   if (document.activeElement !== $('c-notes')) $('c-notes').value = x?.notes || '';
   $('c-save').hidden = !!x; cType(); cMin();
@@ -211,10 +210,11 @@ function drawClimb() {
   [...$('c-grades').children].forEach((b, i) => { b.classList.toggle('goal', db.me.goal === i); b.hidden = i >= show; });
   $('c-harder').hidden = show >= GR.length;
 }
+const longD = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 function climbLi(x) {
-  const parts = [isWatch(x) ? 'Watch' : '', durTxt(+x.min || 0), x.rpe ? 'effort ' + x.rpe + (x.rpeAuto ? ' (heart rate)' : '') : '', x.hr ? x.hr + ' bpm' : '', x.sends?.length ? x.sends.length + ' sends, best ' + GR[x.hard] : '', x.probs?.length ? tally(x.probs).tries + ' tries' : '', x.notes ? esc(x.notes) : ''].filter(Boolean).join(' · ');
+  const n = x.sends?.length, parts = [n ? `${n} ${n === 1 ? 'send' : 'sends'}, best ${GR[x.hard]}` : x.probs?.length ? tally(x.probs).tries + ' tries, no sends' : 'no sends logged', durTxt(+x.min || 0), x.rpe ? 'felt ' + EFFORT[x.rpe] : '', isWatch(x) ? 'watch' : ''].filter(Boolean).join(' · ') + (x.notes ? '<br>' + esc(x.notes) : '');
   const extra = (isWatch(x) && !x.rpe ? rateChips(x) : '') + (x.joined?.length ? `<button type="button" class="link" data-split="${esc(x.id)}">Split the watch workout and taps again</button>` : '');
-  return `<li><div><a class="pjl" href="#session/${esc(encodeURIComponent(x.id))}"><b>${esc(fmtD(x.day))} · ${esc(x.type === 'Climbing (watch)' ? 'Climbing' : x.type)}</b><small>${parts}</small></a>${extra}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`;
+  return `<li><div><a class="pjl" href="#session/${esc(encodeURIComponent(x.id))}"><b>${esc(longD(x.day))}</b><small>${parts}</small></a>${extra}</div><span class="go" aria-hidden="true">›</span></li>`;
 }
 $('l-climb').onclick = e => { if (e.target.closest('[data-past]')) { drawClimb.past = true; render(); return; } const b = e.target.closest('[data-split]'); if (!b) return; const w = db.items.find(x => x.id === b.dataset.split); if (w) { splitJoin(w); toast('Split'); } };
 
@@ -236,7 +236,7 @@ $('l-proj').onclick = e => {
 function drawProj() {
   $('p-form').hidden = !P.open; $('p-new').hidden = P.open;
   const tx = p => { const n = triesOf(p), d = (p.tries || []).length, last = (p.tries || []).map(t => t.d).sort().at(-1); return n ? `${n} ${n === 1 ? 'try' : 'tries'} over ${d} day${d > 1 ? 's' : ''}${p.sent ? ', sent ' + fmtD(p.sent) : last ? ', last ' + (last === today() ? 'today' : fmtD(last)) : ''}` : 'No tries yet'; };
-  const row = p => `<li><div><a class="pjl" href="#project/${esc(encodeURIComponent(p.id))}"><b>${esc(p.name)} · ${GR[p.grade]}</b><small>${tx(p)}${p.moves?.length && highs(p).length ? `, high point ${Math.max(...p.highs.map(h => h.m))} of ${p.moves.length}` : ''}</small></a>${p.sent ? '' : `<div class="row2 pj"><button type="button" class="ghost small" data-ptry="${esc(p.id)}">+1 try</button><button type="button" class="ghost small" data-psent="${esc(p.id)}">Sent it</button><a class="link" href="#project/${esc(encodeURIComponent(p.id))}">${p.moves?.length ? 'Beta' : 'Add beta'}</a></div>`}</div><button class="x" data-rm-id="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">${XI}</button></li>`;
+  const row = p => `<li><div><a class="pjl" href="#project/${esc(encodeURIComponent(p.id))}"><b>${esc(p.name)} · ${GR[p.grade]}</b><small>${tx(p)}${p.moves?.length && highs(p).length ? `, high point ${Math.max(...p.highs.map(h => h.m))} of ${p.moves.length}` : ''}</small></a>${p.sent ? '' : `<div class="row2 pj"><button type="button" class="ghost small" data-ptry="${esc(p.id)}">+1 try</button><button type="button" class="ghost small" data-psent="${esc(p.id)}">Sent it</button><a class="link" href="#project/${esc(encodeURIComponent(p.id))}">${p.moves?.length ? 'Beta' : 'Add beta'}</a></div>`}</div></li>`;
   const sent = live('proj').filter(p => p.sent).sort((a, b) => b.sent.localeCompare(a.sent));
   $('l-proj').innerHTML = openProj().map(row).join('') + (sent.length ? `<li class="psent"><details class="more inl"><summary><span>Sent projects</span><small>${sent.length}</small></summary><ul class="list">${sent.map(row).join('')}</ul></details></li>` : '') || (P.open ? '' : '<li class="hint">Add the problems you keep coming back to, and Send counts your tries.</li>');
 }
@@ -257,7 +257,7 @@ function saveProj(patch) { const p = theProj(); if (p) put({ ...p, ...patch }); 
 function drawProject(fresh = false) {
   const p = theProj(); if (!p) return; const mv = p.moves || [], n = triesOf(p), hi = highs(p), top = hi.length ? Math.max(...hi.map(h => h.m)) : 0;
   if (fresh || document.activeElement !== $('pj-name')) $('pj-name').value = p.name; if (fresh || document.activeElement !== $('pj-notes')) $('pj-notes').value = p.notes || '';
-  $('pj-sub').textContent = [GR[p.grade], p.w && WALL_KINDS.find(w => w[0] === p.w)?.[1].toLowerCase(), n ? `${n} ${n === 1 ? 'try' : 'tries'} over ${p.tries.length} day${p.tries.length > 1 ? 's' : ''}` : 'no tries yet', p.sent && 'sent ' + fmtD(p.sent)].filter(Boolean).join(', ');
+  $('pj-del').dataset.rmId = p.id; $('pj-sub').textContent = [GR[p.grade], p.w && WALL_KINDS.find(w => w[0] === p.w)?.[1].toLowerCase(), n ? `${n} ${n === 1 ? 'try' : 'tries'} over ${p.tries.length} day${p.tries.length > 1 ? 's' : ''}` : 'no tries yet', p.sent && 'sent ' + fmtD(p.sent)].filter(Boolean).join(', ');
   $('pj-map').hidden = !J.img && !mv.length; $('pj-nophoto').hidden = !!J.img || !!mv.length; $('pj-chg').hidden = !J.img && !mv.length; $('pj-chg').textContent = J.img ? 'Use a different photo' : 'Add the photo on this phone';
   $('pj-stage').style.aspectRatio = `1000/${phoneMarks(p)}`; $('pj-img').hidden = !J.img; if (J.img && $('pj-img').src !== J.img) $('pj-img').src = J.img;
   drawMarks(); if (fresh) pjGrade();
@@ -339,12 +339,12 @@ function drawSession() {
   const ps = x.probs || [], t = tally(ps), wall = k => WALL_KINDS.find(w => w[0] === k)?.[1].toLowerCase(), hold = k => HOLDS.find(h => h[0] === k)?.[1].toLowerCase(), svg = sessionSvg(ps, GR), move = live('proj');
   const quick = [...(x.sends || [])]; for (const p of ps) if (p.s) { const i = quick.indexOf(p.g); if (i >= 0) quick.splice(i, 1); }
   const when = new Date(x.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), drill = DRILLS.find(d => d.id === x.drill);
-  $('s-body').innerHTML = `<div class="say"><p>${esc(when)}</p></div><p class="hint">${[esc(x.type === 'Climbing (watch)' ? 'Climbing' : x.type), x.rpe && `effort ${x.rpe} of 10`, x.hr && x.hr + ' bpm', drill && 'drill: ' + esc(drill.name.toLowerCase())].filter(Boolean).join(' · ')}</p>
+  $('s-body').innerHTML = `<div class="say"><p>${esc(when)}</p></div><p class="hint">${[esc(x.type === 'Climbing (watch)' ? 'Climbing' : x.type), x.rpe && `felt ${EFFORT[x.rpe]}`, x.hr && x.hr + ' bpm', drill && 'drill: ' + esc(drill.name.toLowerCase())].filter(Boolean).join(' · ')}</p>
     <div class="nums three"><div><span>Time</span><b>${durTxt(+x.min || 0)}</b></div>${ps.length ? `<div><span>Tries</span><b>${t.tries}</b></div>` : ''}<div><span>Sent</span><b>${x.sends?.length || 0}</b></div>${ps.length ? '' : `<div><span>Best</span><b>${x.sends?.length ? GR[Math.max(...x.sends)] : '–'}</b></div>`}</div>
     ${svg ? `${svg}<p class="hint ctr">Filled: sent. Open: fell. A line joins tries on the same problem.</p>` : ''}
     ${ps.length ? `<h2>Problems</h2><ul class="list">${ps.map(p => { const pr = p.p && move.find(m => m.id === p.p); return `<li><div>${pr ? `<a class="pjl" href="#project/${esc(encodeURIComponent(pr.id))}">` : ''}<b>${GR[p.g]}${pr ? ' · ' + esc(pr.name) : ''}</b><small>${[wall(p.w), hold(p.h), p.s ? p.n === 1 && !p.p ? 'first go' : `sent in ${p.n} ${p.n === 1 ? 'try' : 'tries'}` : `${p.n} ${p.n === 1 ? 'try' : 'tries'}, not yet`].filter(Boolean).join(' · ')}</small>${pr ? '</a>' : ''}</div></li>`; }).join('')}</ul>` : ''}
     ${quick.length ? `<h2>${ps.length ? 'Also sent' : 'Sent'}</h2><p class="prs">${[...new Set(quick)].sort((a, b) => b - a).map(g => { const n = quick.filter(q => q === g).length; return GR[g] + (n > 1 ? ' × ' + n : ''); }).join(', ')}</p>` : ''}
-    ${x.notes ? `<h2>Notes</h2><p class="prs">${esc(x.notes)}</p>` : ''}<button type="button" class="ghost small wide" id="s-edit">Change this session</button>`;
+    ${x.notes ? `<h2>Notes</h2><p class="prs">${esc(x.notes)}</p>` : ''}<button type="button" class="ghost small wide" id="s-edit">Change this session</button><button type="button" class="link ctrl quiet" data-rm-id="${esc(x.id)}">Delete this session</button>`;
   $('s-edit').onclick = () => { C.day = x.day; cWhen(); drawClimb(); location.hash = 'climb'; };
 }
 
@@ -374,7 +374,7 @@ $('q-research').innerHTML = HAND_RESEARCH;
 // one line on Home and Fingers: which finger, or how is it today
 function sorePrompt(fv) {
   const t = today(), open = openSpots(niggles()).sort((a, b) => b.log.at(-1).v - a.log.at(-1).v), sharp = open[0]?.log.at(-1).v === 3 && open[0].log.at(-1).d === t, due = !sharp && open.find(n => !n.log.some(x => x.d === t));
-  if (due) return `<div class="nig ask"><a href="#hand">${esc(spotName(due))}, today<b aria-hidden="true">›</b></a><div class="chips fit" data-nig="${esc(due.id)}" aria-label="How is it today?">${LEVELS.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div></div>`;
+  if (due) return `<div class="nig ask"><a href="#hand">How is your ${esc(spotName(due).split(', ')[0].toLowerCase())} today?<b aria-hidden="true">›</b></a><div class="chips fit" data-nig="${esc(due.id)}" aria-label="How is it today?">${LEVELS.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div></div>`;
   if (open.length) return `<a class="nudge" href="#hand">${esc(spotName(open[0]))}: ${esc(handAdvice(open[0], t)[0].toLowerCase())}<b>›</b></a>`;
   return fv <= 2 ? '<a class="nudge" href="#hand">Which finger is it? Mark it and see if it heals<b>›</b></a>' : '';
 }
@@ -441,7 +441,7 @@ $('c-start').onclick = () => {
   }
   C.day = wallGet().day; cWhen(); location.hash = 'wall';
 };
-function drawStart() { drawQuick(); const s = wallGet(), on = s && Date.now() - s.last < STALE; $('c-start-t').textContent = on ? 'Back to your session' : 'Start a session'; $('c-start-s').textContent = on ? `Started ${hm(s.t0)}` : 'Warm-up, rest timer and tries, one tap at a time'; }
+function drawStart() { drawQuick(); const s = wallGet(), on = s && Date.now() - s.last < STALE; $('c-start-t').textContent = on ? 'Back to your session' : 'Start climbing'; $('c-start-s').textContent = on ? `Started ${hm(s.t0)}` : 'Send times your rests and counts your tries'; }
 // Home's climb button goes straight back to a running session
 function drawQuick() { const s = wallGet(), on = s && Date.now() - s.last < STALE, b = $('h-quick').children[0], did = sessOf(today()); b.dataset.go = on ? 'wall' : did ? 'climb' : 'start'; b.lastChild.textContent = on ? 'Back to session' : did ? 'Today’s climbs' : 'Start climbing'; }
 function openWall() {
@@ -502,6 +502,8 @@ function wallWrite(c, sent = false) {
   const TYPE = { hard: 'Limit bouldering', volume: 'Volume', technique: 'Technique' };
   editSess({ probs, sends, hard: sends.length ? Math.max(...sends) : null, ...(x ? {} : { t0: W.s.t0, min: 90, type: TYPE[W.s.kind] || 'Gym bouldering', rpe: null }) }, W.s.day);
 }
+// the hardest grade you have ever logged as sent
+const maxEver = () => live('climb').reduce((a, c) => c.hard != null && (a == null || c.hard > a) ? c.hard : a, null);
 function wallTry(sent) {
   const s = W.s, before = JSON.stringify(s), p = s.cur.p && db.items.find(x => x.id === s.cur.p); wallTap();
   const put1 = () => {
@@ -510,10 +512,16 @@ function wallTry(sent) {
     s.rest = { at: Date.now(), sec: restFor(s.cur.g, s.best) };
     if (sent) s.cur = newProb(s.cur.g, s.cur.w);
   };
-  const flash = sent && !s.cur.n && !p, name = p ? p.name : GR[s.cur.g];
+  const flash = sent && !s.cur.n && !p, name = p ? p.name : GR[s.cur.g], was = maxEver(), first = sent && was != null && s.cur.g > was;
   undoable(sent ? `${name} ${flash ? 'first go' : 'sent'}!` : `Try ${s.cur.n + 1} on ${name}`, put1, () => { W.s = JSON.parse(before); wallSet(); drawWall(); });
-  wallSet(); drawWall();
+  wallSet(); drawWall(); if (first) cheer(GR[maxEver()]);
 }
+// one quiet moment for a grade you have never sent before; it goes by itself or with a tap
+function cheer(g) {
+  const el = $('cheer'); el.innerHTML = `<svg viewBox="0 0 200 150" aria-hidden="true"><path class="k" d="M10 140c50-4 120 2 180-1"/><path class="k" d="M58 139C60 92 78 62 104 58s44 30 46 81"/><path class="k" d="M104 40v-13M104 40q-14-4-20-19M104 40q14-4 20-19M104 40q1 8 0 18"/><circle class="k" cx="104" cy="14" r="7"/><path class="k a" d="M62 30l-9-5M66 12l-8-9M146 30l9-5M142 12l8-9"/></svg><p>Your first ${g}.</p><small>Take a breath and enjoy it.</small>`;
+  el.hidden = false; clearTimeout(cheer.t); cheer.t = setTimeout(() => { el.hidden = true; }, 4200);
+}
+$('cheer').onclick = () => { $('cheer').hidden = true; };
 // the high point of the try you just did: tapping another number corrects it, a new try starts a new one
 $('wl-far').onclick = e => { const b = e.target.closest('button'), s = W.s, p = b && db.items.find(x => x.id === s.cur.p); if (!p) return; wallTap(); const m = +b.dataset.v, hs = [...(p.highs || [])]; if (s.cur.hp) { const i = hs.findLastIndex(h => h.d === s.day && h.m === s.cur.hp); if (i >= 0) hs.splice(i, 1); }
   const off = s.cur.hp === m; s.cur.hp = off ? null : m; put({ ...p, highs: off ? hs : [...hs, { d: s.day, m }] }); wallSet(); drawWall(); };
@@ -564,7 +572,7 @@ function beep(f, d) { try { ac ||= new (window.AudioContext || window.webkitAudi
 function cue(word) { beep(880, .35); say(word); }
 function say(word) { if (!db.me.voice || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(word); u.lang = 'en-GB'; u.rate = 1.05; speechSynthesis.speak(u); } catch { } }
 let run = null;   // the session being timed: { steps, i, end, left (when paused), sets done }
-function resetTm() { clearInterval(tick); tick = null; run = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ring').style.strokeDashoffset = 0; $('tm-ph').textContent = 'Hang timer'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.on} s hangs · ${H.sets} set${H.sets === 1 ? '' : 's'}${H.reps > 1 ? ` × ${H.reps} reps` : ''}`; $('tm-go').textContent = 'Start'; $('tm-skip').hidden = true; $('tm-stop').textContent = 'Reset'; }
+function resetTm() { $('tm-stop').hidden = true; clearInterval(tick); tick = null; run = null; wake?.release?.().catch(() => { }); wake = null; $('tm').className = 'timer'; $('tm-ring').style.strokeDashoffset = 0; $('tm-ph').textContent = 'Hang timer'; $('tm-n').textContent = H.on; $('tm-info').textContent = `${H.on} s hangs · ${H.sets} set${H.sets === 1 ? '' : 's'}${H.reps > 1 ? ` × ${H.reps} reps` : ''}`; $('tm-go').textContent = 'Start'; $('tm-skip').hidden = true; $('tm-stop').textContent = 'Reset'; }
 $('tm-go').onclick = () => {
   if (run) {   // pause and carry on from the same second
     if (run.left != null) { run.end = Date.now() + run.left; run.left = null; $('tm-go').textContent = 'Pause'; run.frame(); tick = setInterval(run.frame, 100); }
@@ -576,7 +584,7 @@ $('tm-go').onclick = () => {
   const steps = [['Get ready', 5, 0, 0]];
   for (let s = 1; s <= H.sets; s++) for (let r = 1; r <= H.reps; r++) { steps.push(['Hang', H.on, s, r]); const last = r === H.reps; if (!(last && s === H.sets)) steps.push([last ? 'Rest between sets' : 'Rest', last ? H.setRest : H.off, s, r]); }
   const T = run = { steps, i: 0, end: Date.now() + steps[0][1] * 1000, left: null, done: 0 }; let lastShown = -1;
-  $('tm-go').textContent = 'Pause'; $('tm-skip').hidden = false;
+  $('tm-go').textContent = 'Pause'; $('tm-skip').hidden = $('tm-stop').hidden = false;
   const frame = T.frame = () => {
     const left = Math.ceil((T.end - Date.now()) / 1000);
     if (left <= 0) {
@@ -665,9 +673,9 @@ function pickTpl(v) {
   const last = live('train').filter(x => x.focus === v && x.rows?.length).sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd)[0];
   O.focus = v; O.from = last?.day || null; O.rows = (last?.rows || TPL[v]).map(r => [...r]); drawRows(); drawTpl?.();
 }
-drawTpl = chips($('o-tpl'), Object.keys(TPL).map(k => [k, k]), () => O.focus, pickTpl);
+drawTpl = chips($('o-tpl'), Object.keys(TPL).map(k => [k, focusName(k)]), () => O.focus, pickTpl);
 chips($('o-min'), minOpts.slice(0, 5), () => O.min, v => O.min = +v);
-effort('o-rpe', 'o-rpe-v', 'o-rpe-w', O);
+chips($('o-rpe'), RATE, () => nearRate(O.rpe), v => O.rpe = +v);
 function drawRows() {
   $('o-fin').hidden = !O.rows.length;
   $('o-rows').innerHTML = O.rows.length ? `<div class="exhead"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+kg</span><span></span></div>` + O.rows.map((r, i) => `<div class="ex"><input data-r="${i}" data-c="0" value="${esc(r[0])}" aria-label="Exercise"><input data-r="${i}" data-c="1" value="${esc(r[1])}" inputmode="numeric" aria-label="Sets"><input data-r="${i}" data-c="2" value="${esc(r[2])}" inputmode="numeric" aria-label="Reps"><input data-r="${i}" data-c="3" value="${esc(r[3])}" inputmode="decimal" aria-label="Added kg"><button type="button" data-del="${i}" aria-label="Remove">✕</button></div>`).join('') + (O.from ? `<p class="hint">Filled in from ${esc(fmtD(O.from))}. Change what is different today.</p>` : '') : '<p class="hint">Pick one above to fill in the exercises, or add your own.</p>';
@@ -958,7 +966,8 @@ const showS = steppers($('s-steps'), [
   { id: 'skc', label: 'Calories (kcal)', fmt: v => v || 'None', get: () => +db.me.kcal || 0, set: v => setMe({ kcal: v }), step: 50, min: 0 },
   { id: 'sag', label: 'Age', fmt: v => v || '–', get: () => +db.me.age || 0, set: v => setMe({ age: v }), step: 1, min: 0, max: 99 },
 ]);
-const sGoal = chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }));
+const sGoal = chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }), { keep: () => { const g = db.me.goal ?? 3; return [g - 1, g, g + 1, g + 2].filter(x => x >= 0 && x < GR.length).map(x => x); }, label: 'All grades' });
+$('s-name').onchange = () => setMe({ name: $('s-name').value.trim() });
 // Your own Supabase project. The publishable key is meant to be public: your rows are protected by sign-in and row-level security.
 const SB = { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY };
 try { localStorage.setItem('send.sb.url', SB.url); localStorage.setItem('send.sb.key', SB.key); } catch { }
@@ -977,7 +986,7 @@ function drawData() {
   const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const lines = [`${its.length} entries${days.length ? ' since ' + new Date(days[0] + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : ''} (${kb < 1024 ? kb + ' KB' : (kb / 1024).toFixed(1) + ' MB'}). Nothing is ever erased: deleting hides an entry.`,
     `On this phone: ${[store.idb && 'main copy', store.ls && 'second copy'].filter(Boolean).join(' + ') || 'NOT SAVING'}${store.persisted ? ', protected from clean-up' : ''}.`,
-    on ? 'In your Supabase account: yes, synced automatically.' : 'In your Supabase account: no. Set up sync above so a lost phone loses nothing.',
+    on ? 'Online: yes, copied by itself.' : 'Online: no. Sign in above, and a lost phone loses nothing.',
     `Last downloaded backup: ${bk ? new Date(bk).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'never'}.`];
   $('d-st').innerHTML = lines.map(l => `<span>${esc(l)}</span>`).join('');
   // Home nudge: the one thing that would protect the log most right now
@@ -995,7 +1004,7 @@ import { learn, fingerLoad, maxGrade } from './fingers.js';
 import { focusList, focusHtml } from './focus.js';
 import { hangGap, hangPct, maxHangLoad, loadLine, readTest, HANG_RESEARCH } from './hangs.js';
 import { stateOf, wallSvg, headline, healing, partText, readouts } from './home.js';
-import { planWeek, dayText, weekSvg, usualCount, PLAN_RESEARCH } from './plan.js';
+import { planWeek, focusName, dayText, weekSvg, usualCount, PLAN_RESEARCH } from './plan.js';
 import { pyramid, pyramidHtml, weekCounts, weeksSvg, story } from './progress.js';
 import { WALLS as WALL_KINDS, HOLDS, warmup, restFor, advice, tally, suits, suitsLine, styleName, caveSvg, holdsHtml, SESSION_RESEARCH } from './session.js';
 import { LIMBS, limbName, limbsAt, startAt, nextLimb, heightFor, figure, between, marksSvg, highs, highsSvg } from './beta.js';
@@ -1071,10 +1080,12 @@ function drawReady() {
     if (check && !Object.keys(CK).length) ITEMS.forEach(([k]) => CK[k] = raw[k]);
     $('hg-ready').innerHTML = '<div><b>Ready to hang?</b><small>Check in on Home to see your finger score. On a usual day it is one tap.</small></div><span>›</span>';
     R = null; $('r-why').innerHTML = ''; makePlan(null, loads, best); drawYou();
-    const u = usualDay(checks, t);
-    $('r-card').innerHTML = (ckEdit ? '' : `<button type="button" class="asusual" id="r-usual"><b>${u.own ? 'Same as usual' : 'All fine'}</b><small>${u.own ? ITEMS.map(([k, l, w]) => `${l.toLowerCase()} ${w[u.v[k] - 1]}`).join(', ') : 'nothing sore, nothing off'}</small></button><p class="hint ctr">or tell Send what is different today</p>`) +
-      ITEMS.map(([k, label, words]) => `<div class="ck"><div><span>${label}</span><em${CK[k] ? '' : ' class="rng"'}>${CK[k] ? words[CK[k] - 1] : words[0] + ' … ' + words[4]}</em></div><div class="dots" data-ck="${k}">${words.map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${CK[k] == i + 1}" aria-label="${label}: ${w}"></button>`).join('')}</div></div>`).join('') +
-      (ckEdit ? '<button class="save" id="r-save">Update today’s plan</button>' : '<p class="hint">Your plan for today appears after the fifth answer.</p>');
+    const u = usualDay(checks, t), at = k => CK[k] || u.v[k], diff = ITEMS.filter(([k]) => CK[k] && CK[k] !== u.v[k]), said = diff.map(([k, l, w]) => `${l.toLowerCase()} ${w[CK[k] - 1]}`).join(', ');
+    const it = ITEMS.find(([k]) => k === CKX);
+    $('r-card').innerHTML = `<button type="button" class="asusual" id="${ckEdit ? 'r-save' : 'r-usual'}"><b>${ckEdit ? 'Update today' : diff.length ? 'That’s me today' : u.own ? 'Same as usual' : 'All good'}</b><small>${diff.length ? said + (diff.length < 5 ? ', the rest as ' + (u.own ? 'usual' : 'below') : '') : u.own ? 'an ordinary day for you' : 'nothing sore, nothing off'}</small></button>
+     <p class="hint ctr">Something different? Tap it.</p>
+     <div class="feel">${ITEMS.map(([k, l, w]) => `<button type="button" data-cx="${k}" aria-expanded="${CKX === k}" class="${CK[k] && CK[k] !== u.v[k] ? at(k) <= 2 ? 'on low' : 'on' : ''}"><span>${l}</span><b>${w[at(k) - 1]}</b></button>`).join('')}</div>
+     ${it ? `<div class="chips fit feelw" data-ck="${it[0]}" role="group" aria-label="${it[1]} today">${it[2].map((w, i) => `<button type="button" data-v="${i + 1}" aria-pressed="${at(it[0]) === i + 1}">${w}</button>`).join('')}</div>` : ''}`;
     return;
   }
   const acts = live('act'), climbs = live('climb'), sessions = [...climbs, ...live('train'), ...acts, ...live('hangs')].filter(x => x.rpe);
@@ -1088,7 +1099,7 @@ function drawReady() {
     <p class="hint">${learned.n < 14 ? `Learning from your check-ins: ${learned.n} of 14 before it starts adjusting to you. Until then it uses the research defaults.` : `Based on ${learned.n} check-ins. Your own data now counts for ${Math.round(learned.weight * 100)}% and grows as you log.`}</p>
     ${learned.facts.length ? `<ul class="facts">${learned.facts.map(([a, b, w]) => `<li><b>${esc(a)}</b><small>${esc(b)} · ${conf(w)}</small></li>`).join('')}</ul>` : '<p class="hint">Log climbs and check in daily; patterns show here after about 3 weeks.</p>'}
     <p class="hint">Finger fatigue now: ${fr.fatigue} points (a big session for you ≈ ${fr.ref}; it halves every ${fr.half} h).</p></div>`;
-  $('hg-ready').innerHTML = `<i class="sc ${fr.band}">${fr.score}</i><div><b>${esc(fr.title)}</b><small>${esc(fr.plan[0]?.[1] || '')}</small></div><span>›</span>`;
+  $('hg-ready').innerHTML = `<i class="sc ${fr.band}">${fr.score}</i><div><b>${esc(fr.title)}</b><small>${esc(fr.band === 'ok' ? 'Before you climb, once you are warm.' : fr.plan[0]?.[1] || '')}</small></div><span>›</span>`;
   $('hg-ready').className = 'hg-ready ' + fr.band;
   const lab = x => x.kind === 'act' ? actLabel(x) : x.kind === 'climb' ? x.type : x.focus;
   const recent = sessions.filter(x => x.day >= dayAdd(t, -1)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 3)
@@ -1112,7 +1123,7 @@ function drawYou() {
   const t = today(), climbs = live('climb'), check = withSore(live('check').find(c => c.day === t)), fv = +check?.fingers || 3; let st = stateOf(R, fv);
   const d0 = PLAN?.days[0].type, sends = climbs.filter(c => c.day === t).flatMap(c => c.sends || []);
   if ((st === 'fresh' || st === 'steady') && (d0 === 'rest' || d0 === 'support')) st = 'off';   // fresh enough, but the week plan has a day off
-  const ctx = { climbs, R, fingers: fv, GR, today: t, goal: db.me.goal, sends, project: PLAN?.ctx.project, easy: d0 === 'volume' || d0 === 'technique', dayOff: d0 === 'rest' || d0 === 'support', next: PLAN?.next && new Date(PLAN.next.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' }) };
+  const ctx = { climbs, R, fingers: fv, GR, today: t, goal: db.me.goal, name: db.me.name, hour: new Date().getHours(), sends, project: PLAN?.ctx.project, easy: d0 === 'volume' || d0 === 'technique', dayOff: d0 === 'rest' || d0 === 'support', next: PLAN?.next && new Date(PLAN.next.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' }) };
   const svg = wallSvg(st, climbs, ctx);
   if (drawYou.last !== svg) { drawYou.last = svg; $('h-you').innerHTML = svg; }   // redraw only when something changed
   $('h-you').querySelectorAll('[data-part]').forEach(e => e.classList.toggle('on', e.dataset.part === part));
@@ -1123,29 +1134,31 @@ function drawYou() {
     $('h-say').innerHTML = `<p>${esc(txt)}</p><button type="button" class="link" data-go="${go}">${btn}</button>`;
   } else $('h-say').innerHTML = `<p>${esc(headline(st, ctx))}</p>`;
   const nums = $('h-nums'); nums.hidden = !R;
-  if (R) nums.innerHTML = readouts({ R, protein, target: proTarget(), today: t, dayAdd }).map(([p, l, n, w, k]) => `<button type="button" data-part="${p}" aria-pressed="${part === p}" class="${k}"><span>${l}</span><b>${esc(n)}</b><small>${esc(w)}</small></button>`).join('');
+  if (R) nums.innerHTML = readouts({ R, protein, target: proTarget(), today: t, dayAdd }).map(([p, l, w, v, k]) => `<button type="button" data-part="${p}" aria-pressed="${part === p}" class="${k}"><span>${esc(l)}</span><b>${esc(w)}</b>${v == null ? '' : `<i class="meter" role="img" aria-label="${Math.round(v)} of 100"><i style="width:${Math.max(4, Math.min(100, v))}%"></i></i>`}</button>`).join('');
   document.body.classList.toggle('asking', !R);   // before the check-in, the check-in is the one main button
   // on a day off the wall, food comes first
   const off = st === 'rest' || st === 'easy' || st === 'off' || ctx.dayOff, [climb, meal] = $('h-quick').children; climb.classList.toggle('pri', !!R && !off); meal.classList.toggle('pri', off);
 }
 { const pick = e => { const g = e.target.closest('[data-part]'); if (!g) return; e.preventDefault(); const p = g.dataset.part, num = g.closest('#h-nums'); part = part === p ? null : p; drawYou(); if (num) $('h-nums').querySelector(`[data-part=${p}]`)?.focus({ preventScroll: true }); };
   $('h-you').addEventListener('click', pick); $('h-nums').addEventListener('click', pick); $('h-you').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pick(e); }); }
-// your usual day: the middle answer on each line over your last 14 check-ins; before 5 of them, a plain "fine"
+// your usual day: the middle answer on each line over your last 14 check-ins; before 5 of them, a plain "good"
+let CKX = null;   // the line that is open on the check-in
 function usualDay(checks, t) {
-  const p = checks.filter(c => c.day < t && !c.quick).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 14), own = p.length >= 5;
+  const p = checks.filter(c => c.day < t).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 14), own = p.length >= 5;
   return { own, v: Object.fromEntries(ITEMS.map(([k]) => { const v = p.map(c => +c[k] || 3).sort((a, b) => a - b); return [k, own ? v[(v.length - 1) >> 1] : 4]; })) };
 }
 function saveCheck() {
-  if (ITEMS.some(([k]) => !CK[k])) { toast('Tap one answer on each line'); return; }
-  const old = live('check').find(c => c.day === today()), rec = { ...(old || {}), kind: 'check', day: today(), ...CK };
-  ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); delete rec.sc; delete rec.quick; put(rec); if ($('v-home').hidden === false) window.scrollTo({ top: 0, behavior: 'smooth' });
+  const checks = live('check'), old = checks.find(c => c.day === today()), u = usualDay(checks, today()), v = { ...u.v, ...CK }, quick = ITEMS.every(([k]) => v[k] === u.v[k]);
+  const rec = { ...(old || {}), kind: 'check', day: today(), ...v }; delete rec.sc; if (quick) rec.quick = true; else delete rec.quick;
+  ckEdit = false; CKX = null; Object.keys(CK).forEach(k => delete CK[k]); put(rec); if ($('v-home').hidden === false) window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (old) toast('Updated'); else toast('Checked in', () => { const c = live('check').find(x => x.day === today()); if (c) put({ ...c, deleted: true }); });
 }
 $('r-card').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('li[data-go]')) e.target.click(); });
 $('r-card').addEventListener('click', e => {
-  if (e.target.closest('#r-usual')) { const u = usualDay(live('check'), today()); put({ kind: 'check', day: today(), ...u.v, quick: true }); toast('Checked in', () => { const c = live('check').find(x => x.day === today() && x.quick); if (c) put({ ...c, deleted: true }); }); Object.keys(CK).forEach(k => delete CK[k]); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (e.target.closest('#r-usual')) return saveCheck();
+  const x = e.target.closest('[data-cx]'); if (x) { CKX = CKX === x.dataset.cx ? null : x.dataset.cx; const k = x.dataset.cx; drawReady(); $('r-card').querySelector(`[data-cx=${k}]`).focus({ preventScroll: true }); return; }
   const b = e.target.closest('[data-ck] button');
-  if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); const em = b.closest('.ck').querySelector('em'); em.className = ''; em.textContent = ITEMS.find(i => i[0] === k)[2][CK[k] - 1];
-    if (!ckEdit) { clearTimeout(drawReady.h); if (ITEMS.every(([k]) => CK[k])) drawReady.h = setTimeout(saveCheck, 600); } return; }   // a moment to change the last tap
+  if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; CKX = null; drawReady(); $('r-card').querySelector(`[data-cx=${k}]`).focus({ preventScroll: true }); return; }
   if (e.target.closest('#r-save')) { saveCheck(); return; }
   if (e.target.closest('#r-climb')) { fixDay(today(), 'climb'); toast('Today is now a climbing day'); return; }
   if (e.target.closest('#r-edit')) { ckEdit = true; drawReady(); }
@@ -1154,8 +1167,8 @@ $('r-card').addEventListener('click', e => {
 /* ================= STRAVA ================= */
 // The refresh token stays on this phone (localStorage), never in the synced log. Imported workouts are 'act' records.
 const SK = 'send.strava', stGet = () => { try { return JSON.parse(localStorage.getItem(SK)); } catch { return null; } };
-const RATE = [[2, 'easy'], [4, 'moderate'], [6, 'hard'], [8, 'very hard']];
-const rateChips = x => `<div class="chips rate" data-rate="${esc(x.id)}">${RATE.map(([v, w]) => `<button type="button" data-v="${v}" aria-pressed="${x.rpe == v}">${w}</button>`).join('')}</div>`;
+// older entries hold any number from 1 to 10: show the nearest word
+const rateChips = x => `<div class="chips rate" data-rate="${esc(x.id)}">${RATE.map(([v, w]) => `<button type="button" data-v="${v}" aria-pressed="${!!x.rpe && nearRate(x.rpe) === v}">${w}</button>`).join('')}</div>`;
 const actLabel = x => x.kind === 'climb' ? x.type : x.kind === 'hangs' ? 'Hangboard: ' + (x.name || 'session') : `${x.sport.replace(/([a-z])([A-Z])/g, '$1 $2')}${x.km ? ' ' + x.km + ' km' : ''}`;
 document.addEventListener('click', e => {
   const rr = e.target.closest('[data-rerate]'); if (rr) { const x = db.items.find(i => i.id === rr.dataset.rerate); if (x) put({ ...x, rpe: null, rpeAuto: false, rpeManual: true }); return; }
@@ -1254,9 +1267,9 @@ const loadOf = x => (+x.min || 0) * (+x.rpe || 0);
 const XI = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg>';
 function li(x, main, sub) { return `<li><div><b>${main}</b><small>${sub}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-rm-id]'); if (!b) return;
-  const x = db.items.find(i => i.id === b.dataset.rmId), joined = x?.kind === 'climb' && x.joined?.length;
+  const page = b.matches('#pj-del, #s-body [data-rm-id]'), x = db.items.find(i => i.id === b.dataset.rmId), joined = x?.kind === 'climb' && x.joined?.length;
   // deleting a joined watch workout keeps the problems you tapped
-  undoable(joined ? 'Watch workout deleted. Your own log is kept.' : 'Deleted', () => { if (joined) splitJoin(x, true); remove(b.dataset.rmId); }); });
+  undoable(joined ? 'Watch workout deleted. Your own log is kept.' : 'Deleted', () => { if (joined) splitJoin(x, true); remove(b.dataset.rmId); }); if (page) { toast.keep = true; location.replace('#climb'); } });   // the Undo stays up on the page you land on
 // a little chalk puff where you tapped a send
 function puff(el) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1270,7 +1283,7 @@ export function render() {
   $('h-date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const sum = (a, b) => all.filter(x => x.day > dayAdd(t, -b) && x.day <= dayAdd(t, -a)).reduce((s, x) => s + loadOf(x), 0);
   const wk = sum(0, 7), prev = sum(7, 14);
-  $('h-load').textContent = `Last 7 days: ${wk} load points (minutes × effort)${prev ? `, ${wk >= prev ? '+' : ''}${round((wk - prev) / prev * 100)}% on the week before` : ''}.`;
+  $('h-load').textContent = !wk && !prev ? '' : !prev ? 'Your first week. Next week Send can compare.' : wk > prev * 1.1 ? `A bigger week than the one before, by ${round((wk - prev) / prev * 100)}%.` : wk < prev * .9 ? `A lighter week than the one before, by ${round((prev - wk) / prev * 100)}%.` : 'About the same as the week before.';
   const foods = live('food').filter(x => x.day === F.day), tot = foods.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.protein, c: a.c + x.carb, f: a.f + x.fat }), { k: 0, p: 0, c: 0, f: 0 });
   const pt = proTarget(), kt = +db.me.kcal || 0;
   const days = []; for (let i = 13; i >= 0; i--) { const d = dayAdd(t, -i); days.push([d, all.filter(x => x.day === d).reduce((a, x) => a + loadOf(x), 0)]); }
@@ -1283,13 +1296,13 @@ export function render() {
   $('l-hang').innerHTML = [...live('hang'), ...live('hangs')].sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => x.kind === 'hangs'
     ? (x.rpe ? li(x, `${esc(fmtD(x.day))} · ${esc(x.name)}`, `${x.sets} × ${x.reps} · ${x.on} s on · ${x.min} min · ${EFFORT[x.rpe]}`) : `<li><div><b>${esc(fmtD(x.day))} · ${esc(x.name)}</b><small>${x.sets} × ${x.reps} · ${x.on} s on · how hard was it?</small>${rateChips(x)}</div></li>`)
     : li(x, `${esc(fmtD(x.day))} · ${round(pct(x))}%`, `${x.edge} mm ${esc(x.grip.toLowerCase())} · ${esc(x.hand.toLowerCase())} · ${x.time} s · ${x.add > 0 ? '+' : ''}${x.add} kg at ${x.bw} kg`)).join('') || '<li class="hint">No tests yet.</li>';
-  $('l-train').innerHTML = trains.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(fmtD(x.day))} · ${esc(x.focus)}`, `${x.min} min · effort ${x.rpe} · ${x.rows.map(r => esc(r[0]) + ' ' + esc(r[1]) + '×' + esc(r[2]) + (r[3] ? ' +' + esc(r[3]) + ' kg' : '')).join(', ')}`)).join('') || '<li class="hint">No sessions yet.</li>';
+  $('l-train').innerHTML = trains.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => li(x, `${esc(longD(x.day))}`, `${esc(focusName(x.focus))} · ${x.min} min · felt ${EFFORT[x.rpe] || '–'}<br>${x.rows.map(r => esc(r[0]) + ' ' + esc(r[1]) + '×' + esc(r[2]) + (r[3] ? ' +' + esc(r[3]) + ' kg' : '')).join(', ')}`)).join('') || '<li class="hint">No sessions yet.</li>';
   const M = [['Protein', tot.p, pt, 'g'], ['kcal', tot.k, kt, ''], ['Carbs', tot.c, 0, 'g'], ['Fat', tot.f, 0, 'g']];
   // a ring only where there is a target to fill; the rest are plain numbers
   $('f-macros').innerHTML = M.map(([n, v, tg, u]) => tg ? `<div class="macro"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27"/><circle class="pr" cx="32" cy="32" r="27" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - Math.min(1, v / tg)}"/></svg><b>${round(v)}${u}</b><span>${n} / ${tg}</span></div>` : `<div class="macro c"><b>${round(v)}${u}</b><span>${n}</span></div>`).join('');
   drawFoodHelp(tot, pt, kt);
   $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => { const can = (x.parts?.length && FOODS.length) || foodOf(x.key);
-    return `<li><div${can ? ` data-edit="${esc(x.id)}" role="button" tabindex="0"` : ''}><b>${esc(x.meal)} · ${esc(x.name)}</b><small>${can ? `<u>${esc(x.amount)}</u>` : esc(x.amount)} · ${round(x.kcal)} kcal · P ${round(x.protein, 1)} · C ${round(x.carb, 1)} · F ${round(x.fat, 1)}</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }).join('') || '<li class="hint">Nothing logged.</li>';
+    return `<li><div${can ? ` data-edit="${esc(x.id)}" role="button" tabindex="0"` : ''}><b>${esc(shortName(x.name))}</b><small>${esc(x.meal)} · ${can ? `<u>${esc(x.amount)}</u>` : esc(x.amount)} · ${round(x.protein)} g protein · ${round(x.kcal)} kcal</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }).join('') || '<li class="hint">Nothing yet. A photo is the quickest way.</li>';
   $('f-dayname').textContent = F.day === t ? 'Today' : F.day === dayAdd(t, -1) ? 'Yesterday' : fmtD(F.day);
   { // protein over the last 7 days; days with nothing logged stay empty, because an unlogged day is not a day without food
     const w = [6, 5, 4, 3, 2, 1, 0].map(i => dayAdd(t, -i)).map(d => { const xs = live('food').filter(x => x.day === d); return [d, xs.length ? round(xs.reduce((a, x) => a + x.protein, 0)) : null]; });
@@ -1302,10 +1315,10 @@ export function render() {
     $('f-learn').innerHTML = facts.map(f => `<li><small>${esc(f)}</small></li>`).join(''); }
   $('l-dish').innerHTML = live('dish').map(x => li(x, esc(x.name), `${x.ing.map(i => esc(i.en.split(',')[0]) + ' ' + i.g + ' g').join(', ')} · ${round(x.kcal)} kcal, P ${round(x.protein, 1)}`)).join('');
   $('l-act-h').hidden = !acts.length;
-  $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.src === 'Apple Health' ? 'Health' : x.name)} · ${x.min} min${x.kcal ? ' · ' + x.kcal + ' kcal' : ''}${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · effort ' + x.rpe + (x.rpeAuto ? ' from heart rate <button class="link" data-rerate="' + esc(x.id) + '">change</button>' : '') : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
+  $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.src === 'Apple Health' ? 'Health' : x.name)} · ${x.min} min${x.kcal ? ' · ' + x.kcal + ' kcal' : ''}${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · felt ' + EFFORT[x.rpe] + (x.rpeAuto ? ', going by your heart rate <button class="link" data-rerate="' + esc(x.id) + '">change</button>' : '') : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
   $('m-names').innerHTML = [...new Set([...openProj().map(p => p.name), ...live('move').map(x => x.what).filter(Boolean)])].map(n => `<option value="${esc(n)}">`).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}${x.ref ? ' · ' + esc(x.who || 'reference') : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
-  drawReady(); drawStrava(); drawData(); sGoal(); showS?.(); showG?.(); showPct(); drawHang(); drawSync();
+  drawReady(); drawStrava(); drawData(); sGoal(); if (document.activeElement !== $('s-name')) $('s-name').value = db.me.name || ''; showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
 
 // Safe start: if the last start never finished (the phone froze or was closed on a white screen), don't try again
@@ -1327,7 +1340,7 @@ if (stuck && !location.hash.includes('force')) {
   const wakeUp = () => {
     if (document.visibilityState !== 'visible') { seen = Date.now(); return; }
     if (Date.now() - seen > 36e5) { F.meal = mealNow(); fMeal(); }
-    if (day !== today()) { day = today(); C.day = O.day = F.day = day; ckEdit = false; part = null; Object.keys(CK).forEach(k => delete CK[k]); cWhen(); oWhen(); fWhen(); render(); }
+    if (day !== today()) { day = today(); C.day = O.day = F.day = day; ckEdit = false; CKX = null; part = null; Object.keys(CK).forEach(k => delete CK[k]); cWhen(); oWhen(); fWhen(); render(); }
     seen = Date.now();
   };
   document.addEventListener('visibilitychange', wakeUp); addEventListener('pageshow', wakeUp); }

@@ -39,9 +39,9 @@ export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [
   if (sinceHard === 0 || sinceHard === 1) score -= 10;
   score = Math.max(0, Math.min(100, Math.round(score)));
   let cb, ct, cp;
-  if (score >= 75 && !(sinceHard === 0 || sinceHard === 1)) { cb = 'ok'; ct = 'Ready to push'; cp = [['Limit bouldering', 'Your hardest problems, 3–5 min rest between real attempts. Stop when moves get sloppy.', 'climb']]; }
-  else if (score >= 55) { cb = 'info'; ct = 'Climb, keep it moderate'; cp = [['Volume or technique', 'Many problems 2–3 grades below your max. Quiet feet, straight arms.', 'climb'], ['Or film a problem', 'Good day for movement work with the video coach.', 'move']]; }
-  else if (score >= 40) { cb = 'info'; ct = 'Easy day'; cp = [['Mobility and antagonists', 'Shoulders, push work and hips. 30–45 min, effort 4–5.', 'train']]; }
+  if (score >= 75 && !(sinceHard === 0 || sinceHard === 1)) { cb = 'ok'; ct = 'Ready to push'; cp = [['Your hardest problems', 'Rest 3–5 min between real tries. Stop when moves get sloppy.', 'climb']]; }
+  else if (score >= 55) { cb = 'info'; ct = 'Climb, keep it moderate'; cp = [['Lots of easier climbs', '2–3 grades below your best. Quiet feet, straight arms.', 'climb'], ['Or film a problem', 'Good day for movement work with the video coach.', 'move']]; }
+  else if (score >= 40) { cb = 'info'; ct = 'Easy day'; cp = [['Stretch and push muscles', 'Shoulders, push-ups and hips. 30–45 min, nothing too hard.', 'train']]; }
   else { cb = 'fix'; ct = 'Rest today'; cp = [['Recover', 'Sleep, eat well and walk. Hard training on a low day rarely pays off.', null]]; }
   const cw = [];
   if (usual != null) cw.push(well < usual - .3 ? 'You feel worse than your usual.' : well > usual + .3 ? 'You feel better than your usual.' : 'You feel about as usual.');
@@ -86,7 +86,7 @@ export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [
   let fb, ft, fp;
   const recentMax = sinceF != null && sinceF <= 1;              // high-intensity finger work in the last ~48 h
   if (fv <= 2) { fb = 'fix'; ft = 'Rest your fingers'; fp = [fv <= 1 ? ['No hangs, no climbing', 'Nothing that loads sore fingers today.', null] : ['No hangs, no hard crimps', 'Open-hand, big-hold climbing at most. Legs, core and mobility are fine.', 'train'], ['See a physio if…', 'Sharp pain, a pop, swelling, or the tendon lifting off the bone when you bend the finger.', null]]; }
-  else if (f >= 75 && !recentMax) { fb = 'ok'; ft = 'Ready for max hangs'; fp = [['Max hangs, fresh', 'Hang before climbing, after a warm-up: 5 hangs of 10 s, 3 min rest. ' + (hangLoad ? loadLine(hangLoad) : 'Do the strength test first and Send will tell you what weight to use.') + ' Stop if a finger feels sharp.', 'hang']]; }
+  else if (f >= 75 && !recentMax) { fb = 'ok'; ft = 'Ready for max hangs'; fp = [['Max hangs, fresh', 'Once you are warm: 5 hangs of 10 s, 3 min rest. ' + (hangLoad ? '' : 'Do the strength test first and Send will tell you what weight to use. ') + 'Stop if a finger feels sharp.', 'hang']]; }
   else if (f >= 50) { fb = 'info'; ft = recentMax ? 'No max hangs today' : 'Light finger day'; fp = [[recentMax ? 'Skip max hangs' : 'Easy hangs, feet on the floor', recentMax ? `You did a ${lab(hardF)} ${ago(sinceF)}. Leave about 48 h between maximal finger sessions.` : '10 minutes, only a light strain in the forearms, 6 h or more away from climbing. Or no board at all. Avoid full crimps.', 'hang']]; }
   else { fb = 'fix'; ft = 'Let them recover'; fp = [['No hangboard today', 'Climb on jugs and slopers only, or rest the fingers fully.', null]]; }
   const fw = [`Fingers feel ${ITEMS[3][2][fv - 1]}${fusual != null ? (fv < fusual - .4 ? ', worse than your usual' : fv > fusual + .4 ? ', better than your usual' : '') : ''}.`];
@@ -96,11 +96,11 @@ export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [
 
   /* ---------- CROSSOVER: the two plans must agree ---------- */
   if (fv <= 1 && cb !== 'fix') cp = [['Train around your fingers', 'Legs, core and hips today. Leave climbing until they stop hurting.', 'train']];
-  else if (f < 50 && score >= 55) cp = [['Climb, spare the fingers', 'Hard moves on big holds, slopers and compression. Skip small crimps and the board.', 'climb']];
-  else if (f < 75 && cb === 'ok') cp = [['Limit bouldering, open-hand', 'Hard problems, but favour open-hand grips over full crimps. Stop when moves get sloppy.', 'climb']];
-  if (score < 55 && fb !== 'fix') { fb = 'info'; fp = [['Skip the hangboard too', 'Your body needs an easier day; max hangs on a low day add load without much benefit.', null]]; }
+  else if (f < 50 && score >= 55) cp = [['Climb, but spare your fingers', 'Hard moves on big holds and slopers. Skip small crimps and the board.', 'climb']];
+  else if (f < 75 && cb === 'ok') cp = [['Hard problems, open hand', 'Try hard, but keep off full crimps. Stop when moves get sloppy.', 'climb']];
+  if (score < 55 && fb !== 'fix') { fb = 'info'; fp = [['Skip the hangboard too', 'Your body needs an easier day; hanging hard on a low day brings little.', null]]; }
   if (cb === 'fix' && ft === 'Let them recover') fp = [['No hangboard today', 'Let your fingers rest with the rest of you.', null]];
-  if (fb === 'ok' && cb === 'ok') cp = [['Hang first, then climb', 'Max hangs while fresh, then limit or volume bouldering. Or split them across two days.', 'hang'], ...cp];
+  if (fb === 'ok' && cb === 'ok') cp = [['Hang first, then climb', 'Max hangs while fresh, then climb. Or split them across two days.', 'hang'], ...cp];
 
   return { climb: { score, band: cb, title: ct, plan: cp, why: cw }, finger: { score: f, band: fb, title: ft, plan: fp, why: fw, fatigue: Math.round(fat), ref: Math.round(L.ref), half: L.half, forecast, readyIn } };
 }

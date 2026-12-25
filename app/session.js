@@ -71,7 +71,7 @@ export function suits(climbs, from = '') {
   return { n: ps.length, flash: ps.filter(p => p.s && p.n === 1 && !p.p).length, sent: ps.filter(p => p.s).length, wall, hold, weak: rank.find(x => x.word === 'weak')?.k || null, strong: rank.findLast(x => x.word === 'strong')?.k || null, enough: rank.length > 1 };
 }
 export function suitsLine(s) {
-  if (!s.n) return 'Use Start a session on Climb and mark the wall each time. After about 12 problems Send shows what suits you.';
+  if (!s.n) return 'Use Start climbing on Climb and mark the wall each time. After about 12 problems Send shows what suits you.';
   if (!s.enough) return `${s.n} problem${s.n > 1 ? 's' : ''} so far. Send needs ${MIN} on at least two kinds of wall before it compares them.`;
   if (s.strong && s.weak) return `${cap(NAME[s.strong])} suit you. ${cap(NAME[s.weak])} are where you have most to gain.`;
   if (s.weak) return `${cap(NAME[s.weak])} are where you have most to gain.`;

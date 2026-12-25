@@ -127,13 +127,15 @@ const PART = { climb: 'climb', hang: 'hang', hangs: 'hang', train: 'train', act:
 export function usedDays(items, today, dayAdd) {
   const from = dayAdd(today, -56), u = { climb: new Set(), hang: new Set(), train: new Set(), food: new Set(), move: new Set() };
   for (const x of items) if (!x.deleted && PART[x.kind] && x.day > from && x.day <= today) u[PART[x.kind]].add(x.day);
-  return Object.fromEntries(Object.entries(u).map(([k, s]) => [k, s.size]));
+  // looking after a sore finger is using Fingers too, but it must not put the hangboard on Home, so it is counted apart
+  const care = new Set(items.filter(x => !x.deleted && x.kind === 'niggle').flatMap(x => (x.log || []).map(l => l.d)).filter(d => d > from && d <= today));
+  return { ...Object.fromEntries(Object.entries(u).map(([k, s]) => [k, s.size])), care: care.size };
 }
 // parts to fold under More: nothing logged for 8 weeks and opened on one day at most, once Send has watched for 4 weeks and 10 days of use.
 // opened = { since: 'YYYY-MM-DD', days: n, v: { food: [days] } }, kept on this phone only. Climb never folds.
 export function unusedParts(used, opened, today) {
   if (!opened?.since || daysBetween(opened.since, today) < 28 || opened.days < 10) return [];
-  return ['hang', 'train', 'food', 'move'].filter(k => !used[k] && (opened.v[k]?.length || 0) < 2);
+  return ['hang', 'train', 'food', 'move'].filter(k => !used[k] && !(k === 'hang' && used.care) && (opened.v[k]?.length || 0) < 2);
 }
 // the second button on Home: what you use most after climbing. It moves only for a clear lead, so it does not jump about.
 export function secondButton(used, now = 'food') {

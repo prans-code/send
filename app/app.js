@@ -1192,7 +1192,7 @@ $('kn-body').onclick = e => { const b = e.target.closest('[data-notme]'); if (!b
 const UK = 'send.use', PARTN = { food: 'Food', hang: 'Fingers', train: 'Train', move: 'Move' }, SECOND = { food: ['Meal photo', 'i-cam'], hang: ['Hangboard', 'i-hold'], train: ['Off-wall', 'i-hold'], move: ['Film a climb', 'i-cam'] };
 const useGet = () => readJSON(localStorage.getItem(UK)) || { since: today(), last: '', days: 0, v: {} };
 function opened(v) {
-  const u = useGet(), t = today(); let ch = false; if (u.last !== t) { u.last = t; u.days++; ch = true; }
+  const u = useGet(), t = today(); let ch = false; if (v === 'hand') v = 'hang'; if (u.last !== t) { u.last = t; u.days++; ch = true; }
   if (PARTN[v] && !u.v[v]?.includes(t)) { u.v[v] = [...(u.v[v] || []), t].filter(d => d > dayAdd(t, -56)); ch = true; }
   if (ch) try { localStorage.setItem(UK, JSON.stringify(u)); } catch { }
   $('more').hidden = true; $('tab-more').setAttribute('aria-expanded', 'false');

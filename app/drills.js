@@ -16,7 +16,7 @@ export const DRILLS = [
 ].map(([id, name, how, trains, tags]) => ({ id, name, how, trains, tags }));
 
 // pick one: what your last filmed climb showed counts most, then the wall or hold you do worst on, then whatever you did longest ago
-export function pickDrill({ weak = null, move = null, done = [], day = '', skip = 0 }) {
+export function pickDrill({ weak = null, move = null, done = [], day = '', skip = 0, dull = [] }) {   // dull: drills you keep skipping, offered last
   const want = [];
   if (move) {
     if (move.straightArms != null && move.straightArms < 60) want.push(['arms', `In your last filmed climb your arms were straight at ${Math.round(move.straightArms)}% of stops.`]);
@@ -25,6 +25,6 @@ export function pickDrill({ weak = null, move = null, done = [], day = '', skip 
   }
   if (weak) want.push([weak, null]);
   const last = id => done.filter(x => x.id === id).map(x => x.d).sort().at(-1) || '', jitter = d => [...(day + d.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) / 997;
-  const list = DRILLS.map(d => { let s = jitter(d) * .8, why = null; want.forEach(([t, w], i) => { if (d.tags.includes(t)) { s += 3 - i * .7; why ??= [t, w]; } }); if (last(d.id)) s -= last(d.id) === day ? 0 : 2.2; return { d, s, why }; }).sort((a, b) => b.s - a.s);
+  const list = DRILLS.map(d => { let s = jitter(d) * .8, why = null; want.forEach(([t, w], i) => { if (d.tags.includes(t)) { s += 3 - i * .7; why ??= [t, w]; } }); if (dull.includes(d.id)) s -= 6; if (last(d.id)) s -= last(d.id) === day ? 0 : 2.2; return { d, s, why }; }).sort((a, b) => b.s - a.s);
   const x = list[skip % list.length]; return { ...x.d, why: x.why };
 }

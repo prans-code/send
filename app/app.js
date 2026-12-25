@@ -69,6 +69,11 @@ function undoable(msg, change, after) {
     saveLocal(); pushSoon(); render(); after?.();
   });
 }
+// what Send has adjusted to you (advice.js), and what you said is not you
+let TUNE = { ...TUNE0, facts: [] };
+const isOff = k => (db.me.notme || []).includes(k);
+const mySuits = () => { const s = suits(live('climb'), dayAdd(today(), -84)); return s.weak && isOff('weak:' + s.weak) ? { ...s, weak: null } : s; };
+const dullDrills = () => isOff('drills') ? [] : Object.keys(db.me.dskip || {}).filter(id => db.me.dskip[id] >= 3);
 function setMe(patch) { Object.assign(db.me, patch); put({ id: 'me', kind: 'me', day: null, ...db.me }); }
 export function afterSync() { const m = db.items.find(x => x.id === 'me'); if (m) { const { id, kind, day, upd, dirty, deleted, ...rest } = m; db.me = rest; } render(); }
 
@@ -98,22 +103,22 @@ const whenOpts = () => { const t = today(); return [[t, 'Today'], [dayAdd(t, -1)
 const minOpts = [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [150, '2 h 30'], [180, '3 h']];
 
 /* ================= routing ================= */
-const VIEWS = ['home', 'climb', 'wall', 'project', 'hand', 'share', 'session', 'hang', 'train', 'food', 'move', 'set', 'plan', 'progress'];
-const TITLES = { home: 'Send', climb: 'Climbing', wall: 'At the wall', project: 'Project', hand: 'Sore finger', share: 'Your picture', session: 'One session', hang: 'Fingers', train: 'Off-wall', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
+const VIEWS = ['knows', 'home', 'climb', 'wall', 'project', 'hand', 'share', 'session', 'hang', 'train', 'food', 'move', 'set', 'plan', 'progress'];
+const TITLES = { knows: 'You and Send', home: 'Send', climb: 'Climbing', wall: 'At the wall', project: 'Project', hand: 'Sore finger', share: 'Your picture', session: 'One session', hang: 'Fingers', train: 'Off-wall', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
 let part = null; // the body part tapped on Home
 function route() {
   const [hv, hid] = location.hash.slice(1).split('/'), v = VIEWS.includes(hv) ? hv : 'home'; route.id = null; try { route.id = hid ? decodeURIComponent(hid) : null; } catch { }
   VIEWS.forEach(x => $('v-' + x).hidden = x !== v);
-  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === (v === 'plan' || v === 'progress' || v === 'share' ? 'home' : v === 'hand' ? 'hang' : v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v)));
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === (v === 'plan' || v === 'progress' || v === 'share' || v === 'knows' ? 'home' : v === 'hand' ? 'hang' : v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v)));
   $('title').textContent = TITLES[v]; window.scrollTo(0, 0);
   $('h-date').hidden = v !== 'home'; document.body.dataset.view = v;
   // lines, scores and the wall draw themselves in when a screen opens (CSS does the work; skipped with reduced motion)
   document.body.classList.remove('enter'); void document.body.offsetWidth; document.body.classList.add('enter');
   clearTimeout(route.t); route.t = setTimeout(() => document.body.classList.remove('enter'), 1600);
-  const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' ? 'progress' : v));
+  const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' || v === 'knows' ? 'progress' : v));
   if ($('toast').classList.contains('act')) $('toast').classList.remove('on', 'act');
   if (part) { part = null; drawYou(); }
-  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
+  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'knows') drawKnows(); opened(v); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -404,11 +409,11 @@ const drillLog = () => live('climb').filter(c => c.drill).map(c => ({ id: c.dril
 const drillWhy = w => !w ? '' : w[1] || `Picked because ${styleName(w[0])} are where you have most to gain.`;
 function drawDrill() {   // in a session on an easier day
   const s = W.s, el = $('wl-drill'); el.hidden = !(s.kind === 'technique' || s.kind === 'volume') || s.nodrill; if (el.hidden) return;
-  const x = pickDrill({ weak: suits(live('climb'), dayAdd(today(), -84)).weak, move: lastMove(), done: drillLog(), day: s.day, skip: s.dk || 0 }), on = sessOf(s.day)?.drill === x.id;
+  const x = pickDrill({ weak: mySuits().weak, move: lastMove(), done: drillLog(), day: s.day, skip: s.dk || 0, dull: dullDrills() }), on = sessOf(s.day)?.drill === x.id;
   el.innerHTML = `<p class="wl-k">Drill for today</p><b class="dn">${esc(x.name)}</b><p>${esc(x.how)}</p>${x.why ? `<p class="hint">${esc(drillWhy(x.why))}</p>` : ''}<div class="chips fit"><button type="button" data-dr="ok" data-id="${x.id}" aria-pressed="${on}">${on ? 'Done' : 'I did it'}</button><button type="button" data-dr="next">Another one</button><button type="button" data-dr="hide">Hide</button></div>`;
 }
 $('wl-drill').onclick = e => { const b = e.target.closest('[data-dr]'); if (!b) return; const s = W.s, k = b.dataset.dr; wallTap();
-  if (k === 'next') s.dk = (s.dk || 0) + 1; else if (k === 'hide') s.nodrill = true; else if (!sessOf(s.day)) { toast('Log a try first, then the drill is saved with your session'); return; } else editSess({ drill: sessOf(s.day).drill === b.dataset.id ? null : b.dataset.id }, s.day);
+  if (k === 'next') { s.dk = (s.dk || 0) + 1; const id = $('wl-drill').querySelector('[data-id]').dataset.id; setMe({ dskip: { ...db.me.dskip, [id]: (db.me.dskip?.[id] || 0) + 1 } }); } else if (k === 'hide') s.nodrill = true; else if (!sessOf(s.day)) { toast('Log a try first, then the drill is saved with your session'); return; } else editSess({ drill: sessOf(s.day).drill === b.dataset.id ? null : b.dataset.id }, s.day);
   wallSet(); drawDrill(); };
 $('m-drills').innerHTML = DRILLS.map(d => `<li><details><summary><b>${esc(d.name)}</b><span class="mut">${esc(d.trains)}</span></summary><p>${esc(d.how)}</p></details></li>`).join('');
 for (const el of document.querySelectorAll('.voice')) el.addEventListener('click', () => { setMe({ voice: !db.me.voice }); if (db.me.voice) say('Voice on'); drawVoice(); });
@@ -436,7 +441,7 @@ function dayMin(len) { const [m, timed] = W.s.had || [0, false]; return timed ? 
 $('c-start').onclick = () => {
   if (!wallGet()) {
     const best = bestNow(), kind = wallKind(), was = sessOf(today());
-    W.s = { had: was ? [+was.min || 0, !!was.probs?.length] : null, day: today(), t0: Date.now(), last: Date.now(), kind, best, phase: 'warm', rest: null, cur: newProb(Math.max(0, (best ?? 1) - (kind === 'hard' ? 1 : 2))) };
+    W.s = { had: was ? [+was.min || 0, !!was.probs?.length] : null, day: today(), t0: Date.now(), last: Date.now(), kind, best, phase: 'warm', rest: null, cur: newProb(Math.max(0, (best ?? 1) - (kind === 'hard' ? 1 : 2 - TUNE.shift))) };
     wallSet();
   }
   C.day = wallGet().day; cWhen(); location.hash = 'wall';
@@ -472,8 +477,6 @@ function drawWall() {
     wallFrame();
   } else drawWallDone();
 }
-// your own usual fading point, worked out once per session
-const wallFade = () => W.fade?.d === W.s.day ? W.fade.v : (W.fade = { d: W.s.day, v: stamina(live('climb').filter(c => c.day < W.s.day && c.day >= dayAdd(W.s.day, -180))).fade }).v;
 function wallFrame() {
   const s = W.s; if (!s) return;
   if (s.phase !== 'climb') return;
@@ -482,7 +485,7 @@ function wallFrame() {
   $('wl-ring').style.strokeDashoffset = r ? 1 - Math.min(1, el / r.sec) : 1; $('wl-ph').closest('.wrest-row').classList.toggle('rested', !!ready);
   $('wl-ph').textContent = !r ? 'Ready when you are' : ready ? 'Rested' : 'Rest';
   if (ready && W.said !== r.at) { W.said = r.at; if (el - r.sec < 3) cue('Ready'); }
-  const a = advice({ cur: s.cur, probs: wallProbs(), best: s.best, finger: R?.finger.score, resting, fade: wallFade(), mins: (Date.now() - s.t0) / 6e4 }), key = JSON.stringify(a);
+  const a = advice({ cur: s.cur, probs: wallProbs(), best: s.best, finger: R?.finger.score, resting, len: TUNE.len, mins: (Date.now() - s.t0) / 6e4 }), key = JSON.stringify(a);
   if (wallFrame.k !== key) { wallFrame.k = key; $('wl-tip').textContent = a?.text || ''; const b = $('wl-act'); b.hidden = !a?.act; b.dataset.act = a?.act || ''; b.textContent = { end: 'Finish session', proj: 'Make it a project', next: 'Climb something else' }[a?.act] || ''; }
 }
 $('wl-warm').onclick = e => { if (!e.target.closest('[data-ww]')) return; W.s.phase = 'climb'; wallTap(); wallSet(); drawWall(); window.scrollTo(0, 0); };
@@ -507,7 +510,7 @@ function wallTry(sent) {
   const put1 = () => {
     s.cur = { ...s.cur, n: s.cur.n + 1, s: +sent, hp: null, t: [...(s.cur.t || []), Math.round(Date.now() / 1000)] }; wallWrite(s.cur, sent);
     if (p) put({ ...p, tries: addTry(p, 1, s.day), ...(sent ? { sent: s.day, ...(p.moves?.length ? { highs: [...(p.highs || []), { d: s.day, m: p.moves.length }] } : {}) } : {}) });
-    s.rest = { at: Date.now(), sec: restFor(s.cur.g, s.best) };
+    s.rest = { at: Date.now(), sec: restFor(s.cur.g, s.best, TUNE.restK) };
     if (sent) s.cur = newProb(s.cur.g, s.cur.w);
   };
   const flash = sent && !s.cur.n && !p, name = p ? p.name : GR[s.cur.g];
@@ -831,7 +834,7 @@ $('d-save').onclick = () => {
 // The photo goes to /api/food (a Vercel function that asks a vision AI). The AI only names dishes and picks
 // dishes or ingredients from the two food tables with gram estimates; every number shown here is calculated from the tables.
 const byCode = c => FOODMAP.get(c);
-const portionFactors = () => learnPortions(live('food').filter(x => x.parts), { today: today(), dayAdd });
+const portionFactors = () => isOff('portions') ? {} : learnPortions(live('food').filter(x => x.parts), { today: today(), dayAdd });
 let scan = null;
 function shrink(file, max = 1024) {
   return new Promise((ok, bad) => {
@@ -891,7 +894,7 @@ $('f-photo').onchange = async e => {
   } catch (er) { $('f-scanst').textContent = er.message; }
   $('f-scanline').hidden = true;
 };
-$('q-photo').onclick = () => { location.hash = 'food'; $('f-photo').click(); };
+$('q-photo').onclick = () => { const k = $('q-photo').dataset.k; location.hash = k; if (k === 'food') $('f-photo').click(); };
 
 /* ================= MOVE ================= */
 $('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
@@ -1001,6 +1004,8 @@ import { WALLS as WALL_KINDS, HOLDS, warmup, restFor, advice, tally, suits, suit
 import { LIMBS, limbName, limbsAt, startAt, nextLimb, heightFor, figure, between, marksSvg, highs, highsSvg } from './beta.js';
 import { FINGERS, LEVELS, spotName, handSvg, openSpots, worstNow, handAdvice, trailSvg, HAND_RESEARCH } from './hand.js';
 import { DRILLS, pickDrill } from './drills.js';
+import { DEFAULTS as TUNE0, tune, history as adviceHistory, report as adviceReport, adviceOf, askFit, usedDays, unusedParts, secondButton } from './advice.js';
+import { knowsHtml } from './knows.js';
 import { PW, PH, wrapData, drawWrap } from './wrap.js';
 import { sessionSvg, stamina, staminaLine, staminaHtml } from './tries.js';
 import { fixScan, learnPortions, portionFacts, RAW_TO_COOKED } from './portions.js';
@@ -1008,21 +1013,23 @@ import { buildFoods, searchFoods as findFoods } from './foodsearch.js';
 const CK = {}; let ckEdit = false, R = null; // R: today's readiness, null until you check in
 // this week's plan, from the log, today's check-in and your settings
 let PLAN = null;
-const planN = () => +db.me.planN || usualCount(new Set(live('climb').map(c => c.day)), today(), dayAdd);
+const autoN = () => { const n = usualCount(new Set(live('climb').map(c => c.day)), today(), dayAdd); return TUNE.cap ? Math.min(n, TUNE.cap) : n; };
+const planN = () => +db.me.planN || autoN();
+const topLoads = (loads, best) => loads.map(l => ({ ...l, top: l.hard && (l.kind !== 'climb' || /Board|Limit/.test(l.type || '') || l.rpe >= 8 || (best != null && l.top >= best)) }));
 function makePlan(check, loads, best) {
   const climbs = live('climb');
-  loads = loads.map(l => ({ ...l, top: l.hard && (l.kind !== 'climb' || /Board|Limit/.test(l.type || '') || l.rpe >= 8 || (best != null && l.top >= best)) }));
-  PLAN = planWeek({ today: today(), dayAdd, climbDays: new Set(climbs.map(c => c.day)), loads, trains: live('train'), R, fingers: !check && worstNow(niggles(), today()) >= 2 ? 2 : check ? +check.fingers || 3 : null, n: planN(), allowed: db.me.planDays || [], fix: db.me.planFix || {}, best });
+  loads = topLoads(loads, best);
+  PLAN = planWeek({ today: today(), dayAdd, climbDays: new Set(climbs.map(c => c.day)), loads, trains: live('train'), R, fingers: !check && worstNow(niggles(), today()) >= 2 ? 2 : check ? +check.fingers || 3 : null, n: planN(), allowed: db.me.planDays || [], fix: db.me.planFix || {}, best, gap: TUNE.gap, ready: TUNE.ready });
   const s = climbs.filter(c => c.day === today()).flatMap(c => c.sends || []);
-  const weak = suits(climbs, dayAdd(today(), -84)).weak;
-  PLAN.ctx = { GR, best, weak: weak && styleName(weak), hangs: [...live('hang'), ...live('hangs')].some(x => x.day > dayAdd(today(), -180)), project: openProj().find(p => best == null || p.grade >= best) || null,
+  const weak = mySuits().weak;
+  PLAN.ctx = { GR, best, shift: TUNE.shift, weak: weak && styleName(weak), hangs: [...live('hang'), ...live('hangs')].some(x => x.day > dayAdd(today(), -180)), project: openProj().find(p => best == null || p.grade >= best) || null,
     session: s.length ? `${s.length} send${s.length > 1 ? 's' : ''}, best ${GR[Math.max(...s)]}.` : 'Session logged.' };
   $('h-week').innerHTML = `<div class="hrow"><h2>Your week</h2><a class="link" href="#plan">Change</a></div><a href="#plan" class="weeklink">${weekSvg(PLAN, today())}</a>`;
   if (!$('v-plan').hidden) drawPlan();
 }
 // your own choice for one day; old ones are dropped
 function fixDay(day, v) { const f = {}; for (const [d, x] of Object.entries(db.me.planFix || {})) if (d >= today() && d !== day) f[d] = x; if (v) f[day] = v; setMe({ planFix: f }); }
-const planCount = chips($('w-n'), () => [[0, `Auto (${usualCount(new Set(live('climb').map(c => c.day)), today(), dayAdd)})`], ...[1, 2, 3, 4, 5, 6].map(n => [n, n])], () => +db.me.planN || 0, v => { setMe({ planN: +v }); });
+const planCount = chips($('w-n'), () => [[0, `Auto (${autoN()})`], ...[1, 2, 3, 4, 5, 6].map(n => [n, n])], () => +db.me.planN || 0, v => { setMe({ planN: +v }); });
 const WD = [[1, 'M'], [2, 'T'], [3, 'W'], [4, 'T'], [5, 'F'], [6, 'S'], [0, 'S']], WDN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 $('w-days').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = +b.dataset.v, a = db.me.planDays || []; setMe({ planDays: a.includes(v) ? a.filter(x => x !== v) : [...a, v] }); };
 $('w-list').onclick = e => { const b = e.target.closest('[data-fix]'); if (b) fixDay(b.dataset.day, b.dataset.fix || null); };
@@ -1054,7 +1061,7 @@ function drawProgress() {
   $('pr-weeks').innerHTML = climbs.length ? weeksSvg(w, n, fmtD) + `<p class="hint">The dotted line is your aim, ${n} a week.</p>` : '<p class="hint">Your climbing days will show here.</p>';
   const T2 = live('hang').filter(x => x.hand === 'Two hands' && x.bw).sort((a, b) => a.day.localeCompare(b.day)), last = T2.at(-1), first = last && T2.find(x => x !== last && ['edge', 'grip', 'time'].every(k => x[k] === last[k]));
   { const st0 = stamina(climbs.filter(c => c.day > dayAdd(t, -180))), sore = openSpots(niggles()).sort((a, b) => b.log.at(-1).v - a.log.at(-1).v)[0], mv = lastMove(), best = maxGrade(climbs, t, dayAdd);
-    $('pr-focus').innerHTML = focusHtml(focusList({ GR, best, sore: sore && { name: esc(spotName(sore, true).toLowerCase()), why: handAdvice(sore, t)[0] + '.' }, suits: suits(climbs, dayAdd(t, -84)), fade: st0.fade, gap: hangGap(live('hang'), best, t), move: mv && mv.day > dayAdd(t, -90) ? mv : null })); }
+    $('pr-focus').innerHTML = focusHtml(focusList({ GR, best, sore: sore && { name: esc(spotName(sore, true).toLowerCase()), why: handAdvice(sore, t)[0] + '.' }, suits: mySuits(), fade: isOff('len') ? null : st0.fade, gap: hangGap(live('hang'), best, t), move: mv && mv.day > dayAdd(t, -90) ? mv : null })); }
   $('pr-timed').hidden = !climbs.some(c => c.probs?.length); $('pr-share').hidden = !climbs.some(c => c.sends?.length);   // nothing to show yet: 'Work on next' says how to start
   { const st = stamina(climbs.filter(c => c.day > dayAdd(t, -180))); $('pr-stam').innerHTML = `<p class="prs">${staminaLine(st)}</p>${staminaHtml(st)}`; }
   $('pr-hang').innerHTML = last ? `<p>${round(pct(last))}% of bodyweight on ${last.edge} mm, ${esc(fmtD(last.day))}.${first ? ` It was ${round(pct(first))}% on ${esc(fmtD(first.day))}.` : ''}</p><button type="button" class="link" data-go="hang">Open Fingers</button>` : '<p class="hint">No strength test yet. Fingers has one, about 10 minutes.</p>';
@@ -1063,11 +1070,14 @@ function drawProgress() {
 // a spot you marked as sore or sharp outranks a rosier answer at the check-in, so every screen gives the same advice
 function withSore(check) { const v = worstNow(niggles(), today()); return check && v >= 2 ? { ...check, fingers: Math.min(+check.fingers || 3, v === 3 ? 1 : 2) } : check; }
 function drawReady() {
-  const t = today(), checks = live('check'), raw = checks.find(c => c.day === t), check = withSore(raw);
+  const t = today(), checks = live('check'), climbs = live('climb'), raw = checks.find(c => c.day === t), check = withSore(raw);
   $('hg-sore').innerHTML = sorePrompt(+check?.fingers || 3) || '<a class="nudge" href="#hand">Sore finger? Mark it on a hand<b>›</b></a>'; drawVoice();
   if (!$('v-hand').hidden) drawHand();
   const fRecs = [...live('hang'), ...live('hangs'), ...live('train')], best = maxGrade(live('climb'), t, dayAdd), loads = [...live('climb'), ...fRecs].map(x => ({ day: x.day, kind: x.kind, type: x.type, rpe: +x.rpe || 0, top: x.hard ?? -1, ...fingerLoad(x, best) })).filter(l => l.fl > 0);
+  TUNE = tune({ checks, climbs, loads: topLoads(loads, best), best, fade: stamina(climbs.filter(c => c.day < t && c.day >= dayAdd(t, -180))).fade, today: t, dayAdd, off: db.me.notme || [] });
+  drawParts();
   if (!check || ckEdit) {
+    LEARNED = learnNow(checks, loads, climbs); drawKnows();
     if (check && !Object.keys(CK).length) ITEMS.forEach(([k]) => CK[k] = raw[k]);
     $('hg-ready').innerHTML = '<div><b>Ready to hang?</b><small>Check in on Home to see your finger score. On a usual day it is one tap.</small></div><span>›</span>';
     R = null; $('r-why').innerHTML = ''; makePlan(null, loads, best); drawYou();
@@ -1077,17 +1087,13 @@ function drawReady() {
       (ckEdit ? '<button class="save" id="r-save">Update today’s plan</button>' : '<p class="hint">Your plan for today appears after the fifth answer.</p>');
     return;
   }
-  const acts = live('act'), climbs = live('climb'), sessions = [...climbs, ...live('train'), ...acts, ...live('hangs')].filter(x => x.rpe);
+  const acts = live('act'), sessions = [...climbs, ...live('train'), ...acts, ...live('hangs')].filter(x => x.rpe);
   const fingerRecs = fRecs;
-  const learned = learn({ checks, loads, climbs, scores: checks.filter(c => c.sc).map(c => ({ day: c.day, climb: c.sc[0] })), today: t, dayAdd });
-  R = readiness({ check, checks, sessions, climbs, fingerRecs, hangLoad: maxHangLoad(live('hang'), bw(), t), learned, today: t, dayAdd }); const r = R.climb, fr = R.finger;
+  const learned = LEARNED = learnNow(checks, loads, climbs);
+  R = readiness({ check, checks, sessions, climbs, fingerRecs, hangLoad: maxHangLoad(live('hang'), bw(), t), learned, gap: TUNE.gap, ready: TUNE.ready, today: t, dayAdd }); const r = R.climb, fr = R.finger;
   // keep the morning's scores with the check-in, so Send can later see how scores relate to your sessions
   if (!raw.sc && check === raw) { raw.sc = [r.score, fr.score]; raw.upd = Date.now(); raw.dirty = true; saveLocal(); pushSoon(); }
-  const conf = w => w >= .6 ? 'fairly sure' : w >= .3 ? 'getting there' : 'early guess';
-  const LEARN = `<div class="learned"><h4>What Send has learned about you</h4>
-    <p class="hint">${learned.n < 14 ? `Learning from your check-ins: ${learned.n} of 14 before it starts adjusting to you. Until then it uses the research defaults.` : `Based on ${learned.n} check-ins. Your own data now counts for ${Math.round(learned.weight * 100)}% and grows as you log.`}</p>
-    ${learned.facts.length ? `<ul class="facts">${learned.facts.map(([a, b, w]) => `<li><b>${esc(a)}</b><small>${esc(b)} · ${conf(w)}</small></li>`).join('')}</ul>` : '<p class="hint">Log climbs and check in daily; patterns show here after about 3 weeks.</p>'}
-    <p class="hint">Finger fatigue now: ${fr.fatigue} points (a big session for you ≈ ${fr.ref}; it halves every ${fr.half} h).</p></div>`;
+  const LEARN = `<p class="hint">Finger fatigue now: ${fr.fatigue} points (a big session for you ≈ ${fr.ref}; it halves every ${fr.half} h).</p><button type="button" class="link" data-go="knows">What Send knows about you</button>`;
   $('hg-ready').innerHTML = `<i class="sc ${fr.band}">${fr.score}</i><div><b>${esc(fr.title)}</b><small>${esc(fr.plan[0]?.[1] || '')}</small></div><span>›</span>`;
   $('hg-ready').className = 'hg-ready ' + fr.band;
   const lab = x => x.kind === 'act' ? actLabel(x) : x.kind === 'climb' ? x.type : x.focus;
@@ -1096,7 +1102,12 @@ function drawReady() {
   r.why.unshift(...recent);
   const unrated = [...acts, ...live('hangs'), ...live('climb').filter(x => x.src === 'Apple Health')].filter(x => !x.rpe && x.day >= dayAdd(t, -3)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 2);
   const ask = unrated.map(x => `<div class="ask"><span>How hard was <b>${esc(actLabel(x))}</b>, ${esc(fmtD(x.day))}, ${x.min} min?</span>${rateChips(x)}</div>`).join('');
-  makePlan(check, loads, best); drawYou();
+  makePlan(check, loads, best); drawYou(); drawKnows();
+  // keep what Send suggested this morning, so it can later see whether the advice was any good
+  if (!raw.adv) { const a = adviceOf(PLAN, R); if (a) { raw.adv = a; raw.upd = Date.now(); raw.dirty = true; saveLocal(); pushSoon(); } }
+  // one optional question about the last session, only when nothing else is being asked
+  const fitOf = !ask && askFit(climbs, t, dayAdd, !!wallGet() && wallGet().phase !== 'done');
+  const fitAsk = fitOf ? `<div class="ask fit-q" data-fit="${esc(fitOf.id)}"><span>Was ${fitOf.day === t ? 'today’s' : 'yesterday’s'} session right for you?</span><button type="button" class="x" data-v="skip" aria-label="Skip">${XI}</button><div class="chips fit">${[[-1, 'Too easy'], [0, 'Right'], [1, 'Too much']].map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div></div>` : '';
   // "Hang first, then climb" is the order of the day, not a third job: say it in the heading and list hangs, then climbing
   // Where the week plan asks for less than today's scores allow (a day off, an easier day, or you have already climbed), the week plan leads
   const fv = +check.fingers || 3, d0 = PLAN.days[0], off = d0.type === 'rest' || d0.type === 'support', easier = r.band === 'ok' && (d0.type === 'volume' || d0.type === 'technique');
@@ -1104,7 +1115,7 @@ function drawReady() {
   const both = !led && r.plan[0]?.[0] === 'Hang first, then climb';
   const steps = led ? [[dt, off ? PLAN.why + ' ' + dx : easier && PLAN.hMax ? dx + ' Your hard days are elsewhere this week.' : dx, dg, d0.focus], ...(d0.type === 'done' && PLAN.next ? [['Next climbing day', new Date(PLAN.next.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' }) + ': ' + dayText(PLAN.next, PLAN.ctx)[0].toLowerCase() + '.', 'plan']] : []), ...(fr.forecast ? [] : fr.plan)] : both ? [...fr.plan, ...r.plan.slice(1)] : [...r.plan, ...fr.plan];
   const plan = steps.map(([a, b, g, tpl]) => [a, b, g === 'climb' && d0.type !== 'done' ? 'start' : g, tpl]).map(([a, b, go, tpl]) => `<li${go ? ` data-go="${go}" role="button" tabindex="0"` : ''}${tpl ? ` data-tpl="${esc(tpl)}"` : ''}><b>${esc(a)}</b><p>${esc(b)}</p>${go ? '<span aria-hidden="true">›</span>' : ''}</li>`).join('');
-  $('r-card').innerHTML = `${ask}<div class="hrow"><h2>${both ? 'Hang first, then climb' : 'Today'}</h2><button class="link" id="r-edit" type="button">Change check-in</button></div><ul class="todo">${plan}</ul>${both ? '<p class="hint">Or split them across two days.</p>' : ''}${led && off && r.score >= 55 && fv > 1 ? '<button type="button" class="link" id="r-climb">Climb today anyway</button>' : ''}${sorePrompt(fv)}${healing(fr, t, dayAdd)}`;
+  $('r-card').innerHTML = `${ask}${fitAsk}<div class="hrow"><h2>${both ? 'Hang first, then climb' : 'Today'}</h2><button class="link" id="r-edit" type="button">Change check-in</button></div><ul class="todo">${plan}</ul>${both ? '<p class="hint">Or split them across two days.</p>' : ''}${led && off && r.score >= 55 && fv > 1 ? '<button type="button" class="link" id="r-climb">Climb today anyway</button>' : ''}${sorePrompt(fv)}${healing(fr, t, dayAdd)}`;
   $('r-why').innerHTML = `<details class="more why"><summary>How Send worked this out</summary><p><b>Climb ${r.score} of 100.</b> ${esc(r.why.join(' ') || 'From your check-in.')}</p><p><b>Fingers ${fr.score} of 100.</b> ${esc(fr.why.join(' '))}</p>${LEARN}${R_RESEARCH}</details>`;
 }
 // the climber, the sentence under it, and what a tapped body part says (drawing code in home.js)
@@ -1126,7 +1137,7 @@ function drawYou() {
   if (R) nums.innerHTML = readouts({ R, protein, target: proTarget(), today: t, dayAdd }).map(([p, l, n, w, k]) => `<button type="button" data-part="${p}" aria-pressed="${part === p}" class="${k}"><span>${l}</span><b>${esc(n)}</b><small>${esc(w)}</small></button>`).join('');
   document.body.classList.toggle('asking', !R);   // before the check-in, the check-in is the one main button
   // on a day off the wall, food comes first
-  const off = st === 'rest' || st === 'easy' || st === 'off' || ctx.dayOff, [climb, meal] = $('h-quick').children; climb.classList.toggle('pri', !!R && !off); meal.classList.toggle('pri', off);
+  const off = st === 'rest' || st === 'easy' || st === 'off' || ctx.dayOff, [climb, meal] = $('h-quick').children; climb.classList.toggle('pri', !!R && !off); meal.classList.toggle('pri', off && meal.dataset.k === 'food');
 }
 { const pick = e => { const g = e.target.closest('[data-part]'); if (!g) return; e.preventDefault(); const p = g.dataset.part, num = g.closest('#h-nums'); part = part === p ? null : p; drawYou(); if (num) $('h-nums').querySelector(`[data-part=${p}]`)?.focus({ preventScroll: true }); };
   $('h-you').addEventListener('click', pick); $('h-nums').addEventListener('click', pick); $('h-you').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pick(e); }); }
@@ -1138,10 +1149,11 @@ function usualDay(checks, t) {
 function saveCheck() {
   if (ITEMS.some(([k]) => !CK[k])) { toast('Tap one answer on each line'); return; }
   const old = live('check').find(c => c.day === today()), rec = { ...(old || {}), kind: 'check', day: today(), ...CK };
-  ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); delete rec.sc; delete rec.quick; put(rec); if ($('v-home').hidden === false) window.scrollTo({ top: 0, behavior: 'smooth' });
+  ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); delete rec.sc; delete rec.quick; if (!sessOf(today())) delete rec.adv; put(rec); if ($('v-home').hidden === false) window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 $('r-card').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('li[data-go]')) e.target.click(); });
 $('r-card').addEventListener('click', e => {
+  const fq = e.target.closest('[data-fit] button'); if (fq) { const x = db.items.find(i => i.id === fq.closest('[data-fit]').dataset.fit), v = fq.dataset.v; if (x) undoable(v === 'skip' ? 'Skipped' : 'Thanks, Send will use that', () => put({ ...x, fit: v === 'skip' ? null : +v })); return; }
   if (e.target.closest('#r-usual')) { const u = usualDay(live('check'), today()); put({ kind: 'check', day: today(), ...u.v, quick: true }); toast('Checked in', () => { const c = live('check').find(x => x.day === today() && x.quick); if (c) put({ ...c, deleted: true }); }); Object.keys(CK).forEach(k => delete CK[k]); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const b = e.target.closest('[data-ck] button');
   if (b) { const k = b.parentElement.dataset.ck; CK[k] = +b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); const em = b.closest('.ck').querySelector('em'); em.className = ''; em.textContent = ITEMS.find(i => i[0] === k)[2][CK[k] - 1];
@@ -1150,6 +1162,56 @@ $('r-card').addEventListener('click', e => {
   if (e.target.closest('#r-climb')) { fixDay(today(), 'climb'); toast('Today is now a climbing day'); return; }
   if (e.target.closest('#r-edit')) { ckEdit = true; drawReady(); }
 });
+
+/* ================= WHAT SEND KNOWS ABOUT YOU (advice.js works it out, knows.js draws it) ================= */
+let LEARNED = null;
+const learnNow = (checks, loads, climbs) => learn({ checks, loads, climbs, scores: checks.filter(c => c.sc).map(c => ({ day: c.day, climb: c.sc[0] })), today: today(), dayAdd, off: isOff('half') });
+function drawKnows() {
+  if ($('v-knows').hidden || !LEARNED) return;
+  const t = today(), climbs = live('climb'), checks = live('check'), best = maxGrade(climbs, t, dayAdd), recs = [...climbs, ...live('hang'), ...live('hangs'), ...live('train')];
+  const loads = topLoads(recs.map(x => ({ day: x.day, kind: x.kind, type: x.type, rpe: +x.rpe || 0, top: x.hard ?? -1, ...fingerLoad(x, best) })).filter(l => l.fl > 0), best);
+  const changed = [...TUNE.facts], seen = [], half = LEARNED.facts.filter(f => f[3] === 'half'), st = suits(climbs, dayAdd(t, -84));
+  if (half.length) changed.push({ key: 'half', text: `Your fingers recover ${half[0][1] === 'like the default' ? 'at about the speed Send expected' : half[0][1].split(' ')[0] + ' than Send expected'}`, change: `Your finger score now uses your own speed${half[1] ? '. ' + half[1][0] : ''}`, from: `${LEARNED.n} check-ins`, w: half[0][2], off: isOff('half') });
+  if (st.weak) changed.push({ key: 'weak:' + st.weak, text: `${styleName(st.weak)[0].toUpperCase() + styleName(st.weak).slice(1)} are where you have most to gain`, change: 'Easier days and drills lean towards them', from: `${(st.wall[st.weak] || st.hold[st.weak]).n} problems`, w: (st.wall[st.weak] || st.hold[st.weak]).n / 30, off: isOff('weak:' + st.weak) });
+  if (st.strong) seen.push({ text: `${styleName(st.strong)[0].toUpperCase() + styleName(st.strong).slice(1)} suit you`, from: `${(st.wall[st.strong] || st.hold[st.strong]).n} problems` });
+  const raw = learnPortions(live('food').filter(x => x.parts), { today: t, dayAdd }), pf = portionFacts(raw, c => (byCode(c)?.en || c).split(',')[0]);
+  if (pf.length) changed.push({ key: 'portions', text: 'Your portions differ from the photo guesses', change: pf.slice(0, 3).join('. '), from: `${live('food').filter(x => x.parts && x.edited).length} meals you corrected`, w: .5, off: isOff('portions') });
+  const dull = Object.keys(db.me.dskip || {}).filter(id => db.me.dskip[id] >= 3 && !drillLog().some(d => d.id === id)).map(id => DRILLS.find(d => d.id === id)?.name).filter(Boolean);
+  if (dull.length) changed.push({ key: 'drills', text: `You keep skipping ${dull.length === 1 ? 'one drill' : dull.length + ' drills'}`, change: `${dull.join(', ')} now ${dull.length === 1 ? 'comes' : 'come'} up last`, from: 'your taps', w: .6, off: isOff('drills') });
+  const P = partsNow(true);
+  if (P.fold.length) changed.push({ key: 'tabs', text: `You don’t use ${P.fold.map(k => PARTN[k]).join(' or ')}`, change: `${P.fold.length === 1 ? 'It is' : 'They are'} under More now`, from: 'the last 8 weeks', w: 1, off: isOff('tabs') });
+  if (P.second !== 'food') changed.push({ key: 'second', text: `After climbing, you use ${PARTN[P.second]} most`, change: 'It has the second button on Home', from: 'the last 8 weeks', w: 1, off: isOff('second') });
+  for (const [a, b, w, k] of LEARNED.facts) if (!k && !/^No clear link|finger-load/.test(a)) seen.push({ text: a, from: b, w });
+  const h = adviceHistory({ checks, climbs, loads, today: t, dayAdd }), timed = climbs.filter(c => (c.probs || []).some(p => p.t?.length)).length, fits = climbs.filter(c => c.fit != null).length;
+  const todo = [['How fast your fingers recover: morning check-ins', LEARNED.n, 14], ['How much is right for you: sessions you rated', fits, 11], ['How long to rest and climb: guided sessions', timed, 6], ['Which walls suit you: problems with the wall marked', climbs.filter(c => c.day >= dayAdd(t, -84)).flatMap(c => c.probs || []).filter(p => p.w && p.n).length, 24], ['Whether the advice works: days with a check-in', h.length, 7]].map(([text, have, need]) => ({ text, have, need })).filter(x => x.have < x.need);
+  $('kn-body').innerHTML = knowsHtml({ changed, seen, todo, report: adviceReport(h) });
+}
+$('kn-body').onclick = e => { const b = e.target.closest('[data-notme]'); if (!b) return; const k = b.dataset.notme, a = db.me.notme || [], no = a.includes(k); setMe({ notme: no ? a.filter(x => x !== k) : [...a, k] }); toast(no ? 'Send uses it again' : 'Send will leave that alone'); };
+
+// Parts you use come first, parts you never use fold under More. Which screens you open is counted on this phone only.
+const UK = 'send.use', PARTN = { food: 'Food', hang: 'Fingers', train: 'Train', move: 'Move' }, SECOND = { food: ['Meal photo', 'i-cam'], hang: ['Hangboard', 'i-hold'], train: ['Off-wall', 'i-hold'], move: ['Film a climb', 'i-cam'] };
+const useGet = () => readJSON(localStorage.getItem(UK)) || { since: today(), last: '', days: 0, v: {} };
+function opened(v) {
+  const u = useGet(), t = today(); let ch = false; if (u.last !== t) { u.last = t; u.days++; ch = true; }
+  if (PARTN[v] && !u.v[v]?.includes(t)) { u.v[v] = [...(u.v[v] || []), t].filter(d => d > dayAdd(t, -56)); ch = true; }
+  if (ch) try { localStorage.setItem(UK, JSON.stringify(u)); } catch { }
+  $('more').hidden = true; $('tab-more').setAttribute('aria-expanded', 'false');
+}
+// raw = what Send would do if you had not said no
+function partsNow(raw = false) {
+  const u = useGet(), t = today(), used = usedDays(db.items, t, dayAdd), fold = unusedParts(used, { ...u, v: Object.fromEntries(Object.entries(u.v).map(([k, d]) => [k, d.filter(x => x > dayAdd(t, -56))])) }, t);
+  return { fold: fold.length < 2 || (!raw && isOff('tabs')) ? [] : fold, second: !raw && isOff('second') ? 'food' : secondButton(used, 'food') };   // folding a single tab would save no room
+}
+function drawParts() {
+  const { fold, second } = partsNow(), cur = document.querySelector('#tabs a[aria-current]')?.dataset.v, b = $('q-photo');
+  document.querySelectorAll('#tabs a').forEach(a => { a.hidden = fold.includes(a.dataset.v); });
+  $('tab-more').hidden = !fold.length; $('tab-more').toggleAttribute('aria-current', fold.includes(cur));
+  $('more').innerHTML = fold.map(k => `<a href="#${k}">${PARTN[k]}</a>`).join('') + '<button type="button" class="link" id="more-all">Always show all tabs</button>';
+  b.dataset.k = second; b.querySelector('use').setAttribute('href', '#' + SECOND[second][1]); b.lastChild.textContent = SECOND[second][0];
+}
+$('tab-more').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('tab-more').setAttribute('aria-expanded', String(!m.hidden)); };
+$('more').onclick = e => { if (e.target.closest('#more-all')) { setMe({ notme: [...new Set([...(db.me.notme || []), 'tabs'])] }); $('more').hidden = true; } };
+document.addEventListener('click', e => { if (!e.target.closest('#more,#tab-more')) { $('more').hidden = true; $('tab-more').setAttribute('aria-expanded', 'false'); } });
 
 /* ================= STRAVA ================= */
 // The refresh token stays on this phone (localStorage), never in the synced log. Imported workouts are 'act' records.

@@ -630,7 +630,7 @@ function analyse(all) {
   const camStats = { camPct, cuts, viaPrev, cutRate: Math.round(cutRate * 10) / 10, szDrift: Math.round(szDrift * 100) / 100 };
   // only give up on positions when the line-up itself is unreliable (this app's own cut-offs)
   // (szDrift is kept for the record only: the body's size in the picture also changes with pose, e.g. hanging flat under a roof, then upright at the lip)
-  if (cuts > 4 && cutRate > 1.5) return { fail: true, kind: 'camera', stats: camStats,
+  if ((cuts > 4 && cutRate > 1.5) || (cuts > 1 && cutRate > 2.5)) return { fail: true, kind: 'camera', stats: camStats,
     why: [`The picture could not be lined up from one frame to the next ${cuts} times (${cutRate.toFixed(1)} per 10 s): the video cuts between shots, or the camera moved too fast and blurred.`,
       'Send follows a moving or zooming camera by lining up the background, but here the line-up was not reliable, so the path, stops and balance would be guesses. Your arm and leg angles below are still fine.'],
     tip: 'Film the whole climb in one shot. Following the climber is fine; quick whip-pans and cuts are not.' };

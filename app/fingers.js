@@ -58,7 +58,8 @@ function fit(xs, ys) {
 // Learns, from your own check-ins and log: how fast your fingers recover, how much load bothers them,
 // what a big session is for you, your usual week, and whether higher scores go with better sending.
 // Personal values are blended with the defaults: weight n/(n+21), so they take over slowly as data grows.
-export function learn({ checks, loads, climbs, scores, today, dayAdd }) {
+// off: you said the recovery link is not you, so the defaults stay
+export function learn({ checks, loads, climbs, scores, today, dayAdd, off = false }) {
   const L = { n: 0, half: DEFAULT_HALF, sens: 1, ref: DEFAULT_REF, facts: [], weight: 0 };
   const big = loads.filter(l => l.fl > 0 && l.day > dayAdd(today, -42)).map(l => l.fl);
   if (big.length >= 6) L.ref = Math.max(200, quant(big, .75));
@@ -79,8 +80,9 @@ export function learn({ checks, loads, climbs, scores, today, dayAdd }) {
       L.half = Math.round(DEFAULT_HALF * (1 - w) + best.h * w);
       // default: a full big session the evening before costs about 0.9 of a feel step (30 score points / 20 per step x 0.5 left, about 0.75)
       L.sens = Math.max(.5, Math.min(1.8, (1 - w) + w * (best.slope / .75)));
-      L.facts.push([`Your fingers recover with a half-life of about ${L.half} h`, best.h < DEFAULT_HALF ? 'faster than the default' : best.h > DEFAULT_HALF ? 'slower than the default' : 'like the default', w]);
-      if (Math.abs(L.sens - 1) > .15) L.facts.push([L.sens > 1 ? 'Load bothers your fingers more than average' : 'Your fingers tolerate load better than average', `finger penalty × ${L.sens.toFixed(1)}`, w]);
+      L.facts.push([`Your fingers recover with a half-life of about ${L.half} h`, best.h < DEFAULT_HALF ? 'faster than the default' : best.h > DEFAULT_HALF ? 'slower than the default' : 'like the default', w, 'half']);
+      if (Math.abs(L.sens - 1) > .15) L.facts.push([L.sens > 1 ? 'Load bothers your fingers more than average' : 'Your fingers tolerate load better than average', `finger penalty × ${L.sens.toFixed(1)}`, w, 'half']);
+      if (off) { L.half = DEFAULT_HALF; L.sens = 1; }
     } else L.facts.push(['No clear link yet between your load and how your fingers feel', 'using the research defaults', w]);
   }
   // your usual climbing days

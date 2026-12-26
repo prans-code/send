@@ -369,10 +369,10 @@ ol.tips{margin:4px 0 0;padding-left:20px;font-size:14px} ol.tips li{margin:6px 0
 #toast.on{opacity:1;transform:translateX(-50%)}
 
 /* tab bar */
-nav#tabs{border-top:1px solid var(--line);position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(6,1fr);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-nav#tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:var(--tab);font-size:11px;font-weight:500;color:var(--mut);text-decoration:none}
+nav#tabs{border-top:1px solid var(--line);position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+nav#tabs a,nav#tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:var(--tab);font-size:11px;font-weight:500;color:var(--mut);text-decoration:none}
 nav#tabs svg{width:24px;height:24px;stroke-width:1.5}
-nav#tabs a[aria-current]{color:var(--ink);font-weight:650}
+nav#tabs a[aria-current],nav#tabs button[aria-current]{color:var(--ink);font-weight:650}
 nav#tabs a[aria-current] svg{color:var(--ac);stroke-width:1.9}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
@@ -384,6 +384,8 @@ body.enter .macro .pr{animation:ringin 1.1s cubic-bezier(.2,.8,.3,1) both}
 @keyframes puff{0%{transform:rotate(var(--a)) translateX(0) scale(.5);opacity:.6}100%{transform:rotate(var(--a)) translateX(var(--d)) scale(2);opacity:0}}
 
 /* Move coaching card: fix this first, skills rated in words (markup from coach.js) */
+.mv-pick{margin:0 0 14px}.mv-pick>div{display:flex;gap:10px;margin-top:8px}.mv-pick img{display:block;width:72px;height:72px;object-fit:cover;border-radius:14px}
+.mv-pick img.on{outline:3px solid var(--ac);outline-offset:2px}.mv-pick button{padding:0;min-height:0;border:0;background:none;border-radius:14px;opacity:.75}
 .mv-first{position:relative;margin:14px 0 6px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--fix) 13%,var(--bg))}
 .mv-first.good{background:color-mix(in srgb,var(--ok) 14%,var(--bg))}
 .mv-k{display:block;font:400 15px var(--serif);color:var(--fix)}
@@ -603,3 +605,22 @@ body:has(#cheer:not([hidden])) #toast{z-index:61}
 .tbtns:has(#tm-stop[hidden]){grid-template-columns:1fr}
 @keyframes chin{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){#cheer{animation:none}}
+
+/* tabs you never use, under More */
+nav#tabs button{border:0;background:none;border-radius:0;padding:0;min-height:0;font-family:inherit}nav#tabs [hidden]{display:none}
+#more{position:fixed;right:10px;bottom:calc(var(--tab) + env(safe-area-inset-bottom) + 10px);z-index:11;min-width:200px;padding:6px 18px 10px;border:1px solid var(--line);border-radius:16px;background:var(--bg);box-shadow:0 8px 28px rgb(0 0 0/.18)}#more[hidden]{display:none}
+#more a{display:flex;align-items:center;min-height:48px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font:400 18px var(--serif)}
+
+/* what Send knows about you */
+.rowlink.sec{margin-top:0}
+.kn{list-style:none;margin:10px 0 0;padding:0}
+.kn li{padding:14px 0;border-top:1px solid var(--line)}
+.kn b{display:block;font:400 19px/1.3 var(--serif)}
+.kn p{margin:4px 0 0;font-size:15px}
+.kn li>div:not(.kbar){display:flex;align-items:center;justify-content:space-between;gap:12px}
+.kn small{font-size:13px;color:var(--mut)}
+.kn .link{flex:none;font-size:14px}
+.kn .off b{color:var(--mut)}
+.kbar{height:4px;margin:10px 0 6px;border-radius:2px;background:var(--line);overflow:hidden}.kbar i{display:block;height:100%;background:var(--sage)}
+.todo-k b{font:400 15.5px/1.35 var(--sans)}
+.fit-q{position:relative}.fit-q span{display:block;padding-right:36px}.fit-q .x{position:absolute;right:6px;top:4px}

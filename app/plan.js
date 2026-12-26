@@ -108,18 +108,20 @@ export function planWeek({ today, dayAdd, climbDays, loads, trains = [], R = nul
   return { days: out, n, did, hMax, why, sore, next: out.find((d, i) => i && ['hard', 'volume', 'technique', 'gentle'].includes(d.type)) || null };
 }
 
-const TITLE = { hard: 'Hard day', volume: 'Volume', technique: 'Technique', gentle: 'Big holds only', support: 'Off-wall', rest: 'Rest', done: 'Climbed' };
-const SHORT = { hard: 'Hard', volume: 'Volume', technique: 'Skills', gentle: 'Gentle', support: 'Off-wall', rest: 'Rest', done: 'Done' };
+// stored names stay as they are; this is what the screen says
+export const focusName = f => ({ 'Push / antagonist': 'Push muscles', 'Legs & mobility': 'Legs and stretching' })[f] || f;
+const TITLE = { hard: 'Hard day', volume: 'Lots of easier climbs', technique: 'Technique', gentle: 'Big holds only', support: 'Training off the wall', rest: 'Rest', done: 'Climbed' };
+const SHORT = { hard: 'Hard', volume: 'Easier', technique: 'Skills', gentle: 'Gentle', support: 'Train', rest: 'Rest', done: 'Done' };
 
 // [title, what to do, screen] for one planned day. hangs = you use a hangboard; load = weight line for max hangs
 export function dayText(d, { GR, best, hangs, project, session, weak, shift = 0 }) {
   const g = (a, b) => { a = Math.max(0, a); b = Math.max(0, b); return a === b ? GR[a] : `${GR[a]}–${GR[b]}`; };
   switch (d.type) {
     case 'hard': return [hangs ? 'Max hangs, then hard climbing' : 'Hard climbing', (project ? `Give ${project.name} (${GR[project.grade]}) your best tries` : best != null ? `Try ${g(best, Math.min(GR.length - 1, best + 1))}` : 'Your hardest problems') + ', with 3–5 min rest between them. Stop when moves get sloppy.', hangs ? 'hang' : 'climb'];
-    case 'volume': return ['Volume', (best != null ? `Lots of ${g(best - 3 + shift, best - 2 + shift)}` : 'Lots of easy problems') + `, each one done well${weak ? `, mostly on ${weak}, where you have most to gain` : ''}. Finish with something left.`, 'climb'];
+    case 'volume': return ['Lots of easier climbs', (best != null ? `Lots of ${g(best - 3 + shift, best - 2 + shift)}` : 'Lots of easy problems') + `, each one done well${weak ? `, mostly on ${weak}, where you have most to gain` : ''}. Finish with something left.`, 'climb'];
     case 'technique': return ['Technique', (best != null ? `${g(best - 3 + shift, best - 2 + shift)}, slowly: ` : 'Easy problems, slowly: ') + 'quiet feet and straight arms. Film one and look at it in Move.', 'move'];
     case 'gentle': return ['Big holds only', 'If your fingers feel fine that day: jugs and slopers, open hand, no hard moves. Skip it if they are still sore.', 'climb'];
-    case 'support': return [d.focus, '30–45 min off the wall, effort 4–5. Your fingers get the day off.', 'train'];
+    case 'support': return [focusName(d.focus), '30–45 min off the wall, nothing too hard. Your fingers get the day off.', 'train'];
     case 'done': return ['Climbed', session || '', 'climb'];
   }
   return ['Rest', 'Sleep, eat, walk. Recovery is part of the plan.', null];

@@ -23,7 +23,7 @@ export function stamina(climbs) {
   return { sessions: ss.length, bins: good, fade, enough: ss.length >= MIN_SESSIONS && good.length > 1 };
 }
 export function staminaLine(s) {
-  if (!s.sessions) return 'Use Start a session on Climb. After a few sessions Send shows how long you stay good.';
+  if (!s.sessions) return 'Use Start climbing on Climb. After a few sessions Send shows how long you stay good.';
   if (!s.enough) return `${s.sessions} timed session${s.sessions > 1 ? 's' : ''} so far. Send needs about ${MIN_SESSIONS + 2} before it says how long you stay good.`;
   if (s.fade) return `You send less from about ${dur(s.fade)} in. Put your hardest tries before that.`;
   return `No clear drop so far, up to ${dur(s.bins.at(-1).from + BIN)} in.`;

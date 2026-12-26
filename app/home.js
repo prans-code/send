@@ -79,17 +79,17 @@ export function wallSvg(state, climbs, { GR, goal, today }) {
 }
 
 // the sentence under the wall
-export function headline(state, { climbs, R, fingers, GR, today, sends = [], project, easy, dayOff, next: nextDay }) {
+export function headline(state, { name, hour = 12, climbs, R, fingers, GR, today, sends = [], project, easy, dayOff, next: nextDay }) {
   const b = bests(climbs), top = b.at(-1), next = top && top.g < GR.length - 1 ? GR[top.g + 1] : null;
   if (R && fingers <= 1) return 'Your fingers hurt. Give them a real rest.';
   if (b.length > 1 && top.day === today) return `You sent ${GR[top.g]}. That’s your new high point.`;
   if (sends.length) return `${sends.length} send${sends.length > 1 ? 's' : ''} today, best ${GR[Math.max(...sends)]}.`;
   if (state === 'off') return nextDay ? `A day off today. Next climb: ${nextDay}.` : 'A day off today.';
-  if (state === 'wait') return top ? 'How are you today?' : 'Log your first climb and your route starts here.';
+  if (state === 'wait') return (hour < 4 ? 'Hello' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + (name ? ', ' + name : '') + (top ? '. How are you?' : '. Log your first climb and your route starts here.');
   if (state === 'rest') return top ? `Rest day. ${GR[top.g]} is still yours.` : 'Rest day. The wall will wait.';
-  if (state === 'tired' && dayOff) return 'Your fingers are still rebuilding. Stay off the wall today.';
-  if (state === 'tired') return fingers === 2 ? 'Your fingers are achy. Keep off the small holds.' : 'Your fingers are still rebuilding. Big holds only today.';
-  if (state === 'easy') return 'Easy day. Save the hard climbing.';
+  if (state === 'tired' && dayOff) return 'Your fingers are still mending. Give them today off.';
+  if (state === 'tired') return fingers === 2 ? 'Your fingers are achy. Keep off the small holds.' : 'Your fingers are still mending. Big holds only today.';
+  if (state === 'easy') return 'An easy day today. Keep the hard climbing for later.';
   if (state === 'steady') return 'Climb today, but leave some in the tank.';
   if (R.finger.score < 75) return 'Your body’s ready, your fingers nearly. Try hard with an open hand.';
   if (easy) return 'You’re fresh. Climb lots, not hard, today.';
@@ -112,14 +112,13 @@ export function healing(fr, today, dayAdd) {
    <p class="hint">An estimate from your log, if you don’t load them again before then.</p></div>`;
 }
 
-// the three numbers under the sentence: [part, label, number, word, tone]. They open the same notes as tapping the climber.
+// the three readings under the sentence: [part, label, word, 0 to 100 for the line under it, tone]. They open the same notes as tapping the climber.
 export function readouts({ R, protein, target, today, dayAdd }) {
   const r = R.finger.readyIn, hurt = R.finger.forecast == null;
-  const when = r === 0 ? 'ready' : hurt ? 'rest them' : r == null ? 'a few more days' : r === 1 ? 'ready tomorrow' : 'ready ' + new Date(dayAdd(today, r) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' });
-  const c = R.climb;
-  return [['body', 'Body', c.score, c.band === 'ok' ? 'ready' : c.score >= 55 ? 'go steady' : c.band === 'info' ? 'take it easy' : 'rest', c.band],
-    ['hands', 'Fingers', R.finger.score, when, r === 0 ? 'ok' : R.finger.band],
-    ['belly', 'Protein', protein + ' g', target ? (protein >= target ? 'target met' : 'of ' + target + ' g') : 'no target yet', target && protein >= target ? 'ok' : '']];
+  const day = r > 1 && new Date(dayAdd(today, r) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' }), c = R.climb;
+  return [['body', 'Body', c.band === 'ok' ? 'Ready' : c.score >= 55 ? 'Steady' : c.band === 'info' ? 'Easy day' : 'Rest', c.score, c.band],
+    r === 0 ? ['hands', 'Fingers', 'Ready', R.finger.score, 'ok'] : hurt ? ['hands', 'Fingers', 'Rest them', R.finger.score, R.finger.band] : ['hands', 'Fingers ready', r == null ? 'In a few days' : r === 1 ? 'Tomorrow' : day, R.finger.score, R.finger.band],
+    ['belly', 'Protein', protein + ' g', target ? protein / target * 100 : null, target && protein >= target ? 'ok' : '']];
 }
 
 // what each tapped body part says: [text, button, screen]

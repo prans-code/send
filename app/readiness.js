@@ -19,8 +19,10 @@ const BODY = ['sleep', 'energy', 'sore', 'mood'];
 
 // checks: daily check-ins; sessions: rated climb/train/act/hangboard records (for whole-body load);
 // climbs: all climbs (rated or not); fingerRecs: hang tests, hangboard sessions, pulling sessions; learned: from learn();
+// gap, ready: your own days between hard finger days and score for a hard day, from advice.js (never below 2 and 75)
 // hangLoad: the weight for max hangs, from maxHangLoad() (null without a recent test)
-export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [], hangLoad, learned, today, dayAdd }) {
+export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [], hangLoad, learned, gap = 2, ready = 75, today, dayAdd }) {
+  gap = Math.max(2, gap); ready = Math.max(75, ready);
   if (!check) return null;
   const v = k => +check[k] || 3;
 
@@ -79,15 +81,15 @@ export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [
       const s = [0, 10, 35, 65, 85, 100][lv] + (fusual != null ? (lv - fusual) * 10 : 0) - Math.min(50, 30 * rel * Math.pow(.5, d * 24 / L.half) * L.sens) - (days >= 4 ? 10 : 0);
       return Math.max(0, Math.min(100, Math.round(s)));
     });
-    const i = forecast.findIndex((s, d) => s >= 75 && (sinceF == null || sinceF + d >= 2)); readyIn = i < 0 ? null : i;
+    const i = forecast.findIndex((s, d) => s >= ready && (sinceF == null || sinceF + d >= gap)); readyIn = i < 0 ? null : i;
   }
   const lab = l => l.x.kind === 'climb' ? l.x.type.toLowerCase() + ' session' : l.x.kind === 'hangs' ? 'hangboard session' : l.x.kind === 'hang' ? 'max-hang test' : 'pulling session';
   const ago = d => d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
   let fb, ft, fp;
-  const recentMax = sinceF != null && sinceF <= 1;              // high-intensity finger work in the last ~48 h
+  const recentMax = sinceF != null && sinceF < gap;              // high-intensity finger work in the last ~48 h (or your own longer gap)
   if (fv <= 2) { fb = 'fix'; ft = 'Rest your fingers'; fp = [fv <= 1 ? ['No hangs, no climbing', 'Nothing that loads sore fingers today.', null] : ['No hangs, no hard crimps', 'Open-hand, big-hold climbing at most. Legs, core and mobility are fine.', 'train'], ['See a physio if…', 'Sharp pain, a pop, swelling, or the tendon lifting off the bone when you bend the finger.', null]]; }
-  else if (f >= 75 && !recentMax) { fb = 'ok'; ft = 'Ready for max hangs'; fp = [['Max hangs, fresh', 'Hang before climbing, after a warm-up: 5 hangs of 10 s, 3 min rest. ' + (hangLoad ? loadLine(hangLoad) : 'Do the strength test first and Send will tell you what weight to use.') + ' Stop if a finger feels sharp.', 'hang']]; }
-  else if (f >= 50) { fb = 'info'; ft = recentMax ? 'No max hangs today' : 'Light finger day'; fp = [[recentMax ? 'Skip max hangs' : 'Easy hangs, feet on the floor', recentMax ? `You did a ${lab(hardF)} ${ago(sinceF)}. Leave about 48 h between maximal finger sessions.` : '10 minutes, only a light strain in the forearms, 6 h or more away from climbing. Or no board at all. Avoid full crimps.', 'hang']]; }
+  else if (f >= ready && !recentMax) { fb = 'ok'; ft = 'Ready for max hangs'; fp = [['Max hangs, fresh', 'Hang before climbing, after a warm-up: 5 hangs of 10 s, 3 min rest. ' + (hangLoad ? loadLine(hangLoad) : 'Do the strength test first and Send will tell you what weight to use.') + ' Stop if a finger feels sharp.', 'hang']]; }
+  else if (f >= 50) { fb = 'info'; ft = recentMax ? 'No max hangs today' : 'Light finger day'; fp = [[recentMax ? 'Skip max hangs' : 'Easy hangs, feet on the floor', recentMax ? `You did a ${lab(hardF)} ${ago(sinceF)}. Leave about ${gap * 24} h between maximal finger sessions.` : '10 minutes, only a light strain in the forearms, 6 h or more away from climbing. Or no board at all. Avoid full crimps.', 'hang']]; }
   else { fb = 'fix'; ft = 'Let them recover'; fp = [['No hangboard today', 'Climb on jugs and slopers only, or rest the fingers fully.', null]]; }
   const fw = [`Fingers feel ${ITEMS[3][2][fv - 1]}${fusual != null ? (fv < fusual - .4 ? ', worse than your usual' : fv > fusual + .4 ? ', better than your usual' : '') : ''}.`];
   if (pen >= 3) { const top = loads.filter(l => daysBetween(l.day, today) <= 3).sort((a, b) => b.fl * Math.pow(.5, daysBetween(b.day, today) * 24 / L.half) - a.fl * Math.pow(.5, daysBetween(a.day, today) * 24 / L.half))[0];

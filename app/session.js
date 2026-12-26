@@ -11,14 +11,14 @@ export const styleName = k => NAME[k] || k;
 const range = (GR, a, b) => { a = Math.max(0, a); b = Math.max(0, b); return a === b ? GR[a] : `${GR[a]}–${GR[b]}`; };
 
 // one warm-up for each kind of day: [title, what to do, seconds or 0 for "tap when done"]
-export function warmup(type, best, GR) {
+export function warmup(type, best, GR, noHang = false) {
   const b = best ?? 2, hard = type === 'hard';
   const steps = [
     ['Get warm', 'Walk fast, skip or do star jumps until you breathe harder.', 180],
     ['Shoulders and hands', 'Arm circles both ways. 8 shoulder shrugs hanging from a big hold. Then open and close your hands 20 times.', 120],
     ['Easy problems, big holds', `3 or 4 problems at ${range(GR, b - 4, b - 3)}. Move slowly and climb back down if you can.`, 0],
     ['Build up', `3 or 4 problems at ${range(GR, b - 2, hard ? b - 1 : b - 2)}, with smaller holds as you go. Rest about a minute between them.`, 0]];
-  if (hard) steps.push(['Wake your fingers up', '4 or 5 short hangs on a comfortable edge, 5 s each, feet on the floor. Take a little more weight each time. Nothing should hurt.', 0]);
+  if (hard && !noHang) steps.push(['Wake your fingers up', '4 or 5 short hangs on a comfortable edge, 5 s each, feet on the floor. Take a little more weight each time. Nothing should hurt.', 0]);
   return steps;
 }
 

@@ -4,7 +4,7 @@
 create table if not exists public.entries (
   id       text primary key,       -- the app adds the account to the id, so two people never share one
   user_id  uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  kind     text not null,          -- climb, hang, train, food, dish, move, me, check, act, hangs, serving, proj, niggle
+  kind     text not null,          -- climb, hang, train, food, dish, move, me, check, act, hangs, serving, proj, niggle, retest
   upd      bigint not null,        -- last change, milliseconds since 1970
   deleted  boolean not null default false,
   body     jsonb not null default '{}'::jsonb

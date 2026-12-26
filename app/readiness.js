@@ -20,8 +20,9 @@ const BODY = ['sleep', 'energy', 'sore', 'mood'];
 // checks: daily check-ins; sessions: rated climb/train/act/hangboard records (for whole-body load);
 // climbs: all climbs (rated or not); fingerRecs: hang tests, hangboard sessions, pulling sessions; learned: from learn();
 // gap, ready: your own days between hard finger days and score for a hard day, from advice.js (never below 2 and 75)
+// noMax: why there are no max hangs for you now, or null; first: the first weeks of a gentle start; mins: your time for a session (setup.js)
 // hangLoad: the weight for max hangs, from maxHangLoad() (null without a recent test)
-export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [], hangLoad, learned, gap = 2, ready = 75, today, dayAdd }) {
+export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [], hangLoad, learned, gap = 2, ready = 75, noMax = null, first = false, mins = null, today, dayAdd }) {
   gap = Math.max(2, gap); ready = Math.max(75, ready);
   if (!check) return null;
   const v = k => +check[k] || 3;
@@ -41,9 +42,9 @@ export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [
   if (sinceHard === 0 || sinceHard === 1) score -= 10;
   score = Math.max(0, Math.min(100, Math.round(score)));
   let cb, ct, cp;
-  if (score >= 75 && !(sinceHard === 0 || sinceHard === 1)) { cb = 'ok'; ct = 'Ready to push'; cp = [['Your hardest problems', 'Rest 3–5 min between real tries. Stop when moves get sloppy.', 'climb']]; }
+  if (score >= 75 && !(sinceHard === 0 || sinceHard === 1)) { cb = 'ok'; ct = first ? 'Fresh' : 'Ready to push'; cp = first ? [['Climb, and stay below your limit', 'Easy and medium problems on big holds. Finish while you still feel good.', 'climb']] : [['Your hardest problems', 'Rest 3–5 min between real tries. Stop when moves get sloppy.', 'climb']]; }
   else if (score >= 55) { cb = 'info'; ct = 'Climb, keep it moderate'; cp = [['Lots of easier climbs', '2–3 grades below your best. Quiet feet, straight arms.', 'climb'], ['Or film a problem', 'Good day for movement work with the video coach.', 'move']]; }
-  else if (score >= 40) { cb = 'info'; ct = 'Easy day'; cp = [['Stretch and push muscles', 'Shoulders, push-ups and hips. 30–45 min, nothing too hard.', 'train']]; }
+  else if (score >= 40) { cb = 'info'; ct = 'Easy day'; cp = [['Stretch and push muscles', 'Shoulders, push-ups and hips. ' + (mins || '30–45') + ' min, nothing too hard.', 'train']]; }
   else { cb = 'fix'; ct = 'Rest today'; cp = [['Recover', 'Sleep, eat well and walk. Hard training on a low day rarely pays off.', null]]; }
   const cw = [];
   if (usual != null) cw.push(well < usual - .3 ? 'You feel worse than your usual.' : well > usual + .3 ? 'You feel better than your usual.' : 'You feel about as usual.');
@@ -88,6 +89,7 @@ export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [
   let fb, ft, fp;
   const recentMax = sinceF != null && sinceF < gap;              // high-intensity finger work in the last ~48 h (or your own longer gap)
   if (fv <= 2) { fb = 'fix'; ft = 'Rest your fingers'; fp = [fv <= 1 ? ['No hangs, no climbing', 'Nothing that loads sore fingers today.', null] : ['No hangs, no hard crimps', 'Open-hand, big-hold climbing at most. Legs, core and mobility are fine.', 'train'], ['See a physio if…', 'Sharp pain, a pop, swelling, or the tendon lifting off the bone when you bend the finger.', null]]; }
+  else if (f >= ready && !recentMax && noMax) { fb = 'ok'; ft = 'Fingers feel good'; fp = [['No max hangs for now', noMax, null]]; }
   else if (f >= ready && !recentMax) { fb = 'ok'; ft = 'Ready for max hangs'; fp = [['Max hangs, fresh', 'Once you are warm: 5 hangs of 10 s, 3 min rest. ' + (hangLoad ? '' : 'Do the strength test first and Send will tell you what weight to use. ') + 'Stop if a finger feels sharp.', 'hang']]; }
   else if (f >= 50) { fb = 'info'; ft = recentMax ? 'No max hangs today' : 'Light finger day'; fp = [[recentMax ? 'Skip max hangs' : 'Easy hangs, feet on the floor', recentMax ? `You did a ${lab(hardF)} ${ago(sinceF)}. Leave about ${gap * 24} h between maximal finger sessions.` : '10 minutes, only a light strain in the forearms, 6 h or more away from climbing. Or no board at all. Avoid full crimps.', 'hang']]; }
   else { fb = 'fix'; ft = 'Let them recover'; fp = [['No hangboard today', 'Climb on jugs and slopers only, or rest the fingers fully.', null]]; }
@@ -98,11 +100,11 @@ export function readiness({ check, checks, sessions, climbs = [], fingerRecs = [
 
   /* ---------- CROSSOVER: the two plans must agree ---------- */
   if (fv <= 1 && cb !== 'fix') cp = [['Train around your fingers', 'Legs, core and hips today. Leave climbing until they stop hurting.', 'train']];
-  else if (f < 50 && score >= 55) cp = [['Climb, but spare your fingers', 'Hard moves on big holds and slopers. Skip small crimps and the board.', 'climb']];
-  else if (f < 75 && cb === 'ok') cp = [['Hard problems, open hand', 'Try hard, but keep off full crimps. Stop when moves get sloppy.', 'climb']];
+  else if (f < 50 && score >= 55) cp = [['Climb, but spare your fingers', (first ? 'Easy problems' : 'Hard moves') + ' on big holds and slopers. Skip small crimps and the board.', 'climb']];
+  else if (f < 75 && cb === 'ok' && !first) cp = [['Hard problems, open hand', 'Try hard, but keep off full crimps. Stop when moves get sloppy.', 'climb']];
   if (score < 55 && fb !== 'fix') { fb = 'info'; fp = [['Skip the hangboard too', 'Your body needs an easier day; hanging hard on a low day brings little.', null]]; }
   if (cb === 'fix' && ft === 'Let them recover') fp = [['No hangboard today', 'Let your fingers rest with the rest of you.', null]];
-  if (fb === 'ok' && cb === 'ok') cp = [['Hang first, then climb', 'Max hangs while fresh, then climb. Or split them across two days.', 'hang'], ...cp];
+  if (fb === 'ok' && cb === 'ok' && !noMax) cp = [['Hang first, then climb', 'Max hangs while fresh, then climb. Or split them across two days.', 'hang'], ...cp];
 
   return { climb: { score, band: cb, title: ct, plan: cp, why: cw }, finger: { score: f, band: fb, title: ft, plan: fp, why: fw, fatigue: Math.round(fat), ref: Math.round(L.ref), half: L.half, forecast, readyIn } };
 }

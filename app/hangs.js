@@ -6,7 +6,7 @@
 // Send draws a straight line between those points and never goes beyond them.
 const AVG = [[3, 112, 115], [6, 131, 136], [11, 163, 172]];   // [V grade, women, men]
 export const AVG_FROM = AVG[0][0], AVG_TO = AVG.at(-1)[0];
-const BAND = 8;                 // within 8 points of the averages counts as "about average" (Send's own)
+export const BAND = 8;                 // within 8 points of the averages counts as "about average" (Send's own)
 const NOISE_KG = 7;             // changes up to about this size can be test error (Ehiogu et al. 2026: 4.8 to 6.7 kg)
 const LOW = .85, HIGH = .95;    // max-hang load, share of the total weight held in the test (Gilmore et al. 2024)
 const KEEP_DAYS = 182, RETEST_DAYS = 56;   // a test older than 6 months is not used; suggest a retest after 8 weeks
@@ -62,11 +62,8 @@ export function readTest(tests, { best, goal, today }) {
   return out;
 }
 
-// points of bodyweight your newest comparable test is under the average for your best grade; null if there is nothing to compare or you are near it
-export function hangGap(tests, best, today) {
-  const t = newest(tests.filter(x => usable(x) && x.edge === 20 && x.day <= today && days(x.day, today) <= KEEP_DAYS))[0], now = averageAt(best); if (!t || !now) return null;
-  const d = hangPct(t) - now[0]; return d < -BAND ? d : null;
-}
+// your newest test that can be compared with the averages, or null
+export const lastTest = (tests, today) => newest(tests.filter(x => usable(x) && x.edge === 20 && x.day <= today && days(x.day, today) <= KEEP_DAYS))[0] || null;
 
 export const HANG_RESEARCH = `<details class="more research"><summary>Where these numbers come from</summary>
 <p><b>Averages.</b> Lattice Training's published averages for a two-hand max hang on a 20 mm edge at V3, V6 and V11, women to men. Send draws a straight line for the grades between. About half of climbers at any grade hang less, and in Lattice's own study finger strength explained only part of climbing ability, so read it as a hint, not a verdict. "About average" (within ${BAND} points) is Send's own band.

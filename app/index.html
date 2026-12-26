@@ -116,10 +116,10 @@
  <div id="pr-timed" hidden><h2>What suits you</h2><p class="prs" id="pr-suit"></p><div id="pr-cave"></div><div id="pr-holds"></div>
  <h2>How long you stay good</h2><div id="pr-stam"></div></div>
  <h2>Climbing days a week</h2><div id="pr-weeks"></div>
- <h2>Training load, last two weeks</h2>
+ <h2>How much you have trained</h2>
  <svg id="h-chart" class="chart" height="120" role="img" aria-label="Daily training load, last 14 days"></svg>
  <p class="hint" id="h-load"></p>
- <p class="hint"><i class="dot hot"></i> more than 1.5× your recent average. A guide only: no load number predicts injury.</p>
+ <p class="hint"><i class="dot hot"></i> a much bigger day than you are used to. Only a guide: it can’t tell you if you will get hurt.</p>
  <h2>Finger strength</h2><div id="pr-hang"></div>
  <a class="rowlink" id="pr-share" href="#share"><span>A picture to keep</span><small>your climbing on one page</small></a>
 </section>
@@ -198,6 +198,7 @@
  <div id="pj-highs"></div>
  <div class="field"><label class="lab" for="pj-notes">Beta notes</label><textarea id="pj-notes" rows="3" placeholder="Left heel on before the slap. Breathe at 5."></textarea></div>
  <div class="field"><span class="lab">Grade</span><div class="chips" id="pj-grade"></div></div>
+ <button type="button" class="link quiet" id="pj-del">Delete this project</button>
  <label class="link btnplain" id="pj-chg" for="pj-file" hidden>Use a different photo</label>
  <details class="more research"><summary>Why bother mapping it</summary><p>In 21 advanced climbers, watching a real person climb the route first led to more tops than the other kinds of preview, and better climbers spend longer reading before they start. Neither study tested a drawing like this one.
  <small>Morenas et al. 2021, Int J Environ Res Public Health, doi:10.3390/ijerph182312594 · Medernach et al. 2024, Psychol Sport Exerc, doi:10.1016/j.psychsport.2024.102654.</small></p></details>
@@ -205,14 +206,14 @@
 
 <!-- CLIMB -->
 <section id="v-climb" hidden>
- <button type="button" class="gosess" id="c-start"><span><b id="c-start-t">Start a session</b><small id="c-start-s">Warm-up, rest timer and tries, one tap at a time</small></span><i aria-hidden="true">›</i></button>
+ <button type="button" class="gosess" id="c-start"><span><b id="c-start-t">Start climbing</b><small id="c-start-s">Send times your rests and counts your tries</small></span><i aria-hidden="true">›</i></button>
  <div class="chips when fit" id="c-when"></div>
  <div class="card sess" id="c-sess">
   <div class="shead" id="c-head"></div>
   <div class="gpad" id="c-grades" aria-label="Tap a grade each time you send"></div>
   <button type="button" class="link" id="c-harder">Harder grades</button>
   <div id="c-sends" class="sends"></div>
-  <div class="field" id="c-rpe-f"><span class="lab">Effort <b id="c-rpe-v">6</b> <span id="c-rpe-w" class="mut">hard</span></span><input type="range" id="c-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
+  <div class="field" id="c-rpe-f"><span class="lab">How hard was it?</span><div id="c-rpe"></div></div>
   <div class="field" id="c-min-f"><span class="lab">Duration</span><div class="chips fit" id="c-min"></div></div>
   <details class="more inl" id="c-more"><summary>Type and notes</summary>
    <div class="field"><div class="chips" id="c-type"></div></div>
@@ -238,7 +239,7 @@
   <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" class="track"/><circle cx="100" cy="100" r="88" class="prog" id="tm-ring" pathLength="1"/></svg>
   <div class="face"><div id="tm-ph">Hang timer</div><div class="count" id="tm-n">10</div><div id="tm-info"></div></div>
  </div>
- <div class="tbtns"><button class="pri" id="tm-go">Start</button><button class="ghost" id="tm-stop">Reset</button></div>
+ <div class="tbtns"><button class="pri" id="tm-go">Start</button><button class="ghost" id="tm-stop" hidden>Stop</button></div>
  <button type="button" class="link ctrl" id="tm-skip" hidden>Skip to the next step</button>
  <button type="button" class="link ctrl voice"></button>
  <p class="hint ctr" id="h-dose"></p>
@@ -271,7 +272,7 @@
  <button class="ghost small" id="o-add">+ Exercise</button>
  <div id="o-fin">
  <div class="field"><span class="lab">Duration</span><div class="chips fit" id="o-min"></div></div>
- <div class="field"><span class="lab">Effort <b id="o-rpe-v">6</b> <span id="o-rpe-w" class="mut">hard</span></span><input type="range" id="o-rpe" min="1" max="10" value="6" aria-label="Effort from 1 to 10"></div>
+ <div class="field"><span class="lab">How hard was it?</span><div class="chips fit" id="o-rpe"></div></div>
  <button class="save" id="o-save">Save session</button>
  </div>
  <h2>Recent</h2><ul class="list" id="l-train"></ul>
@@ -330,7 +331,7 @@
   <p class="hint" id="f-learnst"></p>
   <ul class="facts" id="f-learn"></ul>
  </details>
- <p class="hint src">Protein target when set to Auto: 1.6 g per kg of bodyweight, within the 1.4–2.0 g sports-nutrition guidance (Jäger et al. 2017, doi:10.1186/s12970-017-0177-8). Values per 100 g: USDA FoodData Central, FNDDS 2021-2023 (foods as eaten, public domain), and Food Composition Table for Bangladesh, 2013 (INFS, University of Dhaka).</p>
+ <details class="more research"><summary>Where the numbers come from</summary><p>Protein target when set to Auto: 1.6 g per kg of bodyweight, within the 1.4–2.0 g sports-nutrition guidance (Jäger et al. 2017, doi:10.1186/s12970-017-0177-8). Values per 100 g: USDA FoodData Central, FNDDS 2021-2023 (foods as eaten, public domain), and Food Composition Table for Bangladesh, 2013 (INFS, University of Dhaka).</p></details>
 </section>
 
 <!-- MOVE -->
@@ -366,6 +367,7 @@
 <!-- SETTINGS -->
 <section id="v-set" hidden>
  <h2>You</h2>
+ <div class="field"><label class="lab" for="s-name">What should Send call you?</label><input id="s-name" maxlength="24" autocomplete="given-name" placeholder="Your name"></div>
  <div class="steps" id="s-steps"></div>
  <p class="hint">Protein on Auto means 1.6 g per kg. Age is only used to work out effort from heart rate.</p>
  <div class="field"><span class="lab">Goal grade</span><div class="chips grades" id="s-goal"></div></div>
@@ -397,6 +399,7 @@
  <p class="hint" id="b-st"></p>
 </section>
 </main>
+<div id="cheer" role="status" hidden></div>
 
 <nav id="tabs" aria-label="Sections">
  <a href="#home" data-v="home"><svg viewBox="0 0 24 24"><path d="M4 11 12 5l8 6v8h-5v-5H9v5H4z"/></svg>Home</a>

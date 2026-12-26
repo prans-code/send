@@ -57,7 +57,7 @@
   - app/sw.js: cache-first. The whole SHELL is kept as one set ('send-app-<time>'); look() compares every file by ETag 1.5 s after opening and stores changes as a new set ('/next' in cache 'send-meta'), used from the next opening. No version number to bump. A new app file must be added to SHELL. After a deploy, the first opening still shows the old version, and "A newer Send is ready" offers the new one.
   - Food tables: loadFoods() in app.js, called by Food, a meal photo and #knows. FOODS can be empty anywhere else.
   - app/bug.js is a plain script loaded before app.js. Nothing is sent without a tap, and the card shows the full report. Never add log content, a name or an account to it. Reports: table `bugs`, read on /results.
-  - Reminder: app/remind.js, api/nudge.js, `nudges`, `push_key`, nudge_run() by pg_cron every hour. The signing key is made in the owner's browser on /results and lives only in the database. The push is empty; the words are in sw.js.
+  - Reminder: app/remind.js, api/nudge.js, `nudges`, `push_key`, nudge_run() by pg_cron every 15 minutes (retries a failed one within the hour). The signing key is made in the owner's browser on /results and lives only in the database. The push is empty; the words are in sw.js.
   - CONSENT_V 3 covers this and the set-up answers.
 - Start a handover at HANDOVER.md.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

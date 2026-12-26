@@ -9,7 +9,7 @@ export const consentHtml = email => `<div class="sheet" role="dialog" aria-modal
    <li><b>Who can see it:</b> other climbers can’t. The person who runs Send can technically open the database.</li>
    <li><b>Your way out:</b> download it or delete it all in Settings, at any time.</li>
   </ul>
-  <p><a href="/privacy" target="_blank" rel="noopener">Read the full privacy page</a></p>
+  <p><a href="/privacy" target="_blank" rel="noopener">Read the full privacy page</a> · <a href="/terms" target="_blank" rel="noopener">Terms of use</a></p>
   <label class="tick"><input type="checkbox" id="cs-18"><span>I’m 18 or older</span></label>
   <button type="button" class="save" id="cs-yes" disabled>Yes, store my log online</button>
   <button type="button" class="link ctrl" id="cs-no">Not now, keep it on this phone</button><p class="hint ctr">${email}</p></div>`;

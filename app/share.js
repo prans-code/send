@@ -41,6 +41,7 @@ export const askShareHtml = s => `<div class="sheet" role="dialog" aria-modal="t
   <p>Once a week, Send would share these numbers, and nothing else. This is your last full week:</p>${list(s)}
   <ul>
    <li><b>Never shared:</b> your name, email, food, weight, notes, sore-finger details, photos or video.</li>
+   <li><b>Who sees it:</b> only the person who runs Send. Other climbers never do.</li>
    <li><b>Not fully anonymous:</b> it is stored under a random number, but in a small group someone might guess it is you. The person who runs Send can look up which account a number belongs to.</li>
    <li><b>Your way out:</b> switch it off at any time, and everything you shared is deleted.</li>
   </ul>

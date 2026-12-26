@@ -6,6 +6,7 @@ A free, phone-first training app for boulderers. It lives on your Home Screen, w
 
 - **Readiness**: a 5-tap morning check-in gives two scores. **Climb** uses sleep, energy, muscles, mind and recent load. **Fingers** uses how your fingers feel minus the finger fatigue left by every climbing and hangboard session; this fatigue is weighted by session type, effort and how close you climbed to your best, and it fades over time. The two plans agree with each other (for example, no max hangs within about 48 h of limit or board climbing).
 - **Learns you**: after 14 check-ins, Send starts fitting your own finger recovery rate and sensitivity to load, what a big session is for you, your usual week, and whether higher scores go with better sending. Your data's weight grows slowly; the app shows what it has learned and how sure it is.
+- **You and Send**: one page lists everything Send has worked out about you, what it changed, and how sure it is, with a "That's not me" button for each. It compares what it suggested with what you did and how you felt after.
 - **Your week**: a 7-day plan that places hard days where your finger recovery allows and is redone each time you log. **Progress** shows sends by grade and climbing days a week.
 - **Climb log**: projects with counted tries, sessions, sends by grade, effort, and your hardest grade over 30 days.
 - **Fingers**: hangboard timer with sound cues (finished sessions are saved and count towards finger load), max-hang tests and a strength chart as % of bodyweight.
@@ -49,6 +50,7 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 | `app/` | The website: plain HTML, CSS and JavaScript modules, no build step |
 | `app/config.js` | Supabase URL and publishable key |
 | `app/readiness.js`, `app/fingers.js` | Readiness scores, finger load model and learning, with cited research |
+| `app/advice.js`, `app/knows.js` | Checks its own advice, adjusts to you within fixed limits, and the page that shows it |
 | `app/sw.js` | Offline copy, so the app opens on a bad connection |
 | `app/portions.js` | Photo portion fixes and learning from your gram corrections |
 | `app/data/fctb.json` | 380 foods from the Food Composition Table for Bangladesh |

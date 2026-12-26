@@ -1,7 +1,7 @@
 # Send — project rules
 - Plain static site in `app/`, no build step. Keep it that way unless the user asks.
 - Food figures come only from `app/data/fctb.json` (FCTB 2013), `app/data/usda.json` (USDA FoodData Central FNDDS 2021-2023, CC0) or ingredients the user enters. Never add nutrient values without a cited source.
-- The Supabase URL and PUBLISHABLE key are built into app/app.js (user agreed 19 Dec 2026; public by design, rows protected by sign-in + RLS). Never put the secret key, passwords or other keys in code, and never ask for the password.
+- The Supabase URL and PUBLISHABLE key are built into app/config.js (user agreed 19 Dec 2026; public by design, rows protected by sign-in + RLS). Never put the secret key, passwords or other keys in code, and never ask for the password.
 
 - The to-do list is PLAN.md. Whenever a task is finished, tick it there and remind the user what was planned next ("we were planning X, so now we do X").
 
@@ -38,4 +38,9 @@
   - Tabs: with 2+ of hang/train/food/move unused for 8 weeks they fold under More, after 28 days and 10 days of use. Opened screens are counted in localStorage 'send.use' only, never synced.
   - tune() on made-up logs with no pattern: about 5% showed any false change at one point in time. Keep it so when adding a rule.
 - Move v3 (live since 26 December 2026, measurement version `mv: 3`; tried in Chromium only, not on iPhone): scan() in pose.js finds up to 3 people (full model, 8 fps), app/who.js joins them into tracks and picks the climber, and the heavy pass sees only a window round that climber. One person at a time keeps the tracker steady; asking it for 3 in the heavy pass drew upside-down bodies. Pauses are a dispersion test (REST), not a speed limit: 1 px of wobble at 30 fps already looks like movement. A rest = pause with the straightest raised arm at 145 degrees or more. Tries are compared only within the same `mv`; bump it when a measure changes. Cut-offs come from a handful of clips of top climbers (see PLAN.md). Known gap: filmed from the side, a steep wall can be guessed vertical. Test footage is other people's: never commit it.
+- Accounts (26 Dec 2026, tested in Chromium with a stand-in server and the SQL in a local Postgres; Google sign-in and iPhone not tested):
+  - supabase/schema.sql must be run in Supabase BEFORE this code goes live: the AI routes ask my_invite() and refuse everyone without it. Friends are rows in `invites` (ai = photo and AI breakdown). Only invited accounts can write; delete_me() removes account, entries and invitation.
+  - app/sync.js: ids on the server end in ':' + account id (wire/unwire); older rows without it are still read. Nothing is sent before db.me.consent.v >= CONSENT_V (account.js); raise CONSENT_V and the version in privacy.html when what is stored or who sees it changes.
+  - db.owner = the account the log on this phone belongs to. Another account signing in stashes the log in IndexedDB 'acct:<id>' (adopt in app.js). New per-person localStorage keys go in PERSONAL.
+  - api/_who.js guards /api/food and /api/climb. Google's free tier may use what is sent, so ai stays off for friends (user's decision, 25 Dec 2026).
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

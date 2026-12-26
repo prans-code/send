@@ -111,8 +111,7 @@ begin
   insert into public.shares (rid, week, band, days, advised, followed, next_n, next_ok, more_n, more_ok, half)
   values (me, (p->>'week')::date, (p->>'band')::smallint, (p->>'days')::smallint, (p->>'advised')::smallint, (p->>'followed')::smallint,
     (p->>'next_n')::smallint, (p->>'next_ok')::smallint, (p->>'more_n')::smallint, (p->>'more_ok')::smallint, (p->>'half')::smallint)
-  on conflict (rid, week) do update set band = excluded.band, days = excluded.days, advised = excluded.advised, followed = excluded.followed,
-    next_n = excluded.next_n, next_ok = excluded.next_ok, more_n = excluded.more_n, more_ok = excluded.more_ok, half = excluded.half;
+  on conflict (rid, week) do nothing;   -- the first phone to send a week wins; an older copy can't overwrite it
   return true;
 end $$;
 -- Group results for the owner, from the last 12 weeks. Every number needs 10 people behind it; a grade row needs 5.

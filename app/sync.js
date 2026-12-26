@@ -36,8 +36,9 @@ async function enter(u) {
   if (!error) dropJoin();
   if (!error) { invited = data; try { localStorage.setItem('send.ai', data === 'ai' ? '1' : '0'); } catch { } ctx.afterSync(); }
   if (invited === 'no') { ctx.drawSync(); return; }
-  sb.rpc('share_state').then(r => { if (user?.id !== u.id) return; share = r.error ? null : r.data; ctx.drawSync(); return ctx.shareWeek(); }).catch(() => { });
-  await syncNow();
+  const state = sb.rpc('share_state').then(r => { if (user?.id === u.id) { share = r.error ? null : r.data; ctx.drawSync(); } }, () => { });
+  await syncNow(); await state;
+  if (user?.id === u.id && lastSync && !lastErr) ctx.shareWeek();   // only from an up-to-date log, never before the first sync
 }
 
 export async function initSync(c) {
@@ -129,8 +130,8 @@ async function syncNow() {
       mineStill(); if (e2) throw new Error(e2.message);
       part.forEach((x, j) => { if (x.upd === sent[j]) x.dirty = false; });   // changed again while it was being sent: goes with the next one
     }
-    lastSync = Date.now();
-    ctx.afterSync(); ctx.saveLocal(); if (!agreed()) ctx.askConsent(); else ctx.shareWeek();
+    const first = !lastSync; lastSync = Date.now();
+    ctx.afterSync(); ctx.saveLocal(); if (!agreed()) ctx.askConsent(); else if (!first) ctx.shareWeek();
   } catch (e) { if (e.message !== 'changed account') lastErr = e.message; }
   busy = false; ctx.drawSync(); if (again) { again = false; pushSoon(); }
 }

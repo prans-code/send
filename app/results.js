@@ -18,7 +18,23 @@ async function draw() {
   const { data } = await sb.auth.getSession(), u = data.session?.user; who.textContent = u ? 'Signed in as ' + u.email : ''; btn.textContent = u ? 'Use another account' : 'Continue with Google'; btn.hidden = false;
   if (!u) { box.innerHTML = '<p>This page is private. Sign in to open it.</p>'; return; }
   const { data: r, error } = await sb.rpc('group_results');
-  box.innerHTML = groupHtml(error ? null : r); if (error) box.innerHTML = '<p>Could not load the results. The database file may still need to be run.</p>'; else if (r) btn.hidden = true;
+  box.innerHTML = groupHtml(error ? null : r); if (error) box.innerHTML = '<p>Could not load the results. The database file may still need to be run.</p>'; else if (r) { btn.hidden = true; await own().catch(() => { }); }
+}
+
+// for the owner only: problem reports, and the one-time switch that makes reminders possible
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function own() {
+  const [{ data: bugs, error }, key] = await Promise.all([sb.rpc('bug_list'), sb.rpc('nudge_key')]); if (error || key.error) return;   // the database file has not been run since these were added
+  document.getElementById('own').hidden = false;
+  document.getElementById('bugs').innerHTML = (bugs || []).map(b => `<details><summary>${esc(b.what)} <small>${b.n === 1 ? 'once' : b.n + ' times'}, last on ${new Date(b.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</small></summary><p>${esc((b.screens || []).join(', '))}<br>${(b.phones || []).map(esc).join('<br>')}<br>Send ${esc(b.app)}</p><pre>${esc(b.place)}</pre></details>`).join('') || '<p>None in the last 90 days.</p>';
+  const go = document.getElementById('rm-go'), say = document.getElementById('rm'); go.hidden = !!key.data;
+  say.textContent = key.data ? 'On. Each person decides for themselves in Settings.' : 'Off. Switching on makes a signing key in this browser and stores it in your database. After that, everyone can choose a reminder in Settings.';
+  go.onclick = async () => {
+    go.disabled = true; const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+    const { data, error: e } = await sb.rpc('nudge_setup', { p_pub: b64(await crypto.subtle.exportKey('raw', k.publicKey)), p_priv: (await crypto.subtle.exportKey('jwk', k.privateKey)).d });
+    go.disabled = false; if (e || !data) { say.textContent = 'That did not work. Try again in a minute.'; return; } await own();
+  };
 }
 btn.onclick = async () => { const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/results', queryParams: { prompt: 'select_account' } } }); if (error) box.textContent = error.message; };
 try {

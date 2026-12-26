@@ -636,3 +636,17 @@ nav#tabs button{border:0;background:none;border-radius:0;padding:0;min-height:0;
 #v-set p>a{color:var(--ac)}
 .sum{margin:12px 0}.sum div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.sum dt{color:var(--mut)}.sum dd{margin:0;text-align:right;flex:none;max-width:50%}
 #sy-share{width:100%;margin-top:10px}
+/* short start, home sessions, next grade and monthly retest */
+.sgnav{display:flex;gap:18px;margin-top:6px;flex-wrap:wrap}.sgnav .quiet{margin-left:auto}
+#sg-h:focus{outline:none}
+.lvl{margin:10px 0 4px;padding:14px 16px;background:var(--tint);border-radius:16px}.lvl p{margin:0 0 10px}
+.exrows .how{grid-column:1/-1;margin:0 44px 8px 10px;font-size:13.5px;line-height:1.45;color:var(--mut)}
+#o-home{margin-top:6px}#o-with .link{display:inline-flex;align-items:center;min-height:44px;font-size:inherit}
+.focus .mut{display:block;font-size:13.5px;margin-bottom:4px;color:var(--mut)}
+.nx{list-style:none;margin:4px 0;padding:0}.nx li{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.nx b{font-weight:600}.nx span{text-align:right;color:var(--mut)}.nx .work span{color:var(--ac)}.nx .ok span{color:var(--ink)}
+#rt h3{margin:0 0 4px}#rt p{margin:4px 0;font-size:15px}
+/* a problem report (bug.js) and Move's first download */
+#bug{position:fixed;left:12px;right:12px;bottom:calc(var(--tab,64px) + env(safe-area-inset-bottom) + 12px);z-index:101;max-width:536px;max-height:70dvh;overflow:auto;margin:0 auto;padding:16px 18px;border:1px solid var(--line,#d9cfbf);border-radius:18px;background:var(--bg,#f4eee3);color:var(--ink,#1f1d1a);box-shadow:0 8px 30px rgb(0 0 0/.18)}
+#bug b{font:400 20px/1.25 var(--serif,Georgia,serif)}#bug p{margin:6px 0 10px;font-size:15px}#bug summary{padding:8px 0;font-size:14px;cursor:pointer}#bug dl{margin:4px 0 12px;font-size:13px}#bug dt{color:var(--mut,#6b645a)}#bug dd{margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hint.dl{padding:10px 14px;border-radius:14px;background:var(--tint)}

@@ -19,10 +19,21 @@ function cameBack() {
   const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1)), e = q.get('error_description') || h.get('error_description');
   if (!e) return; lastErr = /access_denied|denied/i.test(q.get('error') || h.get('error') || '') ? 'Sign-in was cancelled.' : e; history.replaceState(null, '', location.pathname + '#set'); ctx.say(lastErr);
 }
+// an invite link (/#join=code): keep the code through the trip to Google, and take it out of the address
+const JOIN = 'send.join', joinCode = () => { try { return localStorage.getItem(JOIN) || ''; } catch { return ''; } }, dropJoin = () => { try { localStorage.removeItem(JOIN); } catch { } };
+function readLink() {
+  const c = /^#join=([\w-]{16,64})$/.exec(location.hash)?.[1]; if (!c) return false;
+  try { localStorage.setItem(JOIN, c); } catch { } history.replaceState(null, '', location.pathname + '#home'); return true;
+}
 // the account that is signed in now takes over the log on this phone (ctx.adopt puts another person's log away first)
 async function enter(u) {
   await ctx.adopt(u.id); user = u; invited = null; ctx.drawSync();
-  const { data, error } = await sb.rpc('my_invite');
+  let { data, error } = await sb.rpc('my_invite');
+  if (!error && data === 'no' && joinCode()) {
+    ({ data, error } = await sb.rpc('join_send', { p_code: joinCode() }));
+    if (!error && data === 'no') ctx.say('That invite link no longer works. Ask for a new one.');
+  }
+  if (!error) dropJoin();
   if (!error) { invited = data; try { localStorage.setItem('send.ai', data === 'ai' ? '1' : '0'); } catch { } ctx.afterSync(); }
   if (invited === 'no') { ctx.drawSync(); return; }
   await syncNow();
@@ -30,10 +41,11 @@ async function enter(u) {
 
 export async function initSync(c) {
   ctx = c; if (!ctx.cfg.url || !ctx.cfg.key) return;
-  cameBack();
+  cameBack(); const fresh = readLink();
+  addEventListener('hashchange', () => { if (!readLink()) return; if (!user) ctx.askJoin(); else if (invited === 'no') enter(user).catch(e => { lastErr = e.message; ctx.drawSync(); }); else dropJoin(); });
   addEventListener('online', () => user ? syncNow() : start());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
-  await start();
+  await start(); if (fresh && !user) ctx.askJoin();
 }
 async function start() {
   try { await client(); const { data } = await sb.auth.getSession(); if (data.session?.user && !user) await enter(data.session.user); }
@@ -66,8 +78,8 @@ export async function token() { if (!sb || !user) return ''; const { data } = aw
 export const signedIn = () => !!user;
 export const aiOn = () => !!user && localStorage.getItem('send.ai') !== '0';
 export function syncState() {
-  if (!user) return { signedIn: false, text: lastErr ? 'Sign-in problem: ' + lastErr : 'Not signed in. Your log is saved on this phone only.' };
-  if (invited === 'no') return { signedIn: true, invited: false, text: `${user.email} is not on Send’s invite list, so nothing is stored online. Ask the person who told you about Send to add it.` };
+  if (!user) return { signedIn: false, text: lastErr ? 'Sign-in problem: ' + lastErr : joinCode() ? 'You’re invited. Continue with Google to join. Until then, your log is saved on this phone only.' : 'Not signed in. Your log is saved on this phone only.' };
+  if (invited === 'no') return { signedIn: true, invited: false, text: `${user.email} has not been invited yet, so nothing is stored online. Ask the person who told you about Send for the invite link, and open it on this phone.` };
   if (!agreed()) return { signedIn: true, asking: true, email: user.email, text: `Signed in as ${user.email}. Nothing is sent until you agree.` };
   const when = lastSync ? new Date(lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'not yet';
   return { signedIn: true, text: `Signed in as ${user.email}. Last synced ${when}.${lastErr ? ' Problem: ' + lastErr : ''}` };

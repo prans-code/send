@@ -14,6 +14,14 @@ export const consentHtml = email => `<div class="sheet" role="dialog" aria-modal
   <button type="button" class="save" id="cs-yes" disabled>Yes, store my log online</button>
   <button type="button" class="link ctrl" id="cs-no">Not now, keep it on this phone</button><p class="hint ctr">${email}</p></div>`;
 
+// shown when someone opens the invite link and is not signed in
+export const joinHtml = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="jn-h"><h2 id="jn-h">You’re invited to Send</h2>
+  <p>A climbing log that learns how you climb and recover, and helps you plan your days.</p>
+  <p>Sign in to keep your log safe online. Send asks for your yes before it stores anything.</p>
+  <button type="button" class="save" id="jn-yes">Continue with Google</button>
+  <button type="button" class="link ctrl" id="jn-no">Look around first</button>
+  <p class="hint ctr"><a href="/privacy" target="_blank" rel="noopener">Your data</a> · <a href="/terms" target="_blank" rel="noopener">Terms of use</a></p></div>`;
+
 // shown on Home until the first climb is logged, or you skip it
 export const startHtml = `<h2>Three quick ones</h2><p class="hint">So the first plan fits you. You can change them later.</p>
   <div class="field"><span class="lab">Hardest grade you’ve sent lately</span><div class="chips grades" id="sg-g0"></div></div>

@@ -1,7 +1,7 @@
 // Send — bouldering training app. Plain ES module, no build step.
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
 import { initSync, pushSoon, syncState, google, signIn, signOut, allSent, deleteAccount, token, aiOn, signedIn } from './sync.js';
-import { CONSENT_V, consentHtml, startHtml } from './account.js';
+import { CONSENT_V, consentHtml, joinHtml, startHtml } from './account.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1030,9 +1030,10 @@ function askConsent(force) {
   if (!signedIn() || (consentLater && !force) || !$('consent').hidden) return;
   $('consent').innerHTML = consentHtml(esc(syncState().email || '')); $('consent').hidden = false; $('cs-18').focus({ preventScroll: true });
 }
+function askJoin() { if (!$('consent').hidden) return; $('consent').innerHTML = joinHtml; $('consent').hidden = false; $('jn-yes').focus({ preventScroll: true }); drawSync(); }
 $('consent').onchange = () => { $('cs-yes').disabled = !$('cs-18').checked; };
-$('consent').onclick = e => { if (e.target.closest('#cs-yes')) { $('consent').hidden = true; setMe({ consent: { v: CONSENT_V, at: new Date().toISOString() } }); toast('Thanks. Your log is being stored'); } else if (e.target.closest('#cs-no')) { consentLater = true; $('consent').hidden = true; toast('Fine. Your log stays on this phone'); } };
-$('consent').onkeydown = e => { if (e.key === 'Escape') $('cs-no').click(); };
+$('consent').onclick = e => { if (e.target.closest('#jn-yes')) google().catch(problem); else if (e.target.closest('#jn-no')) { $('consent').hidden = true; toast('You can sign in later, in Settings'); } else if (e.target.closest('#cs-yes')) { $('consent').hidden = true; setMe({ consent: { v: CONSENT_V, at: new Date().toISOString() } }); toast('Thanks. Your log is being stored'); } else if (e.target.closest('#cs-no')) { consentLater = true; $('consent').hidden = true; toast('Fine. Your log stays on this phone'); } };
+$('consent').onkeydown = e => { if (e.key === 'Escape') ($('cs-no') || $('jn-no')).click(); };
 $('sy-ask').onclick = () => askConsent(true);
 export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-auth').hidden = s.signedIn; $('sy-acts').hidden = !s.signedIn; $('sy-ask').hidden = !s.asking; if (!s.signedIn) sure(); drawAi(); }
 // the two AI buttons send photos to Google, so they only show for accounts that may use them
@@ -1480,4 +1481,4 @@ if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator
 merged = mergeIdb(); merged.then(sweepPhotos).catch(() => { }); navigator.storage?.persist?.().then(g => { store.persisted = g; }).catch(() => { });
 { const m = localStorage.getItem('send.strava.msg'); if (m) { localStorage.removeItem('send.strava.msg'); setTimeout(() => toast(m), 300); }
   const st = stGet(); if (st?.refresh && (!st.last || Date.now() - st.last > 3 * 36e5)) setTimeout(() => importStrava(!!st.last), 800); }
-merged.then(() => initSync({ db, saveLocal, afterSync, drawSync, adopt, askConsent, say: toast, cfg: { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY } }));
+merged.then(() => initSync({ db, saveLocal, afterSync, drawSync, adopt, askConsent, askJoin, say: toast, cfg: { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY } }));

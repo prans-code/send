@@ -1,60 +1,99 @@
-// Optional sync to the user's own Supabase project. The app works fully offline without it.
+// Accounts and sync. The app works fully offline without them.
 // Table `entries` (see supabase/schema.sql): id text, user_id uuid, kind text, upd bigint, deleted bool, body jsonb.
+// On the server every id ends in ':' + the account's id, so two people can both have a 'me' row or the same watch workout.
+// Rows saved before 26 December 2026 have no ending: they are still read, and the newest copy of an entry wins.
+import { CONSENT_V } from './account.js';
 const SB_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-let sb = null, user = null, ctx = null, timer = null, busy = false, lastErr = '', lastSync = 0;
+let sb = null, user = null, ctx = null, timer = null, busy = false, again = false, lastErr = '', lastSync = 0, invited = null;
 
-async function client(cfg) {
-  if (!cfg?.url || !cfg?.key) throw new Error('Enter your Supabase URL and publishable key first');
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cfg.url)) throw new Error('The URL should look like https://xxxx.supabase.co');
+export const wire = (id, uid) => id + ':' + uid;
+export const unwire = (id, uid) => id.endsWith(':' + uid) ? id.slice(0, -uid.length - 1) : id;
+
+async function client() {
+  if (sb) return sb;
   const { createClient } = await import(SB_URL);
-  sb = createClient(cfg.url.replace(/\/$/, ''), cfg.key, { auth: { persistSession: true, autoRefreshToken: true } });
-  return sb;
+  return sb = createClient(ctx.cfg.url, ctx.cfg.key, { auth: { persistSession: true, autoRefreshToken: true, flowType: 'pkce', detectSessionInUrl: true } });
+}
+// coming back from Google with a refusal: say it, and tidy the address
+function cameBack() {
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1)), e = q.get('error_description') || h.get('error_description');
+  if (!e) return; lastErr = /access_denied|denied/i.test(q.get('error') || h.get('error') || '') ? 'Sign-in was cancelled.' : e; history.replaceState(null, '', location.pathname + '#set'); ctx.say(lastErr);
+}
+// an invite link (/#join=code): keep the code through the trip to Google, and take it out of the address
+const JOIN = 'send.join', joinCode = () => { try { return localStorage.getItem(JOIN) || ''; } catch { return ''; } }, dropJoin = () => { try { localStorage.removeItem(JOIN); } catch { } };
+function readLink() {
+  const c = /^#join=([\w-]{16,64})$/.exec(location.hash)?.[1]; if (!c) return false;
+  try { localStorage.setItem(JOIN, c); } catch { } history.replaceState(null, '', location.pathname + '#home'); return true;
+}
+// the account that is signed in now takes over the log on this phone (ctx.adopt puts another person's log away first)
+async function enter(u) {
+  await ctx.adopt(u.id); user = u; invited = null; ctx.drawSync();
+  let { data, error } = await sb.rpc('my_invite');
+  if (!error && data === 'no' && joinCode()) {
+    ({ data, error } = await sb.rpc('join_send', { p_code: joinCode() }));
+    if (!error && data === 'no') ctx.say('That invite link no longer works. Ask for a new one.');
+  }
+  if (!error) dropJoin();
+  if (!error) { invited = data; try { localStorage.setItem('send.ai', data === 'ai' ? '1' : '0'); } catch { } ctx.afterSync(); }
+  if (invited === 'no') { ctx.drawSync(); return; }
+  await syncNow();
 }
 
 export async function initSync(c) {
-  ctx = c;
-  const url = localStorage.getItem('send.sb.url'), key = localStorage.getItem('send.sb.key');
-  if (!url || !key) return;
-  try {
-    await client({ url, key });
-    const { data } = await sb.auth.getSession();
-    user = data.session?.user || null;
-    ctx.drawSync();
-    if (user) await syncNow();
-  } catch (e) { lastErr = e.message; ctx.drawSync(); }
-  addEventListener('online', () => syncNow());
+  ctx = c; if (!ctx.cfg.url || !ctx.cfg.key) return;
+  cameBack(); const fresh = readLink();
+  addEventListener('hashchange', () => { if (!readLink()) return; if (!user) ctx.askJoin(); else if (invited === 'no') enter(user).catch(e => { lastErr = e.message; ctx.drawSync(); }); else dropJoin(); });
+  addEventListener('online', () => user ? syncNow() : start());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+  await start(); if (fresh && !user) ctx.askJoin();
+}
+async function start() {
+  try { await client(); const { data } = await sb.auth.getSession(); if (data.session?.user && !user) await enter(data.session.user); }
+  catch (e) { lastErr = e.message; } ctx.drawSync();
 }
 
-export async function signIn(cfg, email, pw) {
-  await client(cfg);
+export async function google() {
+  await client();
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/' } });
+  if (error) throw new Error(error.message);
+}
+export async function signIn(email, pw) {
+  await client();
   const { data, error } = await sb.auth.signInWithPassword({ email, password: pw });
   if (error) throw new Error(error.message);
-  user = data.user; ctx.db.pulledAt = 0; await syncNow(); return 'Signed in and synced';
+  lastErr = ''; await enter(data.user); return 'Signed in';
 }
-export async function signUp(cfg, email, pw) {
-  await client(cfg);
-  const { data, error } = await sb.auth.signUp({ email, password: pw });
-  if (error) throw new Error(error.message);
-  if (data.session) { user = data.user; await syncNow(); return 'Account created and synced'; }
-  return 'Check your email to confirm, then sign in here';
+// this phone only; other phones stay signed in
+export async function signOut() { try { await sb?.auth.signOut({ scope: 'local' }); } catch { } user = null; invited = null; lastErr = ''; }
+// everything is on the server: true only when nothing on this phone is still waiting to be sent
+export async function allSent() { await syncNow(); return !!user && !lastErr && lastSync > 0 && !ctx.db.items.some(x => x.dirty); }
+// deletes the account and everything stored for it on the server
+export async function deleteAccount() {
+  if (!sb || !user) throw new Error('Sign in first'); clearTimeout(timer);
+  const { error } = await sb.rpc('delete_me'); if (error) throw new Error('Nothing was deleted: ' + error.message);
+  await signOut();
 }
-export async function signOut() { try { await sb?.auth.signOut(); } catch { } user = null; }
+export async function token() { if (!sb || !user) return ''; const { data } = await sb.auth.getSession(); return data.session?.access_token || ''; }
 
 export const signedIn = () => !!user;
+export const aiOn = () => !!user && localStorage.getItem('send.ai') !== '0';
 export function syncState() {
-  if (!user) return { signedIn: false, text: lastErr ? 'Sync problem: ' + lastErr : 'Not connected. Your log is saved on this phone only.' };
+  if (!user) return { signedIn: false, text: lastErr ? 'Sign-in problem: ' + lastErr : joinCode() ? 'You’re invited. Continue with Google to join. Until then, your log is saved on this phone only.' : 'Not signed in. Your log is saved on this phone only.' };
+  if (invited === 'no') return { signedIn: true, invited: false, text: `${user.email} has not been invited yet, so nothing is stored online. Ask the person who told you about Send for the invite link, and open it on this phone.` };
+  if (!agreed()) return { signedIn: true, asking: true, email: user.email, text: `Signed in as ${user.email}. Nothing is sent until you agree.` };
   const when = lastSync ? new Date(lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'not yet';
   return { signedIn: true, text: `Signed in as ${user.email}. Last synced ${when}.${lastErr ? ' Problem: ' + lastErr : ''}` };
 }
-
+const agreed = () => (ctx.db.items.find(x => x.id === 'me')?.consent?.v || 0) >= CONSENT_V;
 export function pushSoon() { if (!user) return; clearTimeout(timer); timer = setTimeout(syncNow, 800); }
 
 async function syncNow() {
-  if (!sb || !user || busy || !navigator.onLine) return;
+  if (!sb || !user || invited === 'no' || !navigator.onLine) return;
+  if (busy) { again = true; return; }
   busy = true; lastErr = '';
-  const db = ctx.db;
+  const db = ctx.db, uid = user.id, mineStill = () => { if (user?.id !== uid || db.owner !== uid) throw new Error('changed account'); };
   try {
+    mineStill();
     // pull, in pages (the API returns at most 1000 rows per request). After the first full pull, only rows
     // changed since the last pull (with a week of overlap, in case another phone's clock was behind);
     // a full pull again every 7 days as a safety net.
@@ -64,28 +103,29 @@ async function syncNow() {
       let q = sb.from('entries').select('id,kind,upd,deleted,body').order('id').range(from, from + 999);
       if (since > 0) q = q.gt('upd', since);
       const { data: page, error } = await q;
-      if (error) throw new Error(error.message);
+      mineStill(); if (error) throw new Error(error.message);
       data.push(...page); if (page.length < 1000) break;
     }
     db.pulledAt = data.reduce((m, r) => Math.max(m, r.upd), db.pulledAt || 0); if (full) db.fullPullAt = Date.now();
     const byId = new Map(db.items.map(x => [x.id, x]));
     for (const r of data) {
-      const mine = byId.get(r.id);
-      if (!mine || (!mine.dirty && r.upd > mine.upd) || (mine.dirty && r.upd > mine.upd)) {
-        const rec = { ...r.body, id: r.id, kind: r.kind, upd: r.upd, deleted: r.deleted };
-        if (mine) Object.assign(mine, rec, { dirty: false }); else db.items.push(rec);
-      } else if (mine && r.upd === mine.upd) mine.dirty = false;
+      const id = unwire(r.id, uid), mine = byId.get(id);
+      if (!mine || r.upd > mine.upd) {
+        const rec = { ...r.body, id, kind: r.kind, upd: r.upd, deleted: r.deleted };
+        if (mine) Object.assign(mine, rec, { dirty: false }); else { db.items.push(rec); byId.set(id, rec); }
+      } else if (r.upd === mine.upd) mine.dirty = false;
     }
-    // push
-    const dirty = db.items.filter(x => x.dirty);
-    if (dirty.length) {
-      const rows = dirty.map(x => { const { id, kind, upd, deleted, dirty: _d, ...body } = x; return { id, kind, upd, deleted: !!deleted, body, user_id: user.id }; });
+    // push, only after you agreed to it
+    const dirty = agreed() ? db.items.filter(x => x.dirty) : [];
+    for (let i = 0; i < dirty.length; i += 500) {
+      const part = dirty.slice(i, i + 500), sent = part.map(x => x.upd);
+      const rows = part.map(x => { const { id, kind, upd, deleted, dirty: _d, ...body } = x; return { id: wire(id, uid), kind, upd, deleted: !!deleted, body, user_id: uid }; });
       const { error: e2 } = await sb.from('entries').upsert(rows, { onConflict: 'id' });
-      if (e2) throw new Error(e2.message);
-      dirty.forEach(x => x.dirty = false);
+      mineStill(); if (e2) throw new Error(e2.message);
+      part.forEach((x, j) => { if (x.upd === sent[j]) x.dirty = false; });   // changed again while it was being sent: goes with the next one
     }
     lastSync = Date.now();
-    ctx.saveLocal(); ctx.afterSync();
-  } catch (e) { lastErr = e.message; }
-  busy = false; ctx.drawSync();
+    ctx.afterSync(); ctx.saveLocal(); if (!agreed()) ctx.askConsent();
+  } catch (e) { if (e.message !== 'changed account') lastErr = e.message; }
+  busy = false; ctx.drawSync(); if (again) { again = false; pushSoon(); }
 }

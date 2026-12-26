@@ -1,6 +1,7 @@
 // Send — bouldering training app. Plain ES module, no build step.
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
-import { initSync, pushSoon, syncState, signIn, signUp, signOut, signedIn } from './sync.js';
+import { initSync, pushSoon, syncState, google, signIn, signOut, allSent, deleteAccount, token, aiOn, signedIn } from './sync.js';
+import { CONSENT_V, consentHtml, joinHtml, startHtml } from './account.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,10 +26,10 @@ const RATE = [[2, 'easy'], [4, 'moderate'], [6, 'hard'], [8, 'very hard']];
 /* ================= data store ================= */
 // Every record: {id, kind, day, upd, deleted?, ...fields}. Kept in localStorage, synced to Supabase when signed in.
 const LS = 'send.v2';
-export const db = { items: [], me: {} };
+export const db = { items: [], me: {}, owner: null };   // owner: the account this log belongs to, null before the first sign-in
 // Two copies on the phone: IndexedDB (large) and localStorage (small, about 5 MB). On start both are merged,
 // newest version of each entry wins, so losing either copy loses nothing.
-let idbP = null;
+let idbP = null, merged = Promise.resolve();   // merged: done reading the second copy
 const idb = () => idbP ||= new Promise((ok, no) => { const r = indexedDB.open('send', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const idbDo = (mode, f) => idb().then(d => new Promise((ok, no) => { const t = d.transaction('kv', mode), r = f(t.objectStore('kv')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }));
 export const store = { ls: true, idb: true, persisted: null };
@@ -37,10 +38,20 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeou
 // Start instantly from localStorage; IndexedDB is merged in afterwards (on some iPhones it can be slow or never answer).
 function loadLocal() {
   const a = readJSON(localStorage.getItem(LS));
-  db.items = a?.items || []; db.me = a?.me || {}; db.pulledAt = a?.pulledAt || 0; db.fullPullAt = a?.fullPullAt || 0;
+  db.items = a?.items || []; db.me = a?.me || {}; db.pulledAt = a?.pulledAt || 0; db.fullPullAt = a?.fullPullAt || 0; db.owner = a?.owner || null;
+}
+// Clearing this phone: what must go is noted first (send.wipe), so a clear that fails is finished at the next start
+// and the old log is never merged back in.
+async function finishWipe() {
+  const w = readJSON(localStorage.getItem('send.wipe')); if (!w) return;
+  await withTimeout(idbDo('readwrite', o => { w.forEach(k => o.delete(k)); return o.put(JSON.stringify(db), LS); }), 8000);
+  localStorage.removeItem('send.wipe');
 }
 async function mergeIdb() {
+  try { await finishWipe(); } catch { store.idb = false; return; }
   let b; try { b = readJSON(await withTimeout(idbDo('readonly', o => o.get(LS)), 4000)); } catch { store.idb = false; return; }
+  if (b?.owner && db.owner && b.owner !== db.owner) { saveLocal(); return; }   // an older copy that belongs to someone else
+  if (b?.owner && !db.owner) db.owner = b.owner;
   let changed = false; const by = new Map(db.items.map(x => [x.id, x]));
   for (const x of b?.items || []) { const o = by.get(x.id); if (!o || x.upd > o.upd) { by.set(x.id, x); changed = true; } }
   if (changed) { db.items = [...by.values()]; db.me = { ...(b?.me || {}), ...db.me }; db.pulledAt = Math.min(db.pulledAt || 0, b?.pulledAt || 0); db.fullPullAt = 0; render(); }
@@ -426,7 +437,7 @@ const WK = 'send.wall', W = { s: null, tick: null, wake: null, said: 0 };
 const wallGet = () => { try { const s = JSON.parse(localStorage.getItem(WK)); return s && s.day ? s : null; } catch { return null; } };
 const wallSet = () => { try { W.s ? localStorage.setItem(WK, JSON.stringify(W.s)) : localStorage.removeItem(WK); } catch { } };
 const STALE = 4 * 36e5;                       // four hours without a tap: the session ended when you last tapped
-const bestNow = () => maxGrade(live('climb').filter(c => c.day < today()), today(), dayAdd) ?? maxGrade(live('climb'), today(), dayAdd);
+const bestNow = () => maxGrade(live('climb').filter(c => c.day < today()), today(), dayAdd) ?? maxGrade(live('climb'), today(), dayAdd) ?? db.me.g0 ?? null;
 const newProb = (g, w, h) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), g, w: w || null, h: h || null, n: 0, s: 0, p: null });
 const mmss = s => Math.floor(s / 60) + ':' + pad(Math.floor(s % 60));
 function wallKind() { const d = PLAN?.days[0]?.type; return ['hard', 'volume', 'technique', 'gentle'].includes(d) ? d : 'volume'; }
@@ -892,7 +903,7 @@ $('f-photo').onchange = async e => {
     const img = await shrink(file); $('f-img').src = img;
     if (!FOODS.length) await new Promise(r => setTimeout(r, 800));
     const servings = live('serving').filter(s => byCode(s.key)).slice(0, 20).map(s => ({ code: s.key, name: s.label + ' of ' + s.name, g: s.g }));
-    const r = await fetch('/api/food', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image: img, servings }) });
+    const r = await fetch('/api/food', { method: 'POST', headers: await asMe(), body: JSON.stringify({ image: img, servings }) });
     const j = await r.json().catch(() => ({ error: 'The food service did not answer.' }));
     if (!r.ok) throw new Error(j.error || 'The food service failed.');
     scan.items = (j.items || []).map(d => ({ ...d, parts: (d.parts || []).filter(x => byCode(x.code)) })).filter(d => d.parts.length);
@@ -902,7 +913,7 @@ $('f-photo').onchange = async e => {
   } catch (er) { $('f-scanst').textContent = er.message; }
   $('f-scanline').hidden = true;
 };
-$('q-photo').onclick = () => { const k = $('q-photo').dataset.k; location.hash = k; if (k === 'food') $('f-photo').click(); };
+$('q-photo').onclick = () => { const k = $('q-photo').dataset.k; location.hash = k; if (k === 'food' && aiOn()) $('f-photo').click(); };
 
 /* ================= MOVE ================= */
 $('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
@@ -952,7 +963,7 @@ $('m-ai-go').onclick = async () => {
   pick.sort((a, b) => a.s - b.s);
   $('m-ai-go').hidden = true; $('m-ai').innerHTML = '<p class="hint scanning">The AI is watching your climb…</p>';
   try {
-    const r = await fetch('/api/climb', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frames: pick.map(p => ({ t: p.s, img: p.url })), facts: { ...s, path: undefined, stopsAt: undefined, verdict: $('m-sum').textContent, evidence } }) });
+    const r = await fetch('/api/climb', { method: 'POST', headers: await asMe(), body: JSON.stringify({ frames: pick.map(p => ({ t: p.s, img: p.url })), facts: { ...s, path: undefined, stopsAt: undefined, verdict: $('m-sum').textContent, evidence } }) });
     const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'The AI could not answer.');
     const mm = x => { x = Math.round(x); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
     $('m-ai').innerHTML = `<h4>AI breakdown</h4><ul class="tl">${d.frames.map((f, i) => `<li class="${f.tip ? 'fix' : 'ok'}"><img src="${pick[i]?.url || ''}" alt=""><div><span class="tm">${mm(f.t)}</span><p class="see">${esc(f.see)}</p>${f.tip ? `<p class="drill">${esc(f.tip)}</p>` : ''}</div></li>`).join('')}</ul>` +
@@ -971,15 +982,71 @@ const showS = steppers($('s-steps'), [
 ]);
 const sGoal = chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }), { keep: () => { const g = db.me.goal ?? 3; return [g - 1, g, g + 1, g + 2].filter(x => x >= 0 && x < GR.length).map(x => x); }, label: 'All grades' });
 $('s-name').onchange = () => setMe({ name: $('s-name').value.trim() });
-// Your own Supabase project. The publishable key is meant to be public: your rows are protected by sign-in and row-level security.
-const SB = { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY };
-try { localStorage.setItem('send.sb.url', SB.url); localStorage.setItem('send.sb.key', SB.key); } catch { }
-$('sy-url').value = SB.url; $('sy-key').value = SB.key;
-function cfg() { const u = $('sy-url').value.trim(), k = $('sy-key').value.trim(); try { localStorage.setItem('send.sb.url', u); localStorage.setItem('send.sb.key', k); } catch { } return { url: u, key: k }; }
-$('sy-in').onclick = () => signIn(cfg(), $('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(e => toast(e.message));
-$('sy-up').onclick = () => signUp(cfg(), $('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(e => toast(e.message));
-$('sy-out').onclick = () => signOut().then(() => { toast('Signed out'); drawSync(); });
-export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-cfg').hidden = true; $('sy-auth').hidden = s.signedIn; $('sy-out').hidden = !s.signedIn; }
+/* ---- account: sign in, agree, sign out, delete (sync.js talks to the server, account.js holds the words) ---- */
+// The project address and publishable key are meant to be public: rows are protected by sign-in and row-level security.
+const problem = e => toast(e.message);
+$('sy-google').onclick = () => google().catch(problem);
+$('sy-in').onclick = () => signIn($('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(problem);
+// Each account has its own log on this phone. Another person signing in puts the present log away under its owner's id
+// (never deletes it) and opens their own. A log made before signing in goes to whoever signs in first.
+const PERSONAL = ['send.wall', 'send.strava', 'send.use', 'send.healthAt', 'send.backupAt', 'send.ai', 'send.strava.msg'];
+const fill = d => { db.items = d?.items || []; db.me = d?.me || {}; db.pulledAt = d?.pulledAt || 0; db.fullPullAt = d?.fullPullAt || 0; db.owner = d?.owner || null; };
+const redraw = () => { W.s = null; part = null; ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); drawYou.last = null; $('consent').hidden = true; consentLater = false; render(); };
+async function adopt(uid) {
+  if (!db.owner || db.owner === uid) { if (!db.owner) { db.owner = uid; const m = db.items.find(x => x.id === 'me'); if (m) m.upd = 1; saveLocal(); } return; }   // settings already online win over the ones picked on this phone before signing in
+  await merged;   // never put away half a log
+  const keep = Object.fromEntries(PERSONAL.map(k => [k, localStorage.getItem(k)]).filter(x => x[1] != null)), old = db.owner;
+  try { await withTimeout(idbDo('readwrite', o => o.put(JSON.stringify({ ...db, keep }), 'acct:' + old)), 8000); } catch { throw new Error('Could not put the other person’s log away safely, so nothing was changed. Sign out and try again.'); }
+  const mine = readJSON(await withTimeout(idbDo('readonly', o => o.get('acct:' + uid)), 8000).catch(() => null));
+  PERSONAL.forEach(k => localStorage.removeItem(k)); for (const [k, v] of Object.entries(mine?.keep || {})) localStorage.setItem(k, v);
+  fill(mine); db.owner = uid; saveLocal(); location.hash = 'home'; redraw();
+}
+// takes this account's log, photos and settings off this phone
+async function clearPhone() {
+  localStorage.setItem('send.wipe', JSON.stringify(['acct:' + db.owner, ...db.items.map(x => imgKey(x.id))]));
+  PERSONAL.forEach(k => localStorage.removeItem(k)); fill(null); saveLocal();
+  const done = await finishWipe().then(() => true, () => false);
+  location.hash = 'home'; redraw(); return done;
+}
+const HALF = 'This phone is not fully cleared yet: close Send and open it again to finish.';
+const sure = html => { $('sy-sure').hidden = !html; $('sy-sure').innerHTML = html || ''; };
+$('sy-out').onclick = () => sure('<p>Sign out of this phone?</p><button type="button" class="ghost" data-y="keep">Sign out, keep my log here</button><button type="button" class="ghost" data-y="clear">Sign out and clear this phone</button><p class="hint">Clearing also removes your project photos: they are only on this phone.</p><button type="button" class="link" data-y="">Cancel</button>');
+$('sy-del').onclick = () => sure('<p><b>Delete your account and everything in it?</b> Your online log goes at once and can’t be brought back. This phone is cleared too, photos included.</p><button type="button" class="ghost" data-y="save">Download my log first</button><button type="button" class="ghost danger" data-y="del">Delete everything</button><button type="button" class="link" data-y="">Cancel</button>');
+$('sy-sure').onclick = async e => {
+  const b = e.target.closest('[data-y]'); if (!b) return; const y = b.dataset.y;
+  if (y === 'save') { $('b-exp').click(); return; } if (!y) { sure(); return; }
+  $('sy-sure').querySelectorAll('button').forEach(x => x.disabled = true);
+  try {
+    if (y === 'clear') { if (!db.me.consent || !await allSent()) throw new Error('Not everything is stored online yet, so nothing was cleared. Download a backup, or sign out and keep the log here.'); await signOut(); toast(await clearPhone() ? 'Signed out, phone cleared' : 'Signed out. ' + HALF); }
+    else if (y === 'keep') { await signOut(); toast('Signed out'); }
+    else { await deleteAccount(); toast(await clearPhone() ? 'Your account and log are deleted' : 'Your online account is deleted. ' + HALF); }
+    sure();
+  } catch (er) { toast(er.message); $('sy-sure').querySelectorAll('button').forEach(x => x.disabled = false); }
+  drawSync();
+};
+// nothing goes online before a clear yes
+let consentLater = false;
+function askConsent(force) {
+  if (!signedIn() || (consentLater && !force) || !$('consent').hidden) return;
+  $('consent').innerHTML = consentHtml(esc(syncState().email || '')); $('consent').hidden = false; $('cs-18').focus({ preventScroll: true });
+}
+function askJoin() { if (!$('consent').hidden) return; $('consent').innerHTML = joinHtml; $('consent').hidden = false; $('jn-yes').focus({ preventScroll: true }); drawSync(); }
+$('consent').onchange = () => { $('cs-yes').disabled = !$('cs-18').checked; };
+$('consent').onclick = e => { if (e.target.closest('#jn-yes')) google().catch(problem); else if (e.target.closest('#jn-no')) { $('consent').hidden = true; toast('You can sign in later, in Settings'); } else if (e.target.closest('#cs-yes')) { $('consent').hidden = true; setMe({ consent: { v: CONSENT_V, at: new Date().toISOString() } }); toast('Thanks. Your log is being stored'); } else if (e.target.closest('#cs-no')) { consentLater = true; $('consent').hidden = true; toast('Fine. Your log stays on this phone'); } };
+$('consent').onkeydown = e => { if (e.key === 'Escape') ($('cs-no') || $('jn-no')).click(); };
+$('sy-ask').onclick = () => askConsent(true);
+export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-auth').hidden = s.signedIn; $('sy-acts').hidden = !s.signedIn; $('sy-ask').hidden = !s.asking; if (!s.signedIn) sure(); drawAi(); }
+// the two AI buttons send photos to Google, so they only show for accounts that may use them
+function drawAi() { const on = aiOn(); $('f-photo').closest('label').hidden = !on; $('m-aibox').hidden = !on; drawParts(); }
+const asMe = async () => { const t = await token(); return { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }; };
+// three questions for someone new, instead of an empty app
+const SG = {};
+function drawBegin() {
+  const el = $('h-start'), show = !db.me.started && !live('climb').length && !live('check').length; if (el.hidden === !show) return; el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
+  el.innerHTML = startHtml; Object.keys(SG).forEach(k => delete SG[k]);
+  chips($('sg-g0'), GR.map((g, i) => [i, g]), () => SG.g0 ?? '', v => { SG.g0 = +v; }); chips($('sg-goal'), GR.map((g, i) => [i, g]), () => SG.goal ?? '', v => { SG.goal = +v; }); chips($('sg-n'), [1, 2, 3, 4, 5].map(n => [n, n]), () => SG.planN ?? '', v => { SG.planN = +v; });
+  $('sg-ok').onclick = () => { setMe({ started: today(), ...SG }); window.scrollTo(0, 0); }; $('sg-skip').onclick = () => setMe({ started: today() });
+}
 $('b-exp').onclick = () => { const b = new Blob([JSON.stringify({ app: 'send', v: 2, exported: new Date().toISOString(), items: db.items.filter(x => !x.deleted), me: db.me }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'send-backup-' + today() + '.json'; a.click(); localStorage.setItem('send.backupAt', Date.now()); drawData(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 $('b-imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (d.app !== 'send') throw new Error('not a Send backup'); let n = 0; for (const it of d.items || []) { if (!db.items.some(x => x.id === it.id)) { db.items.push({ ...it, dirty: true }); n++; } } Object.assign(db.me, d.me || {}); saveLocal(); pushSoon(); render(); $('b-st').textContent = `Restored ${n} entries.`; } catch (er) { $('b-st').textContent = 'Could not restore: ' + er.message; } e.target.value = ''; };
 
@@ -987,14 +1054,14 @@ function drawData() {
   const its = db.items.filter(x => !x.deleted && x.kind !== 'me'), days = its.map(x => x.day).filter(Boolean).sort();
   const kb = Math.round(JSON.stringify(db).length / 1024), on = signedIn(), bk = +localStorage.getItem('send.backupAt') || 0;
   const home = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const lines = [`${its.length} entries${days.length ? ' since ' + new Date(days[0] + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : ''} (${kb < 1024 ? kb + ' KB' : (kb / 1024).toFixed(1) + ' MB'}). Nothing is ever erased: deleting hides an entry.`,
+  const lines = [`${its.length} entries${days.length ? ' since ' + new Date(days[0] + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : ''} (${kb < 1024 ? kb + ' KB' : (kb / 1024).toFixed(1) + ' MB'}). Deleting an entry hides it, so it can be brought back.`,
     `On this phone: ${[store.idb && 'main copy', store.ls && 'second copy'].filter(Boolean).join(' + ') || 'NOT SAVING'}${store.persisted ? ', protected from clean-up' : ''}.`,
-    on ? 'Online: yes, copied by itself.' : 'Online: no. Sign in above, and a lost phone loses nothing.',
+    on && db.me.consent ? 'Online: yes, copied by itself.' : on ? 'Online: no. Nothing is sent until you agree above.' : 'Online: no. Sign in above, and a lost phone loses nothing.',
     `Last downloaded backup: ${bk ? new Date(bk).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'never'}.`];
   $('d-st').innerHTML = lines.map(l => `<span>${esc(l)}</span>`).join('');
   // Home nudge: the one thing that would protect the log most right now
   let n = '';
-  if (its.length >= 3 && !on) n = home ? 'Your log is only on this phone. Set up sync so it is never lost' : 'Your log is only in this browser. Add Send to your Home Screen and set up sync so it is never lost';
+  if (its.length >= 3 && !on) n = home ? 'Your log is only on this phone. Sign in so it is never lost' : 'Your log is only in this browser. Add Send to your Home Screen and sign in so it is never lost';
   else if (its.length >= 3 && !home && /iPhone|iPad/.test(navigator.userAgent)) n = 'Add Send to your Home Screen: Safari can clear sites you have not opened for a while';
   else if (its.length >= 20 && Date.now() - bk > 30 * 864e5) n = 'Download this month\'s backup: the free Supabase plan keeps no backups of its own';
   $('hk-paste2').hidden = !localStorage.getItem('send.healthAt');
@@ -1082,7 +1149,7 @@ function drawReady() {
   const t = today(), checks = live('check'), climbs = live('climb'), raw = checks.find(c => c.day === t), check = withSore(raw);
   $('hg-sore').innerHTML = sorePrompt(+check?.fingers || 3) || '<a class="nudge" href="#hand">Sore finger? Mark it on a hand<b>›</b></a>'; drawVoice();
   if (!$('v-hand').hidden) drawHand();
-  const fRecs = [...live('hang'), ...live('hangs'), ...live('train')], best = maxGrade(live('climb'), t, dayAdd), loads = [...live('climb'), ...fRecs].map(x => ({ day: x.day, kind: x.kind, type: x.type, rpe: +x.rpe || 0, top: x.hard ?? -1, ...fingerLoad(x, best) })).filter(l => l.fl > 0);
+  const fRecs = [...live('hang'), ...live('hangs'), ...live('train')], best = maxGrade(live('climb'), t, dayAdd) ?? db.me.g0 ?? null, loads = [...live('climb'), ...fRecs].map(x => ({ day: x.day, kind: x.kind, type: x.type, rpe: +x.rpe || 0, top: x.hard ?? -1, ...fingerLoad(x, best) })).filter(l => l.fl > 0);
   TUNE = tune({ checks, climbs, loads: topLoads(loads, best), best, fade: stamina(climbs.filter(c => c.day < t && c.day >= dayAdd(t, -180))).fade, today: t, dayAdd, off: db.me.notme || [] });
   drawParts();
   if (!check || ckEdit) {
@@ -1220,7 +1287,7 @@ function drawParts() {
   document.querySelectorAll('#tabs a').forEach(a => { a.hidden = fold.includes(a.dataset.v); });
   $('tab-more').hidden = !fold.length; $('tab-more').toggleAttribute('aria-current', fold.includes(cur));
   $('more').innerHTML = fold.map(k => `<a href="#${k}">${PARTN[k]}</a>`).join('') + '<button type="button" class="link" id="more-all">Always show all tabs</button>';
-  b.dataset.k = second; b.querySelector('use').setAttribute('href', '#' + SECOND[second][1]); b.lastChild.textContent = SECOND[second][0];
+  b.dataset.k = second; b.querySelector('use').setAttribute('href', '#' + SECOND[second][1]); b.lastChild.textContent = second === 'food' && !aiOn() ? 'Log food' : SECOND[second][0];
 }
 $('tab-more').onclick = () => { const m = $('more'); m.hidden = !m.hidden; $('tab-more').setAttribute('aria-expanded', String(!m.hidden)); };
 $('more').onclick = e => { if (e.target.closest('#more-all')) { setMe({ notme: [...new Set([...(db.me.notme || []), 'tabs'])] }); $('more').hidden = true; } };
@@ -1380,7 +1447,7 @@ export function render() {
   $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.src === 'Apple Health' ? 'Health' : x.name)} · ${x.min} min${x.kcal ? ' · ' + x.kcal + ' kcal' : ''}${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · felt ' + EFFORT[x.rpe] + (x.rpeAuto ? ', going by your heart rate <button class="link" data-rerate="' + esc(x.id) + '">change</button>' : '') : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
   $('m-names').innerHTML = [...new Set([...openProj().map(p => p.name), ...live('move').map(x => x.what).filter(Boolean)])].map(n => `<option value="${esc(n)}">`).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}${x.ref ? ' · ' + esc(x.who || 'reference') : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
-  drawReady(); drawStrava(); drawData(); sGoal(); if (document.activeElement !== $('s-name')) $('s-name').value = db.me.name || ''; showS?.(); showG?.(); showPct(); drawHang(); drawSync();
+  drawBegin(); drawReady(); drawStrava(); drawData(); sGoal(); if (document.activeElement !== $('s-name')) $('s-name').value = db.me.name || ''; showS?.(); showG?.(); showPct(); drawHang(); drawSync();
 }
 
 // Safe start: if the last start never finished (the phone froze or was closed on a white screen), don't try again
@@ -1411,7 +1478,7 @@ localStorage.setItem('send.booting', String(Date.now()));
 loadLocal(); route(); render(); window.__sendUp = true; document.getElementById('boot-slow')?.remove();
 localStorage.removeItem('send.booting');
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('/sw.js').catch(() => { });
-mergeIdb().then(sweepPhotos).catch(() => { }); navigator.storage?.persist?.().then(g => { store.persisted = g; }).catch(() => { });
+merged = mergeIdb(); merged.then(sweepPhotos).catch(() => { }); navigator.storage?.persist?.().then(g => { store.persisted = g; }).catch(() => { });
 { const m = localStorage.getItem('send.strava.msg'); if (m) { localStorage.removeItem('send.strava.msg'); setTimeout(() => toast(m), 300); }
   const st = stGet(); if (st?.refresh && (!st.last || Date.now() - st.last > 3 * 36e5)) setTimeout(() => importStrava(!!st.last), 800); }
-initSync({ db, saveLocal, afterSync, drawSync });
+merged.then(() => initSync({ db, saveLocal, afterSync, drawSync, adopt, askConsent, askJoin, say: toast, cfg: { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY } }));

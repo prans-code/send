@@ -23,13 +23,13 @@ export const maxHard = (n, best) => n <= 2 || best == null || best <= 2 ? 1 : 2;
    and .top (counts as one of the week's hard days: maximal hangs, limit or board climbing, effort 8+, or a send at your best grade); trains = off-wall sessions;
    R = today's readiness or null before the check-in; fingers = today's tap 1-5 or null; n = climbing days a week;
    allowed = weekdays you can climb (0 = Sunday), empty = any; fix = { day: 'climb' | 'off' } set by you; best = best grade, 90 days;
-   gap and ready = your own values from advice.js, never below the defaults */
-export function planWeek({ today, dayAdd, climbDays, loads, trains = [], R = null, fingers = null, n, allowed = [], fix = {}, best = null, gap = GAP, ready: need = READY }) {
+   gap and ready = your own values from advice.js, never below the defaults; most = upper limit on hard days, lower during a gentle start (setup.js) */
+export function planWeek({ today, dayAdd, climbDays, loads, trains = [], R = null, fingers = null, n, allowed = [], fix = {}, best = null, gap = GAP, ready: need = READY, most = 2 }) {
   gap = Math.max(GAP, gap); need = Math.max(READY, need);
   const days = [0, 1, 2, 3, 4, 5, 6].map(d => dayAdd(today, d)), past = [6, 5, 4, 3, 2, 1].map(d => dayAdd(today, -d));
   const hardDays = new Set(loads.filter(l => l.hard).map(l => l.day)), topDays = new Set(loads.filter(l => l.top).map(l => l.day)), climbed = climbDays.has(today);
   const pastT = past.map(d => +topDays.has(d));
-  const pastC = past.map(d => +climbDays.has(d)), pastH = past.map(d => +hardDays.has(d)), hMax = maxHard(n, best);
+  const pastC = past.map(d => +climbDays.has(d)), pastH = past.map(d => +hardDays.has(d)), hMax = Math.min(most, maxHard(n, best));
   // your usual weekdays (climbed on 40% or more of the last 8 weeks) break ties
   const wk = Math.max(1, Math.min(8, Math.ceil(daysBetween([...climbDays].sort()[0] || today, today) / 7))), from = dayAdd(today, -56), habit = [0, 0, 0, 0, 0, 0, 0];
   for (const d of climbDays) if (d > from) habit[wdOf(d)]++;
@@ -114,14 +114,14 @@ const TITLE = { hard: 'Hard day', volume: 'Lots of easier climbs', technique: 'T
 const SHORT = { hard: 'Hard', volume: 'Easier', technique: 'Skills', gentle: 'Gentle', support: 'Train', rest: 'Rest', done: 'Done' };
 
 // [title, what to do, screen] for one planned day. hangs = you use a hangboard; load = weight line for max hangs
-export function dayText(d, { GR, best, hangs, project, session, weak, shift = 0 }) {
+export function dayText(d, { GR, best, hangs, project, session, weak, shift = 0, mins = null, atHome = false }) {
   const g = (a, b) => { a = Math.max(0, a); b = Math.max(0, b); return a === b ? GR[a] : `${GR[a]}–${GR[b]}`; };
   switch (d.type) {
     case 'hard': return [hangs ? 'Max hangs, then hard climbing' : 'Hard climbing', (project ? `Give ${project.name} (${GR[project.grade]}) your best tries` : best != null ? `Try ${g(best, Math.min(GR.length - 1, best + 1))}` : 'Your hardest problems') + ', with 3–5 min rest between them. Stop when moves get sloppy.', hangs ? 'hang' : 'climb'];
     case 'volume': return ['Lots of easier climbs', (best != null ? `Lots of ${g(best - 3 + shift, best - 2 + shift)}` : 'Lots of easy problems') + `, each one done well${weak ? `, mostly on ${weak}, where you have most to gain` : ''}. Finish with something left.`, 'climb'];
     case 'technique': return ['Technique', (best != null ? `${g(best - 3 + shift, best - 2 + shift)}, slowly: ` : 'Easy problems, slowly: ') + 'quiet feet and straight arms. Film one and look at it in Move.', 'move'];
     case 'gentle': return ['Big holds only', 'If your fingers feel fine that day: jugs and slopers, open hand, no hard moves. Skip it if they are still sore.', 'climb'];
-    case 'support': return [focusName(d.focus), '30–45 min off the wall, nothing too hard. Your fingers get the day off.', 'train'];
+    case 'support': return [focusName(d.focus), `${mins || '30–45'} min ${atHome ? 'at home, with what you have' : 'off the wall'}, nothing too hard. Your fingers get the day off.`, 'train'];
     case 'done': return ['Climbed', session || '', 'climb'];
   }
   return ['Rest', 'Sleep, eat, walk. Recovery is part of the plan.', null];

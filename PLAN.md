@@ -42,7 +42,8 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 ## Send learns from every climber (agreed 25 December 2026)
 - ~~Stage 1, Send learns you: advice that checks itself, hard days, session length, rest and climbing days adjusted to you, a page with everything Send knows, and parts you never use folded away.~~ **Built 25 December 2026**, not tested on iPhone.
 - **Stage 2, safe for other people. Done, live since 27 December 2026 (check on iPhone still to do):** settings saved per account, one invite link that adds people by itself, Google sign-in, short start, privacy page and consent, delete account, AI photos only for allowed accounts. Adults only.
-- **Next, stage 3, better for everyone:** an opt-in weekly summary with no name, food, notes, photos or sore-finger details; group results only from 10 people.
+- **Stage 3, better for everyone. Built 27 December 2026, goes live once the database file is run again and you say yes:** an opt-in weekly summary with no name, food, notes, photos or sore-finger details; group results only from 10 people.
+- **Next:** small rounds that find where the advice is most often wrong and fix it. From about 30 people sharing, better starting settings, each one approved by you.
 
 ## Later
 5. **"Good versus bad climbing" model (your friend's idea).** Train a model on pose data from labelled climbing.

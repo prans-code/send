@@ -1,6 +1,7 @@
 // Send — bouldering training app. Plain ES module, no build step.
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
-import { initSync, pushSoon, syncState, google, signIn, signOut, allSent, deleteAccount, token, aiOn, signedIn } from './sync.js';
+import { initSync, pushSoon, syncState, google, signIn, signOut, allSent, deleteAccount, token, aiOn, signedIn, shareInfo, setShare, sendWeek, groupResults } from './sync.js';
+import { SHARE_V, lastWeek, weekSummary, askShareHtml, sharingHtml, groupHtml } from './share.js';
 import { CONSENT_V, consentHtml, joinHtml, startHtml } from './account.js';
 
 const $ = id => document.getElementById(id);
@@ -116,22 +117,22 @@ const whenOpts = () => { const t = today(); return [[t, 'Today'], [dayAdd(t, -1)
 const minOpts = [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [150, '2 h 30'], [180, '3 h']];
 
 /* ================= routing ================= */
-const VIEWS = ['knows', 'home', 'climb', 'wall', 'project', 'hand', 'share', 'session', 'hang', 'train', 'food', 'move', 'set', 'plan', 'progress'];
-const TITLES = { knows: 'You and Send', home: 'Send', climb: 'Climbing', wall: 'At the wall', project: 'Project', hand: 'Sore finger', share: 'Your picture', session: 'One session', hang: 'Fingers', train: 'Training', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
+const VIEWS = ['knows', 'group', 'home', 'climb', 'wall', 'project', 'hand', 'share', 'session', 'hang', 'train', 'food', 'move', 'set', 'plan', 'progress'];
+const TITLES = { knows: 'You and Send', group: 'Group results', home: 'Send', climb: 'Climbing', wall: 'At the wall', project: 'Project', hand: 'Sore finger', share: 'Your picture', session: 'One session', hang: 'Fingers', train: 'Training', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
 let part = null; // the body part tapped on Home
 function route() {
   const [hv, hid] = location.hash.slice(1).split('/'), v = VIEWS.includes(hv) ? hv : 'home'; route.id = null; try { route.id = hid ? decodeURIComponent(hid) : null; } catch { }
   VIEWS.forEach(x => $('v-' + x).hidden = x !== v);
-  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === (v === 'plan' || v === 'progress' || v === 'share' || v === 'knows' ? 'home' : v === 'hand' ? 'hang' : v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v)));
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === (v === 'plan' || v === 'progress' || v === 'share' || v === 'knows' || v === 'group' ? 'home' : v === 'hand' ? 'hang' : v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v)));
   $('title').textContent = TITLES[v]; window.scrollTo(0, 0);
   $('h-date').hidden = v !== 'home'; document.body.dataset.view = v;
   // lines, scores and the wall draw themselves in when a screen opens (CSS does the work; skipped with reduced motion)
   document.body.classList.remove('enter'); void document.body.offsetWidth; document.body.classList.add('enter');
   clearTimeout(route.t); route.t = setTimeout(() => document.body.classList.remove('enter'), 1600);
-  const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' || v === 'knows' ? 'progress' : v));
+  const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' || v === 'knows' || v === 'group' ? 'progress' : v));
   if ($('toast').classList.contains('act') && !toast.keep) $('toast').classList.remove('on', 'act'); toast.keep = false;
   if (part) { part = null; drawYou(); }
-  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'knows') drawKnows(); opened(v); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
+  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'knows') drawKnows(); if (v === 'group') drawGroup(); opened(v); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -1032,10 +1033,32 @@ function askConsent(force) {
 }
 function askJoin() { if (!$('consent').hidden) return; $('consent').innerHTML = joinHtml; $('consent').hidden = false; $('jn-yes').focus({ preventScroll: true }); drawSync(); }
 $('consent').onchange = () => { $('cs-yes').disabled = !$('cs-18').checked; };
-$('consent').onclick = e => { if (e.target.closest('#jn-yes')) google().catch(problem); else if (e.target.closest('#jn-no')) { $('consent').hidden = true; toast('You can sign in later, in Settings'); } else if (e.target.closest('#cs-yes')) { $('consent').hidden = true; setMe({ consent: { v: CONSENT_V, at: new Date().toISOString() } }); toast('Thanks. Your log is being stored'); } else if (e.target.closest('#cs-no')) { consentLater = true; $('consent').hidden = true; toast('Fine. Your log stays on this phone'); } };
-$('consent').onkeydown = e => { if (e.key === 'Escape') ($('cs-no') || $('jn-no')).click(); };
+$('consent').onclick = e => { if (e.target.closest('#sh-yes')) { e.target.disabled = true; startSharing().finally(() => { e.target.disabled = false; }); } else if (e.target.closest('#sh-no')) $('consent').hidden = true; else if (e.target.closest('#jn-yes')) google().catch(problem); else if (e.target.closest('#jn-no')) { $('consent').hidden = true; toast('You can sign in later, in Settings'); } else if (e.target.closest('#cs-yes')) { $('consent').hidden = true; setMe({ consent: { v: CONSENT_V, at: new Date().toISOString() } }); toast('Thanks. Your log is being stored'); } else if (e.target.closest('#cs-no')) { consentLater = true; $('consent').hidden = true; toast('Fine. Your log stays on this phone'); } };
+$('consent').onkeydown = e => { if (e.key === 'Escape') ($('cs-no') || $('jn-no') || $('sh-no')).click(); };
 $('sy-ask').onclick = () => askConsent(true);
-export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-auth').hidden = s.signedIn; $('sy-acts').hidden = !s.signedIn; $('sy-ask').hidden = !s.asking; if (!s.signedIn) sure(); drawAi(); }
+export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-auth').hidden = s.signedIn; $('sy-acts').hidden = !s.signedIn; $('sy-ask').hidden = !s.asking; if (!s.signedIn) sure(); drawAi(); drawSharing(); }
+// the weekly summary: off unless switched on, and the sheet shows the very numbers that would be sent
+function mySummary() {
+  const t = today(), climbs = live('climb'), checks = live('check'), best = maxGrade(climbs, t, dayAdd), recs = [...climbs, ...live('hang'), ...live('hangs'), ...live('train')];
+  const loads = topLoads(recs.map(x => ({ day: x.day, kind: x.kind, type: x.type, rpe: +x.rpe || 0, top: x.hard ?? -1, ...fingerLoad(x, best) })).filter(l => l.fl > 0), best), week = lastWeek(t, dayAdd);
+  return { week, ...weekSummary({ climbs, hist: adviceHistory({ checks, climbs, loads, today: t, dayAdd }), half: LEARNED?.facts.some(f => f[3] === 'half') && !isOff('half') ? LEARNED.half : null, week, dayAdd }) };
+}
+let shOpen = false;
+function drawSharing() {
+  const i = shareInfo(), on = !!i?.on && db.me.share?.v === SHARE_V; $('sy-share').hidden = !i; $('sy-group').hidden = !i?.owner;
+  $('sy-share').textContent = on ? 'Sharing a weekly summary: on' : 'Help make Send better'; $('sy-share').setAttribute('aria-expanded', on && shOpen);
+  $('sy-sharing').hidden = !(on && shOpen); $('sy-sharing').innerHTML = on && shOpen ? sharingHtml(mySummary()) : '';
+}
+$('sy-share').onclick = () => { if (shareInfo()?.on && db.me.share?.v === SHARE_V) { shOpen = !shOpen; drawSharing(); return; } $('consent').innerHTML = askShareHtml(mySummary()); $('consent').hidden = false; $('sh-yes').focus({ preventScroll: true }); };
+$('sy-sharing').onclick = async e => { const b = e.target.closest('[data-sh=off]'); if (!b) return; b.disabled = true; try { await setShare(false); shOpen = false; setMe({ share: null }); toast('Sharing is off, and what you shared is deleted'); } catch (er) { b.disabled = false; problem(er); } drawSync(); };
+async function startSharing() { try { await setShare(true); $('consent').hidden = true; setMe({ share: { v: SHARE_V, last: '' } }); await shareWeek(); toast('Thank you. Sharing is on'); } catch (er) { problem(er); } drawSync(); }
+// once per finished week, on whichever phone gets there first
+let shBusy = false;
+async function shareWeek() {
+  if (shBusy || !shareInfo()?.on || db.me.share?.v !== SHARE_V || !LEARNED) return; const s = mySummary(); if (s.week <= (db.me.share.last || '')) return;
+  shBusy = true; try { if (await sendWeek(s)) setMe({ share: { v: SHARE_V, last: s.week } }); } catch { /* tried again at the next sync */ } shBusy = false;
+}
+async function drawGroup() { $('gr-body').innerHTML = '<p class="hint">Loading…</p>'; try { const r = signedIn() ? await groupResults() : null; $('gr-body').innerHTML = groupHtml(r); } catch (e) { $('gr-body').innerHTML = `<p class="hint">Could not load: ${esc(e.message)}</p>`; } }
 // the two AI buttons send photos to Google, so they only show for accounts that may use them
 function drawAi() { const on = aiOn(); $('f-photo').closest('label').hidden = !on; $('m-aibox').hidden = !on; drawParts(); }
 const asMe = async () => { const t = await token(); return { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }; };
@@ -1481,4 +1504,4 @@ if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator
 merged = mergeIdb(); merged.then(sweepPhotos).catch(() => { }); navigator.storage?.persist?.().then(g => { store.persisted = g; }).catch(() => { });
 { const m = localStorage.getItem('send.strava.msg'); if (m) { localStorage.removeItem('send.strava.msg'); setTimeout(() => toast(m), 300); }
   const st = stGet(); if (st?.refresh && (!st.last || Date.now() - st.last > 3 * 36e5)) setTimeout(() => importStrava(!!st.last), 800); }
-merged.then(() => initSync({ db, saveLocal, afterSync, drawSync, adopt, askConsent, askJoin, say: toast, cfg: { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY } }));
+merged.then(() => initSync({ db, saveLocal, afterSync, drawSync, adopt, askConsent, askJoin, shareWeek, say: toast, cfg: { url: SUPABASE_URL, key: SUPABASE_PUBLISHABLE_KEY } }));

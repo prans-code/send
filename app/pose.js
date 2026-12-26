@@ -1,5 +1,5 @@
 // Body tracking with Google MediaPipe Pose Landmarker, running on the phone.
-// v2 (20 Dec 2026): bigger model (full live, heavy for uploaded video), One Euro smoothing, steadier hips,
+// v2 (20 Dec 2026): bigger model ("full"), One Euro smoothing, steadier hips,
 // a "hips over feet" green/red cue, and an annotated replay video you can save.
 const VER = '0.10.14';
 const LIB = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
@@ -8,14 +8,16 @@ const $ = id => document.getElementById(id);
 const lms = {};              // landmarkers by model size, made once
 let stream = null, raf = 0, rows = [], running = false, thumbs = [], rec = null, recChunks = [], srcBlob = null, srcIsFile = false, t0 = 0, detBase = 0, detLast = 0, filt = {}, cur = null;
 
-// What the first use still has to download, in MB, rounded: the two models (30.7 and 9.4 MB) and the engine that runs them
-// (about 3 MB packed). A video needs both models, the live camera only the smaller one. 0 = already on this phone.
-const MB = { heavy: 30.7, full: 9.4, engine: 3 };
+// What the first use still has to download, in MB, rounded: the model (9.4 MB) and the engine that runs it (about 3 MB packed).
+// 0 = already on this phone. Videos used a second, 30.7 MB "heavy" model until 27 December 2026: on 20 test clips the smaller one gave
+// the same coaching at about three times the speed per frame (see PLAN.md), so a phone that still holds the heavy one lets go of it here.
+const MB = { full: 9.4, engine: 3 };
 export async function toDownload() {
-  const has = async u => { try { return !!await caches.match(u); } catch { return false; } }, full = await has(MODEL('full')), heavy = await has(MODEL('heavy'));
-  const base = full ? 0 : MB.full + MB.engine; return { live: Math.round(base), video: Math.round(base + (heavy ? 0 : MB.heavy)) };
+  try { await (await caches.open('send-libs-1')).delete(MODEL('heavy')); } catch { }
+  try { if (await caches.match(MODEL('full'))) return 0; } catch { }
+  return Math.round(MB.full + MB.engine);
 }
-// "full" is about 3 points of accuracy-score better than lite on Google's benchmark and still real-time on a phone; "heavy" is best but too slow live, fine for a saved video.
+// "full" is about 3 points of accuracy-score better than lite on Google's benchmark and still real-time on a phone.
 async function landmarker(kind) {
   if (lms[kind]) return lms[kind];
   $('m-st').textContent = `Loading the body tracker (${Math.round(MB[kind])} MB the first time)…`;
@@ -77,7 +79,7 @@ export function guessWall(rs) {
   if (p.length < 15) return null;
   const pm = p[p.length >> 1], tm = t.length ? t[t.length >> 1] : 0;
   // leaning towards the wall comes first: on an easy slab people crouch forward so far that the tilt alone looks like a roof
-  const wall = pm <= -9 ? 'slab' : (pm >= 15 && tm >= 35) || pm >= 25 || tm >= 50 ? 'roof' : pm >= 12 ? 'overhang' : 'vertical'; // 12, not 9: one World Cup boulder measured 1 to 11 degrees from four clips
+  const wall = pm <= -9 ? 'slab' : (pm >= 15 && tm >= 35) || pm >= 25 || tm >= 45 ? 'roof' : pm >= 12 ? 'overhang' : 'vertical'; // 12, not 9: one World Cup boulder measured 1 to 11 degrees from four clips
   const sure = wall === 'roof' ? ((pm >= 20 && tm >= 40) || tm >= 55) : wall === 'vertical' ? Math.abs(pm) <= 5 && tm < 35 : false;
   return { wall, sure, pitch: Math.round(pm), tilt: Math.round(tm), n: p.length };
 }
@@ -219,7 +221,7 @@ function limbs(row, P, Pw, t) {
 
 /* ---------- who is the climber? ---------- */
 // The tracker follows one body, and in a busy gym or a crowd it can jump to someone else. So a saved video is first gone through quickly
-// (eight frames a second, smaller model) for up to three people; who.js joins them into tracks and picks the one that climbs. The full pass then hides the rest of the
+// (eight frames a second) for up to three people; who.js joins them into tracks and picks the one that climbs. The full pass then hides the rest of the
 // picture from the tracker, so there is nobody else to jump to. (Tracking everyone in every frame was slower and drew more skeletons upside down.)
 let who = null, scanned = [], chosen = -1, guide = null, faces = {}, obs = [], join = null, lastBox = null;
 const boxOf = P => { const xs = P.map(p => p.x), ys = P.map(p => p.y); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
@@ -383,7 +385,7 @@ const seek = (v, t) => new Promise(r => { v.onseeked = r; v.currentTime = t; });
 // person: a track number from the last scan, to coach somebody else in the same video
 export async function runVideo(file, person) {
   stopAll(); prep();
-  await landmarker('heavy'); cur = 'heavy';
+  await landmarker('full'); cur = 'full';
   const v = $('m-vid'), cv = $('m-cv');
   srcBlob = file; srcIsFile = true;
   v.srcObject = null; v.src = URL.createObjectURL(file);
@@ -399,7 +401,7 @@ export async function runVideo(file, person) {
   const on = chosen < 0 ? [] : [...who.group(chosen)].map(i => who.tracks[i]), from = on.length ? Math.max(0, Math.min(...on.map(k => k.from)) / 1000 - .5) : 0, to = on.length ? Math.min(v.duration, Math.max(...on.map(k => k.t)) / 1000 + .5) : v.duration;
   for (let t = Math.ceil(from / step) * step; t < to && running; t += step) {
     await seek(v, t);
-    frame(v, cv, Math.round(t * 1000), 'heavy');
+    frame(v, cv, Math.round(t * 1000), 'full');
     $('m-st').textContent = `Tracking video… ${Math.round((t - from) / (to - from || 1) * 100)}%`;
   }
   if (running) finish();
@@ -591,7 +593,7 @@ function hullPerimeter(pts) {
   for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length]; per += Math.hypot(b.x - a.x, b.y - a.y); }
   return per;
 }
-export const MV = 3;           // version of the measurements: pauses and paths from before 25 December 2026 were counted another way, so tries are only compared within a version
+export const MV = 4;           // version of the measurements. 4: videos read by the full model (27 December 2026). 3: pauses and paths from before 25 December 2026 were counted another way, so tries are only compared within a version
 export const MIN_STOP = 1.0;   // seconds; shorter pauses are part of a move
 // A pause is hips that stay inside a small patch of wall (a dispersion test, as used to find where eyes rest: Salvucci & Goldberg 2000),
 // not hips below a speed: at 30 frames a second, one pixel of tracking wobble already looks like movement, so a speed limit found no
@@ -637,7 +639,7 @@ function analyse(all) {
   const camStats = { camPct, cuts, viaPrev, cutRate: Math.round(cutRate * 10) / 10, szDrift: Math.round(szDrift * 100) / 100 };
   // only give up on positions when the line-up itself is unreliable (this app's own cut-offs)
   // (szDrift is kept for the record only: the body's size in the picture also changes with pose, e.g. hanging flat under a roof, then upright at the lip)
-  if ((cuts > 4 && cutRate > 1.5) || (cuts > 1 && cutRate > 2.5)) return { fail: true, kind: 'camera', stats: camStats,
+  if ((cuts > 2 && cutRate > 1.5) || (cuts > 1 && cutRate > 2.5)) return { fail: true, kind: 'camera', stats: camStats,
     why: [`The picture could not be lined up from one frame to the next ${cuts} times (${cutRate.toFixed(1)} per 10 s): the video cuts between shots, or the camera moved too fast and blurred.`,
       'Send follows a moving or zooming camera by lining up the background, but here the line-up was not reliable, so the path, stops and balance would be guesses. Your arm and leg angles below are still fine.'],
     tip: 'Film the whole climb in one shot. Following the climber is fine; quick whip-pans and cuts are not.' };
@@ -658,9 +660,9 @@ function analyse(all) {
   // a climb: hips rose 1.2+ torso lengths; or, on a roof or a traverse, hips travelled 1.5+ in any direction with the feet off the start
   const isClimb = top >= 1.2 || (far >= 1.5 && (roof || feetUp));
   // a clip that starts part-way up: no ground to measure from, but a hand stays above its shoulder most of the time, the hands go to new
-  // holds and the hips travel. Someone talking, walking or doing pull-ups does not do all three. (This app's own cut-offs.)
+  // holds and the hips travel. Someone talking, walking or doing pull-ups does not do all three. A video cut together from several shots is not given this benefit of the doubt. (This app's own cut-offs.)
   const armsUp = R.filter(r => r.hang != null).length / R.length, mvAll = settled(R.map(r => ({ r })), torso);
-  const midway = !isClimb && armsUp >= .6 && far >= .8 && mvAll.h >= 2;
+  const midway = !isClimb && !cuts && armsUp >= .6 && far >= .8 && mvAll.h >= 2;
   if (midway) { a = 0; b = R.length - 1; }
   if (!(a >= 0 && b - a >= 6) || !(isClimb || midway)) return { fail: true, kind: 'notclimb', stats: { rise: Math.round(top * 10) / 10, lift: Math.round(lift * 10) / 10 },
     why: [roof ? `Your hips moved ${Math.max(0, far).toFixed(1)} torso lengths from where they started. A roof climb needs about 1.5 or more (a torso length is shoulder to hip, roughly half a metre).` : `Your hips rose ${Math.max(0, top).toFixed(1)} torso lengths and moved ${Math.max(0, far).toFixed(1)} in all. A climb needs a rise of about 1.2, or 1.5 of travel with your feet off the ground (a torso length is shoulder to hip, roughly half a metre).`, `Your feet ${lift >= .25 ? 'left' : 'never left'} their starting height${lift >= .25 ? ' for only a moment' : ` (most they rose: ${lift.toFixed(1)} torso lengths; a climb needs about 0.25 for a sustained stretch)`}.`],

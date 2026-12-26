@@ -40,7 +40,15 @@ function loadLocal() {
   const a = readJSON(localStorage.getItem(LS));
   db.items = a?.items || []; db.me = a?.me || {}; db.pulledAt = a?.pulledAt || 0; db.fullPullAt = a?.fullPullAt || 0; db.owner = a?.owner || null;
 }
+// Clearing this phone: what must go is noted first (send.wipe), so a clear that fails is finished at the next start
+// and the old log is never merged back in.
+async function finishWipe() {
+  const w = readJSON(localStorage.getItem('send.wipe')); if (!w) return;
+  await withTimeout(idbDo('readwrite', o => { w.forEach(k => o.delete(k)); return o.put(JSON.stringify(db), LS); }), 8000);
+  localStorage.removeItem('send.wipe');
+}
 async function mergeIdb() {
+  try { await finishWipe(); } catch { store.idb = false; return; }
   let b; try { b = readJSON(await withTimeout(idbDo('readonly', o => o.get(LS)), 4000)); } catch { store.idb = false; return; }
   if (b?.owner && db.owner && b.owner !== db.owner) { saveLocal(); return; }   // an older copy that belongs to someone else
   if (b?.owner && !db.owner) db.owner = b.owner;
@@ -995,11 +1003,12 @@ async function adopt(uid) {
 }
 // takes this account's log, photos and settings off this phone
 async function clearPhone() {
-  const uid = db.owner, photos = db.items.map(x => imgKey(x.id));
+  localStorage.setItem('send.wipe', JSON.stringify(['acct:' + db.owner, ...db.items.map(x => imgKey(x.id))]));
   PERSONAL.forEach(k => localStorage.removeItem(k)); fill(null); saveLocal();
-  try { await withTimeout(idbDo('readwrite', o => { o.delete('acct:' + uid); photos.forEach(k => o.delete(k)); return o.put(JSON.stringify(db), LS); }), 8000); } catch { }
-  location.hash = 'home'; redraw();
+  const done = await finishWipe().then(() => true, () => false);
+  location.hash = 'home'; redraw(); return done;
 }
+const HALF = 'This phone is not fully cleared yet: close Send and open it again to finish.';
 const sure = html => { $('sy-sure').hidden = !html; $('sy-sure').innerHTML = html || ''; };
 $('sy-out').onclick = () => sure('<p>Sign out of this phone?</p><button type="button" class="ghost" data-y="keep">Sign out, keep my log here</button><button type="button" class="ghost" data-y="clear">Sign out and clear this phone</button><p class="hint">Clearing also removes your project photos: they are only on this phone.</p><button type="button" class="link" data-y="">Cancel</button>');
 $('sy-del').onclick = () => sure('<p><b>Delete your account and everything in it?</b> Your online log goes at once and can’t be brought back. This phone is cleared too, photos included.</p><button type="button" class="ghost" data-y="save">Download my log first</button><button type="button" class="ghost danger" data-y="del">Delete everything</button><button type="button" class="link" data-y="">Cancel</button>');
@@ -1008,9 +1017,9 @@ $('sy-sure').onclick = async e => {
   if (y === 'save') { $('b-exp').click(); return; } if (!y) { sure(); return; }
   $('sy-sure').querySelectorAll('button').forEach(x => x.disabled = true);
   try {
-    if (y === 'clear') { if (!db.me.consent || !await allSent()) throw new Error('Not everything is stored online yet, so nothing was cleared. Download a backup, or sign out and keep the log here.'); await signOut(); await clearPhone(); toast('Signed out, phone cleared'); }
+    if (y === 'clear') { if (!db.me.consent || !await allSent()) throw new Error('Not everything is stored online yet, so nothing was cleared. Download a backup, or sign out and keep the log here.'); await signOut(); toast(await clearPhone() ? 'Signed out, phone cleared' : 'Signed out. ' + HALF); }
     else if (y === 'keep') { await signOut(); toast('Signed out'); }
-    else { await deleteAccount(); await clearPhone(); toast('Your account and log are deleted'); }
+    else { await deleteAccount(); toast(await clearPhone() ? 'Your account and log are deleted' : 'Your online account is deleted. ' + HALF); }
     sure();
   } catch (er) { toast(er.message); $('sy-sure').querySelectorAll('button').forEach(x => x.disabled = false); }
   drawSync();

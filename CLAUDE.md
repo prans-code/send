@@ -48,4 +48,9 @@
   - app/sync.js: ids on the server end in ':' + account id (wire/unwire); older rows without it are still read. Nothing is sent before db.me.consent.v >= CONSENT_V (account.js); raise CONSENT_V and the version in privacy.html when what is stored or who sees it changes.
   - db.owner = the account the log on this phone belongs to. Another account signing in stashes the log in IndexedDB 'acct:<id>' (adopt in app.js). New per-person localStorage keys go in PERSONAL.
   - api/_who.js guards /api/food and /api/climb. Google's free tier may use what is sent, so ai stays off for friends (user's decision, 25 Dec 2026).
+- Weekly summary (27 Dec 2026, tested in Chromium with a stand-in server and the SQL in a local Postgres):
+  - app/share.js builds it; the sheet shows the same object that is sent. Part of joining (user's decision, 27 Dec 2026): the consent sheet says what is shared and with whom, one yes covers it, nothing is shared before CONSENT_V 2 is agreed, and the off switch in Settings stays and deletes what was shared (db.me.share = { v, off: true }). Never add name, email, food, weight, notes, sore-finger details, photos or video. Anything new needs a column in `shares`, a higher SHARE_V and a line in privacy.html.
+  - Tables `sharers` and `shares` are closed to the app; only share_state, share_set, share_week and group_results reach them. Switching off or deleting the account cascades.
+  - The results are NOT in the app: the user wants their own Send to be like any other user's (27 Dec 2026). They are on /results (results.html + results.js), not linked from the app.
+  - group_results(): owner only (`invites.owner`), nothing below 10 people, a grade row needs 5. New starting settings from it only from about 30 people, and the user approves each change.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

@@ -51,5 +51,6 @@
 - Weekly summary (27 Dec 2026, tested in Chromium with a stand-in server and the SQL in a local Postgres):
   - app/share.js builds it; the sheet shows the same object that is sent. Off unless switched on (db.me.share.v >= SHARE_V and `sharers` row). Never add name, email, food, weight, notes, sore-finger details, photos or video. Anything new needs a column in `shares`, a higher SHARE_V and a line in privacy.html.
   - Tables `sharers` and `shares` are closed to the app; only share_state, share_set, share_week and group_results reach them. Switching off or deleting the account cascades.
+  - The results are NOT in the app: the user wants their own Send to be like any other user's (27 Dec 2026). They are on /results (results.html + results.js), not linked from the app.
   - group_results(): owner only (`invites.owner`), nothing below 10 people, a grade row needs 5. New starting settings from it only from about 30 people, and the user approves each change.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

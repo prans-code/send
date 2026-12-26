@@ -1,7 +1,7 @@
 // Send — bouldering training app. Plain ES module, no build step.
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
-import { initSync, pushSoon, syncState, google, signIn, signOut, allSent, deleteAccount, token, aiOn, signedIn, shareInfo, setShare, sendWeek, groupResults } from './sync.js';
-import { SHARE_V, lastWeek, weekSummary, askShareHtml, sharingHtml, groupHtml } from './share.js';
+import { initSync, pushSoon, syncState, google, signIn, signOut, allSent, deleteAccount, token, aiOn, signedIn, shareInfo, setShare, sendWeek } from './sync.js';
+import { SHARE_V, lastWeek, weekSummary, askShareHtml, sharingHtml } from './share.js';
 import { CONSENT_V, consentHtml, joinHtml, startHtml } from './account.js';
 
 const $ = id => document.getElementById(id);
@@ -117,22 +117,22 @@ const whenOpts = () => { const t = today(); return [[t, 'Today'], [dayAdd(t, -1)
 const minOpts = [[30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [150, '2 h 30'], [180, '3 h']];
 
 /* ================= routing ================= */
-const VIEWS = ['knows', 'group', 'home', 'climb', 'wall', 'project', 'hand', 'share', 'session', 'hang', 'train', 'food', 'move', 'set', 'plan', 'progress'];
-const TITLES = { knows: 'You and Send', group: 'Group results', home: 'Send', climb: 'Climbing', wall: 'At the wall', project: 'Project', hand: 'Sore finger', share: 'Your picture', session: 'One session', hang: 'Fingers', train: 'Training', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
+const VIEWS = ['knows', 'home', 'climb', 'wall', 'project', 'hand', 'share', 'session', 'hang', 'train', 'food', 'move', 'set', 'plan', 'progress'];
+const TITLES = { knows: 'You and Send', home: 'Send', climb: 'Climbing', wall: 'At the wall', project: 'Project', hand: 'Sore finger', share: 'Your picture', session: 'One session', hang: 'Fingers', train: 'Training', food: 'Food', move: 'Movement', set: 'Settings', plan: 'Your week', progress: 'Progress' };
 let part = null; // the body part tapped on Home
 function route() {
   const [hv, hid] = location.hash.slice(1).split('/'), v = VIEWS.includes(hv) ? hv : 'home'; route.id = null; try { route.id = hid ? decodeURIComponent(hid) : null; } catch { }
   VIEWS.forEach(x => $('v-' + x).hidden = x !== v);
-  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === (v === 'plan' || v === 'progress' || v === 'share' || v === 'knows' || v === 'group' ? 'home' : v === 'hand' ? 'hang' : v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v)));
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.v === (v === 'plan' || v === 'progress' || v === 'share' || v === 'knows' ? 'home' : v === 'hand' ? 'hang' : v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v)));
   $('title').textContent = TITLES[v]; window.scrollTo(0, 0);
   $('h-date').hidden = v !== 'home'; document.body.dataset.view = v;
   // lines, scores and the wall draw themselves in when a screen opens (CSS does the work; skipped with reduced motion)
   document.body.classList.remove('enter'); void document.body.offsetWidth; document.body.classList.add('enter');
   clearTimeout(route.t); route.t = setTimeout(() => document.body.classList.remove('enter'), 1600);
-  const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' || v === 'knows' || v === 'group' ? 'progress' : v));
+  const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' || v === 'knows' ? 'progress' : v));
   if ($('toast').classList.contains('act') && !toast.keep) $('toast').classList.remove('on', 'act'); toast.keep = false;
   if (part) { part = null; drawYou(); }
-  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'knows') drawKnows(); if (v === 'group') drawGroup(); opened(v); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
+  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'knows') drawKnows(); opened(v); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -1045,7 +1045,7 @@ function mySummary() {
 }
 let shOpen = false;
 function drawSharing() {
-  const i = shareInfo(), on = !!i?.on && db.me.share?.v === SHARE_V; $('sy-share').hidden = !i; $('sy-group').hidden = !i?.owner;
+  const i = shareInfo(), on = !!i?.on && db.me.share?.v === SHARE_V; $('sy-share').hidden = !i;
   $('sy-share').textContent = on ? 'Sharing a weekly summary: on' : 'Help make Send better'; $('sy-share').setAttribute('aria-expanded', on && shOpen);
   $('sy-sharing').hidden = !(on && shOpen); $('sy-sharing').innerHTML = on && shOpen ? sharingHtml(mySummary()) : '';
 }
@@ -1058,7 +1058,6 @@ async function shareWeek() {
   if (shBusy || !shareInfo()?.on || db.me.share?.v !== SHARE_V || !LEARNED) return; const s = mySummary(); if (s.week <= (db.me.share.last || '')) return;
   shBusy = true; try { if (await sendWeek(s)) setMe({ share: { v: SHARE_V, last: s.week } }); } catch { /* tried again at the next sync */ } shBusy = false;
 }
-async function drawGroup() { $('gr-body').innerHTML = '<p class="hint">Loading…</p>'; try { const r = signedIn() ? await groupResults() : null; $('gr-body').innerHTML = groupHtml(r); } catch (e) { $('gr-body').innerHTML = `<p class="hint">Could not load: ${esc(e.message)}</p>`; } }
 // the two AI buttons send photos to Google, so they only show for accounts that may use them
 function drawAi() { const on = aiOn(); $('f-photo').closest('label').hidden = !on; $('m-aibox').hidden = !on; drawParts(); }
 const asMe = async () => { const t = await token(); return { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }; };

@@ -90,7 +90,7 @@ $$;
 
 create or replace function public.share_state() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('on', exists (select 1 from public.sharers where user_id = auth.uid()), 'owner', public.is_owner());
+  select jsonb_build_object('on', exists (select 1 from public.sharers where user_id = auth.uid()));
 $$;
 -- on: start sharing; off: stop, and delete everything shared
 create or replace function public.share_set(p_on boolean) returns void

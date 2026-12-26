@@ -4,7 +4,7 @@
 // Rows saved before 26 December 2026 have no ending: they are still read, and the newest copy of an entry wins.
 import { CONSENT_V } from './account.js';
 const SB_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-let sb = null, user = null, ctx = null, timer = null, busy = false, again = false, lastErr = '', lastSync = 0, invited = null, share = null;   // share: { on, owner } from the server
+let sb = null, user = null, ctx = null, timer = null, busy = false, again = false, lastErr = '', lastSync = 0, invited = null, share = null;   // share: { on } from the server
 
 export const wire = (id, uid) => id + ':' + uid;
 export const unwire = (id, uid) => id.endsWith(':' + uid) ? id.slice(0, -uid.length - 1) : id;
@@ -78,7 +78,6 @@ export async function deleteAccount() {
 export const shareInfo = () => user && invited !== 'no' && agreed() ? share : null;
 export async function setShare(on) { const { error } = await sb.rpc('share_set', { p_on: on }); if (error) throw new Error(error.message); share = { ...share, on }; }
 export async function sendWeek(p) { const { data, error } = await sb.rpc('share_week', { p }); if (error) throw new Error(error.message); if (!data) share = { ...share, on: false }; return data; }
-export async function groupResults() { const { data, error } = await sb.rpc('group_results'); if (error) throw new Error(error.message); return data; }
 export async function token() { if (!sb || !user) return ''; const { data } = await sb.auth.getSession(); return data.session?.access_token || ''; }
 
 export const signedIn = () => !!user;

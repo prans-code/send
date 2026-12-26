@@ -1,4 +1,4 @@
-// The weekly summary people can choose to share, and the group results made from it. Off unless switched on.
+// The weekly summary people can choose to share. Off unless switched on. The group results are not in the app: see results.html.
 // Only the numbers in weekSummary() are ever sent; the database (schema.sql, `shares`) has a column for each and nothing else.
 // Pure functions; app.js keeps the state and the screens, sync.js does the sending.
 import { daysBetween } from './fingers.js';
@@ -48,14 +48,3 @@ export const askShareHtml = s => `<div class="sheet" role="dialog" aria-modal="t
   <button type="button" class="save" id="sh-yes">Yes, share this each week</button>
   <button type="button" class="link ctrl" id="sh-no">No thanks</button></div>`;
 export const sharingHtml = s => `<p>Sharing is on. Your last full week:</p>${list(s)}<button type="button" class="ghost" data-sh="off">Stop, and delete what I shared</button>`;
-
-// r = group_results() from the database; it holds no numbers at all until enough people share
-export function groupHtml(r) {
-  if (!r) return '<p class="hint">Only the person who runs Send can open this.</p>';
-  if (r.n < r.need) return `<div class="say"><p>${r.n} of ${r.need} people are sharing.</p></div><p class="hint">Results appear from ${r.need} people, so nobody can be picked out easily.</p>`;
-  const pc = v => v == null ? 'Too few people yet' : Math.round(v * 100) + '%', row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
-  return `<div class="say"><p>${r.n} people shared in the last 12 weeks.</p></div>
-  <dl class="sum">${row('Climbing days a week', r.days == null ? 'Too few people yet' : (+r.days).toFixed(1))}${row('Days Send’s suggestion was followed', pc(r.followed))}${row('Fingers fine after following it', pc(r.ok_followed))}${row('Fingers fine after doing more', pc(r.ok_more))}${row('Time for tired fingers to half recover', r.half == null ? 'Too few people yet' : `about ${Math.round(r.half)} hours`)}</dl>
-  ${r.bands?.length ? `<h2>By grade</h2><dl class="sum">${r.bands.map(b => row(bandName(b.band), `${b.n} people, ${(+b.days).toFixed(1)} days a week`)).join('')}</dl>` : ''}
-  <p class="hint">Everyone counts the same, however many weeks they shared. These are people who chose to share, so they may not be like everyone else. A difference here does not show that the advice caused it: people may do more on days they already feel good.</p>`;
-}

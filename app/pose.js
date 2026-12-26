@@ -10,7 +10,7 @@ let stream = null, raf = 0, rows = [], running = false, thumbs = [], rec = null,
 
 // What the first use still has to download, in MB, rounded: the model (9.4 MB) and the engine that runs it (about 3 MB packed).
 // 0 = already on this phone. Videos used a second, 30.7 MB "heavy" model until 27 December 2026: on 20 test clips the smaller one gave
-// the same coaching at about three times the speed per frame (see PLAN.md), so a phone that still holds the heavy one lets go of it here.
+// much the same coaching at about three times the speed per frame (see PLAN.md), so a phone that still holds the heavy one lets go of it here.
 const MB = { full: 9.4, engine: 3 };
 export async function toDownload() {
   try { await (await caches.open('send-libs-1')).delete(MODEL('heavy')); } catch { }

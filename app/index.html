@@ -82,6 +82,7 @@
   <button class="pri" data-go="climb"><svg aria-hidden="true"><use href="#i-hold"/></svg>Log a climb</button>
   <button id="q-photo"><svg aria-hidden="true"><use href="#i-cam"/></svg>Meal photo</button>
  </div>
+ <div id="h-start" hidden></div>
  <div class="ready" id="r-card"></div>
  <button class="ghost small hk-home" id="hk-paste2">Paste workouts from Health</button>
  <a class="nudge" id="h-nudge" href="#set" hidden></a>
@@ -349,7 +350,7 @@
   <div class="field"><span class="lab">Who climbed</span><div class="chips" id="m-who"><button type="button" data-v="" aria-pressed="true">Me</button><button type="button" data-v="ref" aria-pressed="false">A stronger climber (reference)</button></div>
    <input id="m-refname" placeholder="Their name (optional)" hidden></div>
   <button class="save" id="m-save">Save</button>
-  <div class="ai"><button class="ghost small" id="m-ai-go">AI breakdown of this climb</button>
+  <div class="ai" id="m-aibox"><button class="ghost small" id="m-ai-go">AI breakdown of this climb</button>
    <p class="hint">Sends 6 snapshots and the numbers to Google's free Gemini. Google may use free-tier data to improve its products. Takes up to a minute.</p>
    <div id="m-ai"></div></div>
   <div class="ai"><button class="ghost small" id="m-vid-go" hidden>Make annotated video</button><p class="hint" id="m-vid-st"></p><div id="m-vid-out"></div></div>
@@ -368,18 +369,19 @@
  <div class="steps" id="s-steps"></div>
  <p class="hint">Protein on Auto means 1.6 g per kg. Age is only used to work out effort from heart rate.</p>
  <div class="field"><span class="lab">Goal grade</span><div class="chips grades" id="s-goal"></div></div>
- <h2>Sync</h2>
- <p class="hint" id="sy-st">Not connected. Your log is saved on this phone.</p>
- <div id="sy-cfg" hidden>
-  <div class="field"><label class="lab" for="sy-url">Supabase project URL</label><input id="sy-url" inputmode="url" autocomplete="off" placeholder="https://xxxx.supabase.co"></div>
-  <div class="field"><label class="lab" for="sy-key">Supabase publishable key</label><input id="sy-key" autocomplete="off" placeholder="sb_publishable_…"></div>
- </div>
+ <h2 id="acct">Account</h2>
+ <p class="hint" id="sy-st">Not signed in. Your log is saved on this phone.</p>
  <div id="sy-auth">
+  <button class="save" id="sy-google">Continue with Google</button>
+  <details class="more inl"><summary>Sign in with a password instead</summary>
   <div class="field"><label class="lab" for="sy-email">Email</label><input id="sy-email" type="email" autocomplete="username"></div>
   <div class="field"><label class="lab" for="sy-pw">Password</label><input id="sy-pw" type="password" autocomplete="current-password"></div>
-  <div class="row2"><button class="save" id="sy-in">Sign in</button><button class="ghost" id="sy-up">Create account</button></div>
+  <button class="ghost" id="sy-in">Sign in</button></details>
  </div>
- <button class="ghost small" id="sy-out" hidden>Sign out</button>
+ <button class="save" id="sy-ask" hidden>Read and agree</button>
+ <div class="row2" id="sy-acts"><button class="ghost small" id="sy-out">Sign out</button><button class="ghost small" id="sy-del">Delete my account</button></div>
+ <div class="confirm" id="sy-sure" hidden></div>
+ <p class="hint"><a href="/privacy.html" target="_blank" rel="noopener">What Send stores, and who can see it</a></p>
  <h2>Workouts from Apple Health</h2>
  <p class="hint" id="hk-st">Run your "Send workouts" Shortcut, then tap Paste. Runs and other workouts count towards readiness.</p>
  <button class="save" id="hk-paste">Paste workouts from Health</button>
@@ -406,6 +408,7 @@
  <button type="button" id="tab-more" hidden aria-expanded="false" aria-controls="more"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg>More</button>
 </nav>
 <div id="more" hidden></div>
+<div id="consent" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>addEventListener('error', e => { if (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return; if (/safe start/.test(e.message || '')) return; if (e.message === 'Script error.' && !e.filename) { console.warn('cross-site script error ignored'); return; } const d = document.getElementById('boot-err') || document.body.appendChild(Object.assign(document.createElement('p'), { id: 'boot-err' })); d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:90px;padding:12px;background:#fff3f0;color:#7a2416;border:1px solid #bf5a3f;border-radius:12px;font:13px system-ui;z-index:99'; d.textContent = 'Send hit an error: ' + (e.message || e.target?.src || 'unknown') + '. Please screenshot this.'; }, true);</script>
 <script>setTimeout(() => { if (window.__sendUp) return; const d = document.createElement('div'); d.id = 'boot-slow'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:90px;z-index:99;padding:12px 14px;border-radius:12px;background:#bf5a3f;color:#fff;font:15px system-ui'; d.innerHTML = 'Send is taking long to start. <button style="margin-left:6px;padding:6px 12px;border:0;border-radius:8px;font:inherit" onclick="location.reload()">Reload</button>'; document.body.appendChild(d); }, 10000);</script>

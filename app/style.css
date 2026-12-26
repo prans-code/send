@@ -613,3 +613,12 @@ nav#tabs button{border:0;background:none;border-radius:0;padding:0;min-height:0;
 .kbar{height:4px;margin:10px 0 6px;border-radius:2px;background:var(--line);overflow:hidden}.kbar i{display:block;height:100%;background:var(--sage)}
 .todo-k b{font:400 15.5px/1.35 var(--sans)}
 .fit-q{position:relative}.fit-q span{display:block;padding-right:36px}.fit-q .x{position:absolute;right:6px;top:4px}
+
+/* account: consent sheet, sure-questions, short start */
+#consent{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgb(0 0 0/.45)}
+.sheet{width:100%;max-width:560px;max-height:92dvh;overflow:auto;padding:22px 20px calc(env(safe-area-inset-bottom) + 18px);border-radius:22px 22px 0 0;background:var(--bg)}
+.sheet h2{margin:0 0 6px}.sheet ul{margin:12px 0;padding-left:18px}.sheet li{margin:8px 0;font-size:15px}.sheet a{color:var(--ac)}
+.tick{display:flex;align-items:center;gap:12px;min-height:48px;font-size:16px}.tick input{width:22px;height:22px;margin:0;accent-color:var(--ac)}
+.save:disabled{opacity:.45}
+.confirm{margin:14px 0;padding:14px 16px;border-radius:16px;background:var(--tint)}.confirm p{margin:0 0 10px}.confirm button.ghost{width:100%;margin-bottom:8px}.danger{color:var(--fix);border-color:var(--fix)}
+#h-start{margin-top:18px}

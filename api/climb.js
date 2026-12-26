@@ -3,6 +3,7 @@
 // app's own measurements, and describe the technique in each frame plus three tips. It is a second opinion
 // written by an AI: the app labels it as such. Nothing is stored.
 import { askGemini, geminiKey } from './_gemini.js';
+import { refuse } from './_who.js';
 
 const json = (status, body) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -22,6 +23,7 @@ Return JSON only: {"frames":[{"see":"","tip":""}],"tips":["","",""]}`;
 export async function POST(request) {
   const origin = new URL(request.url).origin, from = request.headers.get('origin');
   if (from && from !== origin) return json(403, { error: 'Not allowed.' });
+  const no = await refuse(request); if (no) return json(no[0], { error: no[1] });
   let body; try { body = await request.json(); } catch { return json(400, { error: 'Bad request.' }); }
   const frames = (Array.isArray(body?.frames) ? body.frames : []).slice(0, 6).map(f => ({ t: +f.t || 0, m: /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(f.img || '') })).filter(f => f.m && f.m[1].length < 600_000);
   if (frames.length < 2) return json(400, { error: 'Not enough snapshots.' });

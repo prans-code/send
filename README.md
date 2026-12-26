@@ -58,6 +58,8 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 | `app/foodsearch.js` | Food search across both tables: local-name synonyms (bhat, dal, ruti…), cooked dishes first |
 | `api/` | Vercel functions: `food.js` (meal photo), `climb.js` (AI breakdown), `strava.js` |
 | `app/sync.js`, `app/account.js` | Sign-in, consent and sync |
+| `app/share.js` | The weekly summary, agreed to when joining |
+| `app/results.html`, `app/results.js` | Private group results page, only for the owner's account |
 | `api/_who.js` | Lets only allowed accounts use the AI |
 | `supabase/schema.sql` | The log table, invite list and account deletion, with row-level security |
 | `research/` | Scripts that build the food tables (`fctb/`, `usda/build_usda.py`) |

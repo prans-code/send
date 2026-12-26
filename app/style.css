@@ -634,3 +634,5 @@ nav#tabs button{border:0;background:none;border-radius:0;padding:0;min-height:0;
 .confirm{margin:14px 0;padding:14px 16px;border-radius:16px;background:var(--tint)}.confirm p{margin:0 0 10px}.confirm button.ghost{width:100%;margin-bottom:8px}.danger{color:var(--fix);border-color:var(--fix)}
 #h-start{margin-top:18px}
 #v-set p>a{color:var(--ac)}
+.sum{margin:12px 0}.sum div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.sum dt{color:var(--mut)}.sum dd{margin:0;text-align:right;flex:none;max-width:50%}
+#sy-share{width:100%;margin-top:10px}

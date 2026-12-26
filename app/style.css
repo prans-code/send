@@ -624,3 +624,4 @@ nav#tabs button{border:0;background:none;border-radius:0;padding:0;min-height:0;
 .save:disabled{opacity:.45}
 .confirm{margin:14px 0;padding:14px 16px;border-radius:16px;background:var(--tint)}.confirm p{margin:0 0 10px}.confirm button.ghost{width:100%;margin-bottom:8px}.danger{color:var(--fix);border-color:var(--fix)}
 #h-start{margin-top:18px}
+#v-set p>a{color:var(--ac)}

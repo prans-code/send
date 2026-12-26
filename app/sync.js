@@ -113,7 +113,7 @@ async function syncNow() {
       part.forEach((x, j) => { if (x.upd === sent[j]) x.dirty = false; });   // changed again while it was being sent: goes with the next one
     }
     lastSync = Date.now();
-    ctx.saveLocal(); ctx.afterSync(); if (!agreed()) ctx.askConsent();
+    ctx.afterSync(); ctx.saveLocal(); if (!agreed()) ctx.askConsent();
   } catch (e) { if (e.message !== 'changed account') lastErr = e.message; }
   busy = false; ctx.drawSync(); if (again) { again = false; pushSoon(); }
 }

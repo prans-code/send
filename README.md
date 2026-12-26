@@ -57,12 +57,14 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 | `app/data/usda.json` | 5,002 foods as eaten (cooked dishes too) from USDA FoodData Central, FNDDS 2021-2023 |
 | `app/foodsearch.js` | Food search across both tables: local-name synonyms (bhat, dal, ruti…), cooked dishes first |
 | `api/` | Vercel functions: `food.js` (meal photo), `climb.js` (AI breakdown), `strava.js` |
-| `supabase/schema.sql` | The sync table, with row-level security |
+| `app/sync.js`, `app/account.js` | Sign-in, consent and sync |
+| `api/_who.js` | Lets only allowed accounts use the AI |
+| `supabase/schema.sql` | The log table, invite list and account deletion, with row-level security |
 | `research/` | Scripts that build the food tables (`fctb/`, `usda/build_usda.py`) |
 
 ## Data and privacy
 
-- Your log is stored on your phone in two copies. With sync on, it's also stored in Supabase, where database rules let each signed-in person reach only their own rows.
+- Your log is stored on your phone in two copies. With an account, and only after you agree, it's also stored in Supabase, where database rules let each invited person reach only their own rows. Settings has download, sign out and delete account. The full page is `app/privacy.html`.
 - Meal photos and climb frames go to Google's Gemini API only when you tap the AI buttons. Videos for pose tracking stay on the phone.
 - Supabase's free plan has no automatic backups, so use **Settings → Your data → Download** now and then.
 

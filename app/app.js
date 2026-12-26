@@ -976,7 +976,7 @@ const PERSONAL = ['send.wall', 'send.strava', 'send.use', 'send.healthAt', 'send
 const fill = d => { db.items = d?.items || []; db.me = d?.me || {}; db.pulledAt = d?.pulledAt || 0; db.fullPullAt = d?.fullPullAt || 0; db.owner = d?.owner || null; };
 const redraw = () => { W.s = null; part = null; ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); drawYou.last = null; $('consent').hidden = true; consentLater = false; render(); };
 async function adopt(uid) {
-  if (!db.owner || db.owner === uid) { if (!db.owner) { db.owner = uid; saveLocal(); } return; }
+  if (!db.owner || db.owner === uid) { if (!db.owner) { db.owner = uid; const m = db.items.find(x => x.id === 'me'); if (m) m.upd = 1; saveLocal(); } return; }   // settings already online win over the ones picked on this phone before signing in
   await merged;   // never put away half a log
   const keep = Object.fromEntries(PERSONAL.map(k => [k, localStorage.getItem(k)]).filter(x => x[1] != null)), old = db.owner;
   try { await withTimeout(idbDo('readwrite', o => o.put(JSON.stringify({ ...db, keep }), 'acct:' + old)), 8000); } catch { throw new Error('Could not put the other person’s log away safely, so nothing was changed. Sign out and try again.'); }

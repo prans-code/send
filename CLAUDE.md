@@ -32,7 +32,7 @@
   - Learned statements must beat luck: suits() needs 2.3 SE, stamina() 2.5 SE, learn() r > max(.2, 2.1/sqrt n). Simulated false calls about 5% or less; keep it so when changing them.
   - Fewer taps (24 Dec 2026): check-in 'Same as usual' = median of the last 14 full check-ins (from 5; stored quick: true); chips() takes `few` to fold a row to one quiet button; data-go="start" opens the guided session; leaving the session summary ends it.
   - app/drills.js (coaching practice, no trials) and app/wrap.js (canvas picture). Voice = db.me.voice, off by default.
-- Friendlier screens (25 Dec 2026, tested in Chromium only):
+- Friendlier screens (live since 26 Dec 2026, tested in Chromium only, not checked on iPhone yet):
   - Check-in: one button saves; five words under it, tap one to change it (CK = changes, CKX = the open one). usualDay() is the median of all of the last 14 check-ins; `quick: true` means nothing was changed.
   - Say it in words on screen, not scores or jargon. Stored values stay as they were: focusName() in plan.js turns 'Push / antagonist' into 'Push muscles'; rpe is still 1-10, shown with EFFORT / nearRate().
   - Climb and project rows have no delete button; it is on their own page and Undo stays up after it. db.me.name is optional and only used in the greeting.

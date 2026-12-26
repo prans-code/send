@@ -45,6 +45,15 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - **Stage 3, better for everyone. Built 27 December 2026, goes live once the database file is run again and you say yes:** a weekly summary, agreed to when joining and with an off switch, with no name, food, notes, photos or sore-finger details; group results only from 10 people.
 - **Next:** small rounds that find where the advice is most often wrong and fix it. From about 30 people sharing, better starting settings, each one approved by you.
 
+## Setup and home training, built 27 December 2026, preview only, waiting for your yes
+- ~~Your setup: new or back from a break, grade, goal, days, where you train, gear, time. All skippable, and in Settings for everyone.~~
+- ~~Level helper: three plain questions if you don't know your grade.~~
+- ~~Home sessions from only the gear you ticked and the time you have, even just a floor.~~
+- ~~Next grade: "Work on next" says what holds you back most from it, with a monthly retest.~~
+- ~~Gentler start: no max hangs at first, no hard days in the first weeks.~~
+- Left out for now: a past finger injury question, swapping exercises, Font grades.
+- Not checked: iPhone.
+
 ## Later
 5. **"Good versus bad climbing" model (your friend's idea).** Train a model on pose data from labelled climbing.
    - No Kaggle climbing-pose set was found (searched 22 December 2026).

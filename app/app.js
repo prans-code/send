@@ -2,7 +2,9 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
 import { initSync, pushSoon, syncState, google, signIn, signOut, allSent, deleteAccount, token, aiOn, signedIn, shareInfo, setShare, sendWeek } from './sync.js';
 import { SHARE_V, lastWeek, weekSummary, askShareHtml, sharingHtml } from './share.js';
-import { CONSENT_V, consentHtml, joinHtml, startHtml } from './account.js';
+import { CONSENT_V, consentHtml, joinHtml } from './account.js';
+import { STAGE, WHERE, GEAR, TIMES, gearText, gentleOf, noMaxWhy, GENTLE_RESEARCH, levelHtml, steps as beginSteps, beginHtml } from './setup.js';
+import { buildHome, howTo } from './hometrain.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -88,6 +90,10 @@ let TUNE = { ...TUNE0, facts: [] };
 const isOff = k => (db.me.notme || []).includes(k);
 const mySuits = () => { const s = suits(live('climb'), dayAdd(today(), -84)); return s.weak && isOff('weak:' + s.weak) ? { ...s, weak: null } : s; };
 const dullDrills = () => isOff('drills') ? [] : Object.keys(db.me.dskip || {}).filter(id => db.me.dskip[id] >= 3);
+// a gentle start (new, or back from a break) and why there are no max hangs for now; null when neither applies
+const gentle = () => isOff('gentle') ? null : gentleOf(db.me, today(), dayAdd);
+const noMax = () => noMaxWhy(gentle(), db.me, fmtD);
+const trainsHome = () => !!db.me.where?.includes('home'), onlyHome = () => trainsHome() && !db.me.where.includes('gym');
 function setMe(patch) { Object.assign(db.me, patch); put({ id: 'me', kind: 'me', day: null, ...db.me }); }
 export function afterSync() { const m = db.items.find(x => x.id === 'me'); if (m) { const { id, kind, day, upd, dirty, deleted, ...rest } = m; db.me = rest; } render(); }
 
@@ -97,6 +103,12 @@ function chips(el, opts, get, set, few) {
   // opts can be a function, for choices that change with the date
   const draw = () => { const keep = few && !el.dataset.open ? few.keep() : null; el.classList.toggle('shut', !!keep && !keep.length); el.innerHTML = (typeof opts === 'function' ? opts() : opts).filter(([v]) => !keep || keep.includes(v)).map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${String(get()) === String(v)}">${esc(l)}</button>`).join('') + (keep ? `<button type="button" class="morec" data-more>${esc(few.label)}</button>` : ''); };
   el.onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('more' in b.dataset) { el.dataset.open = '1'; draw(); el.querySelector('button').focus({ preventScroll: true }); return; } delete el.dataset.open; set(b.dataset.v); draw(); };
+  draw(); return draw;
+}
+// the same row of buttons, for picking any number of them
+function ticks(el, opts, get, set) {
+  const draw = () => { el.innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${(get() || []).includes(v)}">${esc(l)}</button>`).join(''); };
+  el.onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; const a = get() || []; set(a.includes(v) ? a.filter(x => x !== v) : [...a, v]); draw(); el.querySelector(`[data-v="${v}"]`).focus({ preventScroll: true }); };
   draw(); return draw;
 }
 function steppers(el, defs) {
@@ -132,7 +144,7 @@ function route() {
   const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' || v === 'knows' ? 'progress' : v));
   if ($('toast').classList.contains('act') && !toast.keep) $('toast').classList.remove('on', 'act'); toast.keep = false;
   if (part) { part = null; drawYou(); }
-  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'knows') drawKnows(); opened(v); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
+  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'set' && setupNew()) { try { localStorage.setItem('send.setup', '1'); } catch { } drawData(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'knows') drawKnows(); opened(v); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -473,7 +485,7 @@ function drawWall() {
   const s = W.s; if (!s) return; if (s.phase === 'climb') drawDrill();
   $('wl-warm').hidden = s.phase !== 'warm'; $('wl-climb').hidden = s.phase !== 'climb'; $('wl-done').hidden = s.phase !== 'done'; $('wl-research').hidden = s.phase === 'done';
   if (s.phase === 'warm') {
-    $('wl-warm').innerHTML = `<div class="say"><p>Warm up first</p></div><ol class="wsteps">${warmup(s.kind, s.best, GR).map(([t, d, sec]) => `<li><b>${esc(t)}</b>${sec ? `<small>${sec / 60} min</small>` : ''}<p>${esc(d)}</p></li>`).join('')}</ol>
+    $('wl-warm').innerHTML = `<div class="say"><p>Warm up first</p></div><ol class="wsteps">${warmup(s.kind, s.best, GR, !!noMax()).map(([t, d, sec]) => `<li><b>${esc(t)}</b>${sec ? `<small>${sec / 60} min</small>` : ''}<p>${esc(d)}</p></li>`).join('')}</ol>
       <button type="button" class="save" data-ww="skip">I’m warm, start climbing</button>`;
   } else if (s.phase === 'climb') {
     const c = s.cur, probs = wallProbs(), done = [...probs, ...(c.n ? [c] : [])], p = c.p && db.items.find(x => x.id === c.p);
@@ -579,8 +591,13 @@ const showH = steppers($('h-steps'), [
   { id: 'sets', label: 'Sets', get: () => H.sets, set: v => H.sets = v, step: 1, min: 1 },
   { id: 'sr', label: 'Rest between sets (s)', get: () => H.setRest, set: v => H.setRest = v, step: 30, min: 0 },
 ]);
-const drawProto = chips($('h-proto'), Object.entries(PROTO).map(([k, p]) => [k, p ? p[5] : 'Custom']), () => proto, v => { proto = v; const p = PROTO[v]; if (p) [H.on, H.off, H.reps, H.sets, H.setRest] = p; showH(); resetTm(); drawDose(); }, { keep: () => [...new Set(['max', 'easy', proto])], label: 'Other hangs' });
+const HARDP = ['max', 'rep', 'den'];   // not offered during a gentle start
+const drawProto = chips($('h-proto'), () => Object.entries(PROTO).filter(([k]) => !gentle() || !HARDP.includes(k)).map(([k, p]) => [k, p ? p[5] : 'Custom']), () => proto, v => { proto = v; const p = PROTO[v]; if (p) [H.on, H.off, H.reps, H.sets, H.setRest] = p; showH(); resetTm(); drawDose(); }, { keep: () => [...new Set(['max', 'easy', proto])], label: 'Other hangs' });
 $('h-steps').addEventListener('click', () => { proto = 'cus'; drawProto(); resetTm(); drawDose(); });
+function drawGentleHang() {
+  const g = gentle(), why = g && noMax(); if (g && !run && HARDP.includes(proto)) { proto = 'easy'; [H.on, H.off, H.reps, H.sets, H.setRest] = PROTO.easy; showH(); resetTm(); }
+  drawProto(); $('g-form').hidden = !!g; $('g-gate').hidden = !g; $('g-gate').textContent = g ? 'The strength test is a max hang too, so it waits. ' + why : '';
+}
 let ac = null, tick = null, wake = null;
 function beep(f, d) { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.value = .25; o.start(); o.stop(ac.currentTime + d); } catch { } }
 // a beep, and a spoken word when Voice is on (Fingers screen)
@@ -642,8 +659,8 @@ const pct = hangPct;
 // under the timer: the weight for max hangs, or how to do easy hangs
 function drawDose() {
   const l = proto === 'max' ? maxHangLoad(live('hang'), bw(), today()) : null;
-  $('h-dose').textContent = proto === 'max' ? (l ? loadLine(l) : 'Do the strength test below and Send will tell you what weight to use.')
-    : proto === 'easy' ? 'Keep your feet on the floor and pull until you feel only a light strain in your forearms. Half crimp or open hand. Leave 6 h or more between this and climbing.' : '';
+  $('h-dose').textContent = (gentle() ? `Max hangs open on ${fmtD(gentle().until)}. ` : '') + (proto === 'max' ? (l ? loadLine(l) : 'Do the strength test below and Send will tell you what weight to use.')
+    : proto === 'easy' ? 'Keep your feet on the floor and pull until you feel only a light strain in your forearms. Half crimp or open hand. Leave 6 h or more between this and climbing.' : '');
 }
 function showPct() { $('g-pct').textContent = bw() ? `${round((bw() + G.add) / bw() * 100)}% of bodyweight` : 'Set your bodyweight to see %'; }
 $('g-steps').addEventListener('click', showPct);
@@ -672,7 +689,7 @@ const ro = new ResizeObserver(drawHang); ro.observe($('g-chart'));
 document.querySelectorAll('#g-edge,#g-grip,#g-hand').forEach(el => el.addEventListener('click', drawHang));
 
 /* ================= TRAIN ================= */
-const O = { day: today(), focus: '', min: 60, rpe: 6, rows: [] };
+const O = { day: today(), focus: '', min: 60, rpe: 6, rows: [], at: null, time: null, note: '' };   // at: 'gym' | 'home', null = work it out
 const TPL = {
   'Pulling': [['Weighted pull-up', 4, 4, ''], ['Lock-off 90° (s)', 3, 5, ''], ['Inverted row', 3, 8, ''], ['Front lever tuck (s)', 4, 8, '']],
   'Push / antagonist': [['Push-up', 3, 12, ''], ['Overhead press', 3, 8, ''], ['Dips', 3, 8, ''], ['Reverse wrist curl', 2, 15, '']],
@@ -682,18 +699,40 @@ const TPL = {
   'Cardio': [['Easy run or cycle (min)', 1, 30, '']],
 };
 const oWhen = chips($('o-when'), whenOpts, () => O.day, v => O.day = v, fewDays(() => O.day));
-// Starts from what you did last time in this session, so you only change what is different today
+// Starts from what you did last time in this session, so you only change what is different today.
+// At home the session is built from the gear you ticked and the time you have (hometrain.js); 'fit' on the record says which gear and time it was for
 let drawTpl;
+const atHome = () => (O.at ?? (onlyHome() ? 'home' : trainsHome() ? live('train').sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd)[0]?.at || 'gym' : 'gym')) === 'home';
+const homeTime = () => O.time ?? db.me.sessMin ?? 30, homeFit = () => [...(db.me.gear || [])].sort().join(',') + '|' + homeTime();
+function pickHome(v) {
+  const past = live('train').filter(x => x.at === 'home' && x.rows?.length).sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd), same = past.find(x => x.focus === v && x.fit === homeFit()), last = {};
+  for (const x of past) for (const r of x.rows) last[r[0]] ??= r;
+  const best = bestNow(), s = buildHome({ focus: v, gear: db.me.gear || [], min: homeTime(), easy: !!gentle() || best == null || best <= 2, last });
+  O.focus = v; O.from = same?.day || null; O.rows = (same?.rows || s.rows).map(r => [...r]); O.min = same ? homeTime() : TIMES.map(t => t[0]).sort((a, b) => Math.abs(a - s.mins) - Math.abs(b - s.mins))[0];
+  O.note = `${same ? '' : `About ${s.mins} min with rests. `}${v === 'Cardio' ? '' : `Start with ${homeTime() <= 10 ? 'a minute' : '3 minutes'} of arm circles and easy squats. Rest about a minute between sets. `}${s.note}`.trim();
+  drawRows(); drawTpl?.(); oMin();
+}
 function pickTpl(v) {
+  if (atHome()) return pickHome(v); O.note = '';
   const last = live('train').filter(x => x.focus === v && x.rows?.length).sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd)[0];
   O.focus = v; O.from = last?.day || null; O.rows = (last?.rows || TPL[v]).map(r => [...r]); drawRows(); drawTpl?.();
 }
 drawTpl = chips($('o-tpl'), Object.keys(TPL).map(k => [k, focusName(k)]), () => O.focus, pickTpl);
-chips($('o-min'), minOpts.slice(0, 5), () => O.min, v => O.min = +v);
+const oMin = chips($('o-min'), () => atHome() ? TIMES : minOpts.slice(0, 5), () => O.min, v => O.min = +v);
+const again = () => { if (O.focus && O.rows.length) pickTpl(O.focus); };   // a different place, time or gear: build the session again
+const oAt = chips($('o-at'), [['gym', 'At the gym'], ['home', 'At home']], () => atHome() ? 'home' : 'gym', v => { if (v === (atHome() ? 'home' : 'gym')) return; O.at = v; O.min = v === 'home' ? homeTime() : 60; oMin(); drawHome(); again(); });
+const oTime = chips($('o-time'), TIMES, homeTime, v => { O.time = +v; O.min = +v; oMin(); again(); });
+const oGear = ticks($('o-gear'), GEAR, () => db.me.gear, v => { gearOpen = true; setMe({ gear: v }); again(); });
+let gearOpen = false;
+$('o-with').onclick = e => { if (!e.target.closest('button')) return; gearOpen = !gearOpen; drawHome(); };
+function drawHome() {
+  const on = atHome(), ask = !db.me.gear, open = ask || gearOpen; $('o-home').hidden = !on; oAt(); if (!on) return; oTime(); oGear();
+  $('o-gearf').hidden = !open; $('o-with').innerHTML = open ? ask ? '' : '<button type="button" class="link">Done</button>' : `Using ${esc(gearText(db.me.gear))}. <button type="button" class="link">Change</button>`; $('o-with').hidden = ask;
+}
 chips($('o-rpe'), RATE, () => nearRate(O.rpe), v => O.rpe = +v);
 function drawRows() {
   $('o-fin').hidden = !O.rows.length;
-  $('o-rows').innerHTML = O.rows.length ? `<div class="exhead"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+kg</span><span></span></div>` + O.rows.map((r, i) => `<div class="ex"><input data-r="${i}" data-c="0" value="${esc(r[0])}" aria-label="Exercise"><input data-r="${i}" data-c="1" value="${esc(r[1])}" inputmode="numeric" aria-label="Sets"><input data-r="${i}" data-c="2" value="${esc(r[2])}" inputmode="numeric" aria-label="Reps"><input data-r="${i}" data-c="3" value="${esc(r[3])}" inputmode="decimal" aria-label="Added kg"><button type="button" data-del="${i}" aria-label="Remove">✕</button></div>`).join('') + (O.from ? `<p class="hint">Filled in from ${esc(fmtD(O.from))}. Change what is different today.</p>` : '') : '<p class="hint">Pick one above to fill in the exercises, or add your own.</p>';
+  $('o-rows').innerHTML = O.rows.length ? `<div class="exhead"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+kg</span><span></span></div>` + O.rows.map((r, i) => `<div class="ex"><input data-r="${i}" data-c="0" value="${esc(r[0])}" aria-label="Exercise"><input data-r="${i}" data-c="1" value="${esc(r[1])}" inputmode="numeric" aria-label="Sets"><input data-r="${i}" data-c="2" value="${esc(r[2])}" inputmode="numeric" aria-label="Reps"><input data-r="${i}" data-c="3" value="${esc(r[3])}" inputmode="decimal" aria-label="Added kg"><button type="button" data-del="${i}" aria-label="Remove">✕</button>${atHome() && howTo(r[0]) ? `<p class="how">${esc(howTo(r[0]))}</p>` : ''}</div>`).join('') + (O.note ? `<p class="hint">${esc(O.note)}</p>` : '') + (O.from ? `<p class="hint">Filled in from ${esc(fmtD(O.from))}. Change what is different today.</p>` : '') : '<p class="hint">Pick one above to fill in the exercises, or add your own.</p>';
 }
 $('o-rows').oninput = e => { const t = e.target; if (t.dataset.r != null) O.rows[t.dataset.r][t.dataset.c] = t.value; };
 $('o-rows').onclick = e => { const b = e.target.closest('[data-del]'); if (b) { O.rows.splice(+b.dataset.del, 1); drawRows(); } };
@@ -702,7 +741,7 @@ drawRows();
 $('o-save').onclick = () => {
   const rows = O.rows.filter(r => String(r[0]).trim());
   if (!rows.length) { toast('Add at least one exercise'); return; }
-  put({ kind: 'train', day: O.day, focus: O.focus || 'Other', min: O.min, rpe: O.rpe, rows }); O.rows = []; O.focus = ''; O.from = null; drawRows(); drawTpl(); toast('Session saved'); location.hash = 'home';
+  put({ kind: 'train', day: O.day, focus: O.focus || 'Other', min: O.min, rpe: O.rpe, rows, ...(atHome() ? { at: 'home', fit: homeFit() } : trainsHome() ? { at: 'gym' } : {}) }); O.rows = []; O.focus = ''; O.from = null; O.note = ''; drawRows(); drawTpl(); toast('Session saved'); location.hash = 'home';
 };
 
 /* ================= FOOD ================= */
@@ -982,6 +1021,22 @@ const showS = steppers($('s-steps'), [
   { id: 'sag', label: 'Age', fmt: v => v || '–', get: () => +db.me.age || 0, set: v => setMe({ age: v }), step: 1, min: 0, max: 99 },
 ]);
 const sGoal = chips($('s-goal'), GR.map((g, i) => [i, g]), () => db.me.goal ?? '', v => setMe({ goal: +v }), { keep: () => { const g = db.me.goal ?? 3; return [g - 1, g, g + 1, g + 2].filter(x => x >= 0 && x < GR.length).map(x => x); }, label: 'All grades' });
+// your setup, the same answers as the short start
+const setStage = v => { const same = db.me.stage === v; setMe(same ? { stage: null, stageAt: null } : { stage: v, stageAt: today(), notme: (db.me.notme || []).filter(k => k !== 'gentle') }); };
+const nearG = (g, lo, hi) => { const a = []; for (let x = g + lo; x <= g + hi; x++) if (x >= 0 && x < GR.length) a.push(x); return a; };
+const drawSetup = [chips($('s-stage'), STAGE, () => db.me.stage, setStage), chips($('s-g0'), GR.map((g, i) => [i, g]), () => db.me.g0 ?? '', v => setMe({ g0: +v }), { keep: () => nearG(db.me.g0 ?? 1, -1, 2), label: 'All grades' }), ticks($('s-where'), WHERE, () => db.me.where, v => { O.at = null; setMe({ where: v }); }),
+  ticks($('s-gear'), GEAR, () => db.me.gear, v => setMe({ gear: v })), chips($('s-time'), TIMES, () => db.me.sessMin, v => { O.time = null; setMe({ sessMin: +v }); })];
+$('s-gr').innerHTML = GENTLE_RESEARCH;
+function drawSettings() {
+  drawSetup.forEach(f => f()); const g = gentle(); $('s-gearf').hidden = !trainsHome();
+  $('s-gentle').textContent = g ? `Gentle start: no max hangs until ${fmtD(g.until)}${g.first ? `, and no hard days until ${fmtD(g.firstUntil)}` : ', and one hard day a week at most'}. Climbing regularly already? Pick that and it stops.` : '';
+}
+// three plain questions for someone who doesn't know their grade; use(g) gets the answer
+function levelHelp(el, use) {
+  let a = []; const draw = () => { el.innerHTML = levelHtml(a, GR); }; draw();
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.lv) { a.push(+b.dataset.lv); draw(); } else if ('lvagain' in b.dataset) { a = []; draw(); } else if (b.dataset.lvuse) { el.innerHTML = ''; use(+b.dataset.lvuse); return; } el.querySelector('button').focus({ preventScroll: true }); };
+}
+$('s-help').onclick = () => levelHelp($('s-lvl'), g => { setMe({ g0: g }); toast(`Starting at ${GR[g]}`); });
 $('s-name').onchange = () => setMe({ name: $('s-name').value.trim() });
 /* ---- account: sign in, agree, sign out, delete (sync.js talks to the server, account.js holds the words) ---- */
 // The project address and publishable key are meant to be public: rows are protected by sign-in and row-level security.
@@ -990,7 +1045,7 @@ $('sy-google').onclick = () => google().catch(problem);
 $('sy-in').onclick = () => signIn($('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(problem);
 // Each account has its own log on this phone. Another person signing in puts the present log away under its owner's id
 // (never deletes it) and opens their own. A log made before signing in goes to whoever signs in first.
-const PERSONAL = ['send.wall', 'send.strava', 'send.use', 'send.healthAt', 'send.backupAt', 'send.ai', 'send.strava.msg'];
+const PERSONAL = ['send.wall', 'send.strava', 'send.use', 'send.healthAt', 'send.backupAt', 'send.ai', 'send.strava.msg', 'send.setup'];
 const fill = d => { db.items = d?.items || []; db.me = d?.me || {}; db.pulledAt = d?.pulledAt || 0; db.fullPullAt = d?.fullPullAt || 0; db.owner = d?.owner || null; };
 const redraw = () => { W.s = null; part = null; ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); drawYou.last = null; $('consent').hidden = true; consentLater = false; render(); };
 async function adopt(uid) {
@@ -1063,17 +1118,34 @@ async function shareWeek() {
 // the two AI buttons send photos to Google, so they only show for accounts that may use them
 function drawAi() { const on = aiOn(); $('f-photo').closest('label').hidden = !on; $('m-aibox').hidden = !on; drawParts(); }
 const asMe = async () => { const t = await token(); return { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }; };
-// three questions for someone new, instead of an empty app
-const SG = {};
+// a short start for someone new, instead of an empty app: one question at a time, each saved as you tap (setup.js)
+const SG = { i: 0 };
 function drawBegin() {
-  const el = $('h-start'), show = !db.me.started && !live('climb').length && !live('check').length; if (el.hidden === !show) return; el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
-  el.innerHTML = startHtml; Object.keys(SG).forEach(k => delete SG[k]);
-  chips($('sg-g0'), GR.map((g, i) => [i, g]), () => SG.g0 ?? '', v => { SG.g0 = +v; }); chips($('sg-goal'), GR.map((g, i) => [i, g]), () => SG.goal ?? '', v => { SG.goal = +v; }); chips($('sg-n'), [1, 2, 3, 4, 5].map(n => [n, n]), () => SG.planN ?? '', v => { SG.planN = +v; });
-  $('sg-ok').onclick = () => { setMe({ started: today(), ...SG }); window.scrollTo(0, 0); }; $('sg-skip').onclick = () => setMe({ started: today() });
+  const el = $('h-start'), show = !db.me.started && (SG.i > 0 || (!live('climb').length && !live('check').length)); if (el.hidden === !show) return; el.hidden = !show; if (!show) { el.innerHTML = ''; SG.i = 0; return; }
+  drawStep();
+}
+function drawStep(focus) {
+  const el = $('h-start'), list = beginSteps(db.me), k = list[SG.i], done = () => { SG.i = 0; localStorage.setItem('send.setup', '1'); setMe({ started: today() }); toast('You can change these in Settings'); window.scrollTo(0, 0); };
+  if (!k) return done();
+  const next = () => { SG.i = list.indexOf(k) + 1; if (SG.i >= beginSteps(db.me).length) done(); else drawStep(true); }, one = (opts, get, set) => chips($('sg-opts'), opts, get, v => { set(v); next(); });
+  el.innerHTML = beginHtml(k, SG.i, list.length); const gr = GR.map((g, i) => [i, g]);
+  if (k === 'stage') one(STAGE, () => db.me.stage, v => { if (v !== db.me.stage) setStage(v); });
+  if (k === 'g0') one(gr, () => db.me.g0 ?? '', v => setMe({ g0: +v }));
+  if (k === 'goal') one(gr, () => db.me.goal ?? '', v => setMe({ goal: +v }));
+  if (k === 'n') one([1, 2, 3, 4, 5].map(n => [n, n]), () => db.me.planN ?? '', v => setMe({ planN: +v }));
+  if (k === 'where') ticks($('sg-opts'), WHERE, () => db.me.where, v => { O.at = null; setMe({ where: v }); });
+  if (k === 'gear') ticks($('sg-opts'), GEAR, () => db.me.gear, v => setMe({ gear: v }));
+  if (k === 'time') one(TIMES, () => db.me.sessMin, v => setMe({ sessMin: +v }));
+  if ($('sg-next')) $('sg-next').onclick = () => { if (k === 'gear' && !db.me.gear) setMe({ gear: [] }); next(); };
+  if ($('sg-help')) $('sg-help').onclick = () => levelHelp($('sg-lvl'), g => { setMe({ g0: g }); next(); });
+  if ($('sg-back')) $('sg-back').onclick = () => { SG.i--; drawStep(true); };
+  $('sg-skip').onclick = next; $('sg-all').onclick = done;
+  if (focus) $('sg-h').focus({ preventScroll: true });
 }
 $('b-exp').onclick = () => { const b = new Blob([JSON.stringify({ app: 'send', v: 2, exported: new Date().toISOString(), items: db.items.filter(x => !x.deleted), me: db.me }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'send-backup-' + today() + '.json'; a.click(); localStorage.setItem('send.backupAt', Date.now()); drawData(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 $('b-imp').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (d.app !== 'send') throw new Error('not a Send backup'); let n = 0; for (const it of d.items || []) { if (!db.items.some(x => x.id === it.id)) { db.items.push({ ...it, dirty: true }); n++; } } Object.assign(db.me, d.me || {}); saveLocal(); pushSoon(); render(); $('b-st').textContent = `Restored ${n} entries.`; } catch (er) { $('b-st').textContent = 'Could not restore: ' + er.message; } e.target.value = ''; };
 
+const setupNew = () => !localStorage.getItem('send.setup') && !db.me.where && !db.me.stage;   // people who joined before these questions; asked once. Kept on the phone: writing settings while starting up would mark old ones as the newest
 function drawData() {
   const its = db.items.filter(x => !x.deleted && x.kind !== 'me'), days = its.map(x => x.day).filter(Boolean).sort();
   const kb = Math.round(JSON.stringify(db).length / 1024), on = signedIn(), bk = +localStorage.getItem('send.backupAt') || 0;
@@ -1088,6 +1160,7 @@ function drawData() {
   if (its.length >= 3 && !on) n = home ? 'Your log is only on this phone. Sign in so it is never lost' : 'Your log is only in this browser. Add Send to your Home Screen and sign in so it is never lost';
   else if (its.length >= 3 && !home && /iPhone|iPad/.test(navigator.userAgent)) n = 'Add Send to your Home Screen: Safari can clear sites you have not opened for a while';
   else if (its.length >= 20 && Date.now() - bk > 30 * 864e5) n = 'Download this month\'s backup: the free Supabase plan keeps no backups of its own';
+  else if (its.length >= 3 && setupNew()) n = 'New: tell Send where you train, what gear you have and how long you have';
   $('hk-paste2').hidden = !localStorage.getItem('send.healthAt');
   $('h-nudge').hidden = !n; $('h-nudge').innerHTML = n ? `<span>${esc(n)}</span><b>›</b>` : '';
 }
@@ -1095,8 +1168,8 @@ function drawData() {
 /* ================= READINESS ================= */
 import { ITEMS, readiness, RESEARCH as R_RESEARCH } from './readiness.js';
 import { learn, fingerLoad, maxGrade } from './fingers.js';
-import { focusList, focusHtml } from './focus.js';
-import { hangGap, hangPct, maxHangLoad, loadLine, readTest, HANG_RESEARCH } from './hangs.js';
+import { focusList, focusHtml, nextFacts, nextRows, retestState, retestLines, canPull, TESTS } from './focus.js';
+import { lastTest, hangPct, maxHangLoad, loadLine, readTest, HANG_RESEARCH } from './hangs.js';
 import { stateOf, wallSvg, headline, healing, partText, readouts } from './home.js';
 import { planWeek, focusName, dayText, weekSvg, usualCount, PLAN_RESEARCH } from './plan.js';
 import { pyramid, pyramidHtml, weekCounts, weeksSvg, story } from './progress.js';
@@ -1113,16 +1186,16 @@ import { buildFoods, searchFoods as findFoods } from './foodsearch.js';
 const CK = {}; let ckEdit = false, R = null; // R: today's readiness, null until you check in
 // this week's plan, from the log, today's check-in and your settings
 let PLAN = null;
-const autoN = () => { const n = usualCount(new Set(live('climb').map(c => c.day)), today(), dayAdd); return TUNE.cap ? Math.min(n, TUNE.cap) : n; };
+const autoN = () => { const n = usualCount(new Set(live('climb').map(c => c.day)), today(), dayAdd); return Math.min(n, TUNE.cap || 9, gentle()?.first ? 2 : 9); };
 const planN = () => +db.me.planN || autoN();
 const topLoads = (loads, best) => loads.map(l => ({ ...l, top: l.hard && (l.kind !== 'climb' || /Board|Limit/.test(l.type || '') || l.rpe >= 8 || (best != null && l.top >= best)) }));
 function makePlan(check, loads, best) {
   const climbs = live('climb');
   loads = topLoads(loads, best);
-  PLAN = planWeek({ today: today(), dayAdd, climbDays: new Set(climbs.map(c => c.day)), loads, trains: live('train'), R, fingers: !check && worstNow(niggles(), today()) >= 2 ? 2 : check ? +check.fingers || 3 : null, n: planN(), allowed: db.me.planDays || [], fix: db.me.planFix || {}, best, gap: TUNE.gap, ready: TUNE.ready });
+  PLAN = planWeek({ today: today(), dayAdd, climbDays: new Set(climbs.map(c => c.day)), loads, trains: live('train'), R, fingers: !check && worstNow(niggles(), today()) >= 2 ? 2 : check ? +check.fingers || 3 : null, n: planN(), allowed: db.me.planDays || [], fix: db.me.planFix || {}, best, gap: TUNE.gap, ready: TUNE.ready, most: gentle() ? gentle().first ? 0 : 1 : 2 });
   const s = climbs.filter(c => c.day === today()).flatMap(c => c.sends || []);
   const weak = mySuits().weak;
-  PLAN.ctx = { GR, best, shift: TUNE.shift, weak: weak && styleName(weak), hangs: [...live('hang'), ...live('hangs')].some(x => x.day > dayAdd(today(), -180)), project: openProj().find(p => best == null || p.grade >= best) || null,
+  PLAN.ctx = { GR, best, shift: TUNE.shift, weak: weak && styleName(weak), mins: db.me.sessMin || null, atHome: onlyHome(), hangs: !noMax() && [...live('hang'), ...live('hangs')].some(x => x.day > dayAdd(today(), -180)), project: openProj().find(p => best == null || p.grade >= best) || null,
     session: s.length ? `${s.length} send${s.length > 1 ? 's' : ''}, best ${GR[Math.max(...s)]}.` : 'Session logged.' };
   $('h-week').innerHTML = `<div class="hrow"><h2>Your week</h2><a class="link" href="#plan">Change</a></div><a href="#plan" class="weeklink">${weekSvg(PLAN, today())}</a>`;
   if (!$('v-plan').hidden) drawPlan();
@@ -1142,7 +1215,7 @@ function drawPlan() {
     return `<li><details data-day="${d.day}"${open.includes(d.day) ? ' open' : ''}><summary><span class="wk">${wd}</span><b>${esc(title)}</b>${d.fixed ? '<em>your choice</em>' : ''}</summary><p>${esc(w + text)}</p>
       ${go && i === 0 && d.type !== 'done' ? `<button type="button" class="link" data-go="${go === 'climb' ? 'start' : go}"${d.focus ? ` data-tpl="${esc(d.focus)}"` : ''}>Start</button>` : ''}
       ${d.type === 'done' ? '' : `<div class="chips fit">${[['', 'Send decides'], ['climb', 'I’ll climb'], ['off', 'Day off']].map(([v, l]) => `<button type="button" data-day="${d.day}" data-fix="${v}" aria-pressed="${(d.fixed || '') === v}">${l}</button>`).join('')}</div>`}</details></li>`; }).join('');
-  $('w-note').textContent = PLAN.sore ? worstNow(niggles(), today()) >= 2 ? 'No hard days for now, because of the finger you marked as sore.' : 'No hard days for now: they come back once your fingers feel fine at the check-in.' : !R ? 'Check in on Home and the plan follows how you feel today.' : PLAN.ctx.hangs ? '' : 'Do one strength test in Fingers and max hangs join your hard days.';
+  $('w-note').textContent = PLAN.sore ? worstNow(niggles(), today()) >= 2 ? 'No hard days for now, because of the finger you marked as sore.' : 'No hard days for now: they come back once your fingers feel fine at the check-in.' : !R ? 'Check in on Home and the plan follows how you feel today.' : gentle() ? `A gentle start: ${gentle().first ? 'no hard days until ' + fmtD(gentle().firstUntil) + ', then one a week' : 'one hard day a week at most until ' + fmtD(gentle().until)}. You can change this in Settings, Your setup.` : PLAN.ctx.hangs || noMax() ? '' : 'Do one strength test in Fingers and max hangs join your hard days.';
   $('w-days').innerHTML = WD.map(([v, l]) => `<button type="button" data-v="${v}" aria-label="${WDN[v]}" aria-pressed="${(db.me.planDays || []).includes(v)}">${l}</button>`).join('');
   planCount();
 }
@@ -1160,12 +1233,39 @@ function drawProgress() {
   const w = weekCounts(new Set(climbs.map(c => c.day)), t, dayAdd), n = planN();
   $('pr-weeks').innerHTML = climbs.length ? weeksSvg(w, n, fmtD) + `<p class="hint">The dotted line is your aim, ${n} a week.</p>` : '<p class="hint">Your climbing days will show here.</p>';
   const T2 = live('hang').filter(x => x.hand === 'Two hands' && x.bw).sort((a, b) => a.day.localeCompare(b.day)), last = T2.at(-1), first = last && T2.find(x => x !== last && ['edge', 'grip', 'time'].every(k => x[k] === last[k]));
-  { const st0 = stamina(climbs.filter(c => c.day > dayAdd(t, -180))), sore = openSpots(niggles()).sort((a, b) => b.log.at(-1).v - a.log.at(-1).v)[0], mv = lastMove(), best = maxGrade(climbs, t, dayAdd);
-    $('pr-focus').innerHTML = focusHtml(focusList({ GR, best, sore: sore && { name: esc(spotName(sore, true).toLowerCase()), why: handAdvice(sore, t)[0] + '.' }, suits: mySuits(), fade: isOff('len') ? null : st0.fade, gap: hangGap(live('hang'), best, t), move: mv && mv.day > dayAdd(t, -90) ? mv : null })); }
+  drawFocus();
   $('pr-timed').hidden = !climbs.some(c => c.probs?.length); $('pr-share').hidden = !climbs.some(c => c.sends?.length);   // nothing to show yet: 'Work on next' says how to start
   { const st = stamina(climbs.filter(c => c.day > dayAdd(t, -180))); $('pr-stam').innerHTML = `<p class="prs">${staminaLine(st)}</p>${staminaHtml(st)}`; }
   $('pr-hang').innerHTML = last ? `<p>${round(pct(last))}% of bodyweight on ${last.edge} mm, ${esc(fmtD(last.day))}.${first ? ` It was ${round(pct(first))}% on ${esc(fmtD(first.day))}.` : ''}</p><button type="button" class="link" data-go="hang">Open Fingers</button>` : '<p class="hint">No strength test yet. Fingers has one, about 10 minutes.</p>';
 }
+
+// 'Work on next': what holds you back most from the next grade, and the monthly retest (focus.js)
+const RT = { open: false, v: {} };
+function focusNow() {
+  const t = today(), climbs = live('climb'), sore = openSpots(niggles()).sort((a, b) => b.log.at(-1).v - a.log.at(-1).v)[0], mv = lastMove(), best = maxGrade(climbs, t, dayAdd) ?? db.me.g0 ?? null;
+  const x = { GR, best, suits: mySuits(), fade: isOff('len') ? null : stamina(climbs.filter(c => c.day > dayAdd(t, -180))).fade, hang: lastTest(live('hang'), t), move: mv && mv.day > dayAdd(t, -90) ? mv : null, facts: nextFacts({ climbs, projs: live('proj'), best: best ?? 99, today: t, dayAdd }), noMax: noMax(), first: !!gentle()?.first };
+  const list = focusList({ ...x, sore: sore && { name: esc(spotName(sore, true).toLowerCase()), why: handAdvice(sore, t)[0] + '.' } });
+  return { list, best, rows: nextRows({ ...x, list }), next: best != null && best + 1 < GR.length ? GR[best + 1] : null };
+}
+const rtTests = () => TESTS.filter(([k]) => k !== 'pull' || canPull(db.me));
+function drawFocus() {
+  const { list, rows, next } = focusNow(), st = retestState(live('retest'), today()), hurt = worstNow(niggles(), today()) >= 2, lines = retestLines(st, GR), hangOld = !noMax() && !live('hang').some(x => x.day > dayAdd(today(), -28));
+  const form = RT.open ? `<div class="steps" id="rt-steps"></div><p class="hint">Warm up first and stop one before your form goes. Leave out any you like: 0 means not done.${hangOld ? ' Finger strength has its own test in Fingers.' : ''}</p><div class="row2"><button type="button" class="save" id="rt-save">Save</button><button type="button" class="ghost" id="rt-x">Not now</button></div>`
+    : hurt ? '<p class="hint">Wait until your finger has settled before you test.</p>' : st.due ? `<button type="button" class="ghost small wide" id="rt-go">${st.last ? 'Do this month’s retest' : 'Do the first test'}, about 5 minutes</button>` : `<p class="hint">Next one from ${esc(fmtD(dayAdd(today(), st.inDays)))}.</p>`;
+  if (RT.open && $('rt-steps') && $('pr-focus').contains(document.activeElement)) return;   // you are typing a number
+  $('pr-focus').innerHTML = focusHtml(list, { rows, next, retest: `<div class="wcard" id="rt"><h3>Monthly retest</h3>${lines.length ? lines.map(l => `<p>${esc(l)}</p>`).join('') : '<p class="hint">A few numbers once a month, compared only with your own last ones. It also shows whether the thing that held you back has changed.</p>'}${form}</div>` });
+  if (RT.open) steppers($('rt-steps'), rtTests().map(([k, l]) => ({ id: 'rt' + k, label: l, get: () => RT.v[k] ?? 0, set: v => { RT.v[k] = Math.round(v); }, step: k === 'hollow' ? 5 : 1, min: 0, max: 600 })));
+}
+$('pr-focus').addEventListener('click', e => {
+  const id = e.target.closest('button')?.id;
+  if (id === 'rt-go') { const l = retestState(live('retest'), today()).last; RT.open = true; RT.v = {}; for (const [k] of rtTests()) if (l?.[k] != null) RT.v[k] = l[k]; document.activeElement?.blur(); drawFocus(); }
+  if (id === 'rt-x') { RT.open = false; document.activeElement?.blur(); drawFocus(); }
+  if (id === 'rt-save') {
+    const v = Object.fromEntries(rtTests().map(([k]) => [k, RT.v[k] || null]).filter(x => x[1])); if (!Object.keys(v).length) { toast('Put in at least one number'); return; }
+    const { list, best } = focusNow(); RT.open = false; document.activeElement?.blur();
+    undoable('Test saved', () => put({ kind: 'retest', day: today(), best, on: list.find(x => x.k !== 'sore')?.t || null, ...v })); drawFocus();
+  }
+});
 
 // a spot you marked as sore or sharp outranks a rosier answer at the check-in, so every screen gives the same advice
 function withSore(check) { const v = worstNow(niggles(), today()); return check && v >= 2 ? { ...check, fingers: Math.min(+check.fingers || 3, v === 3 ? 1 : 2) } : check; }
@@ -1192,11 +1292,11 @@ function drawReady() {
   const acts = live('act'), sessions = [...climbs, ...live('train'), ...acts, ...live('hangs')].filter(x => x.rpe);
   const fingerRecs = fRecs;
   const learned = LEARNED = learnNow(checks, loads, climbs);
-  R = readiness({ check, checks, sessions, climbs, fingerRecs, hangLoad: maxHangLoad(live('hang'), bw(), t), learned, gap: TUNE.gap, ready: TUNE.ready, today: t, dayAdd }); const r = R.climb, fr = R.finger;
+  R = readiness({ check, checks, sessions, climbs, fingerRecs, hangLoad: maxHangLoad(live('hang'), bw(), t), learned, gap: TUNE.gap, ready: TUNE.ready, noMax: noMax(), first: !!gentle()?.first, mins: db.me.sessMin, today: t, dayAdd }); const r = R.climb, fr = R.finger;
   // keep the morning's scores with the check-in, so Send can later see how scores relate to your sessions
   if (!raw.sc && check === raw) { raw.sc = [r.score, fr.score]; raw.upd = Date.now(); raw.dirty = true; saveLocal(); pushSoon(); }
   const LEARN = `<p class="hint">Finger fatigue now: ${fr.fatigue} points (a big session for you ≈ ${fr.ref}; it halves every ${fr.half} h).</p><button type="button" class="link" data-go="knows">What Send knows about you</button>`;
-  $('hg-ready').innerHTML = `<i class="sc ${fr.band}">${fr.score}</i><div><b>${esc(fr.title)}</b><small>${esc(fr.band === 'ok' ? 'Before you climb, once you are warm.' : fr.plan[0]?.[1] || '')}</small></div><span>›</span>`;
+  $('hg-ready').innerHTML = `<i class="sc ${fr.band}">${fr.score}</i><div><b>${esc(fr.title)}</b><small>${esc(fr.band === 'ok' && !noMax() ? 'Before you climb, once you are warm.' : fr.plan[0]?.[1] || '')}</small></div><span>›</span>`;
   $('hg-ready').className = 'hg-ready ' + fr.band;
   const lab = x => x.kind === 'act' ? actLabel(x) : x.kind === 'climb' ? x.type : x.focus;
   const recent = sessions.filter(x => x.day >= dayAdd(t, -1)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 3)
@@ -1282,6 +1382,7 @@ function drawKnows() {
   if (pf.length) changed.push({ key: 'portions', text: 'Your portions differ from the photo guesses', change: pf.slice(0, 3).join('. '), from: `${live('food').filter(x => x.parts && x.edited).length} meals you corrected`, w: .5, off: isOff('portions') });
   const dull = Object.keys(db.me.dskip || {}).filter(id => db.me.dskip[id] >= 3 && !drillLog().some(d => d.id === id)).map(id => DRILLS.find(d => d.id === id)?.name).filter(Boolean);
   if (dull.length) changed.push({ key: 'drills', text: `You keep skipping ${dull.length === 1 ? 'one drill' : dull.length + ' drills'}`, change: `${dull.join(', ')} now ${dull.length === 1 ? 'comes' : 'come'} up last`, from: 'your taps', w: .6, off: isOff('drills') });
+  { const g = gentleOf(db.me, t, dayAdd); if (g) changed.push({ key: 'gentle', text: g.stage === 'new' ? 'You are new to climbing' : 'You are back after a break', change: `No max hangs until ${fmtD(g.until)}, and ${g.first ? 'no hard days until ' + fmtD(g.firstUntil) : 'one hard day a week at most'}`, from: 'your own answer', w: 1, off: isOff('gentle') }); }
   const P = partsNow(true);
   if (P.fold.length) changed.push({ key: 'tabs', text: `You don’t use ${P.fold.map(k => PARTN[k]).join(' or ')}`, change: `${P.fold.length === 1 ? 'It is' : 'They are'} under More now`, from: 'the last 8 weeks', w: 1, off: isOff('tabs') });
   if (P.second !== 'food') changed.push({ key: 'second', text: `After climbing, you use ${PARTN[P.second]} most`, change: 'It has the second button on Home', from: 'the last 8 weeks', w: 1, off: isOff('second') });
@@ -1443,7 +1544,7 @@ export function render() {
   const mx = Math.max(1, ...days.map(x => x[1]));
   const hot = (i, v) => { const prior = days.slice(Math.max(0, i - 7), i).map(x => x[1]).filter(Boolean); const a = prior.reduce((s, x) => s + x, 0) / (prior.length || 1); return prior.length >= 2 && v > 1.5 * a; };
   drawDays(days, mx, hot);
-  { const n = all.filter(x => x.day > dayAdd(t, -14) && x.day <= t).length; $('h-wk').textContent = n ? n + (n === 1 ? ' session' : ' sessions') + ' in 2 weeks' : ''; }
+  { const n = all.filter(x => x.day > dayAdd(t, -14) && x.day <= t).length; $('h-wk').textContent = n ? n + (n === 1 ? ' session' : ' sessions') + ' in 2 weeks' : ''; const rt = retestState(live('retest'), t); if (rt.last && rt.due) $('h-wk').textContent = 'monthly retest due'; }
   $('l-climb').innerHTML = climbs.sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, drawClimb.past ? 60 : 5).map(climbLi).join('') + (climbs.length > 5 && !drawClimb.past ? '<li><button type="button" class="link" data-past>Older sessions</button></li>' : '') || '<li class="hint">No sessions yet.</li>';
   drawClimb(); drawProj(); drawStart(); if (!$('v-wall').hidden && W.s?.phase === 'done') drawWall(); if (!$('v-project').hidden && !J.play) drawProject(); if (!$('v-progress').hidden) drawProgress();
   $('l-hang').innerHTML = [...live('hang'), ...live('hangs')].sort((a, b) => b.day.localeCompare(a.day) || b.upd - a.upd).slice(0, 30).map(x => x.kind === 'hangs'
@@ -1471,7 +1572,7 @@ export function render() {
   $('l-act').innerHTML = acts.sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30).map(x => `<li><div><b>${esc(fmtD(x.day))} · ${esc(actLabel(x))}</b><small>${esc(x.src === 'Apple Health' ? 'Health' : x.name)} · ${x.min} min${x.kcal ? ' · ' + x.kcal + ' kcal' : ''}${x.hr ? ' · ' + x.hr + ' bpm' : ''}${x.rpe ? ' · felt ' + EFFORT[x.rpe] + (x.rpeAuto ? ', going by your heart rate <button class="link" data-rerate="' + esc(x.id) + '">change</button>' : '') : ''}</small>${x.rpe ? '' : rateChips(x)}</div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`).join('');
   $('m-names').innerHTML = [...new Set([...openProj().map(p => p.name), ...live('move').map(x => x.what).filter(Boolean)])].map(n => `<option value="${esc(n)}">`).join('');
   $('l-move').innerHTML = live('move').sort((a, b) => b.upd - a.upd).slice(0, 20).map(x => li(x, `${esc(fmtD(x.day))}${x.what ? ' · ' + esc(x.what) : ''}${x.ref ? ' · ' + esc(x.who || 'reference') : ''}`, x.climbSec ? `${x.climbSec} s · flow ${x.gie ?? '–'} · ${x.stops} stops · legs led ${x.legUps}/${x.ups} moves` : `${x.frames} frames · straight arms ${x.straightArms}% · open hips ${x.openHips}%`)).join('') || '<li class="hint">Nothing saved yet.</li>';
-  drawBegin(); drawReady(); drawStrava(); drawData(); sGoal(); if (document.activeElement !== $('s-name')) $('s-name').value = db.me.name || ''; showS?.(); showG?.(); showPct(); drawHang(); drawSync();
+  drawBegin(); drawReady(); drawStrava(); drawData(); sGoal(); if (document.activeElement !== $('s-name')) $('s-name').value = db.me.name || ''; showS?.(); showG?.(); showPct(); drawSettings(); drawGentleHang(); drawHome(); drawHang(); drawSync();
 }
 
 // Safe start: if the last start never finished (the phone froze or was closed on a white screen), don't try again

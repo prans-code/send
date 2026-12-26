@@ -53,4 +53,10 @@
   - Tables `sharers` and `shares` are closed to the app; only share_state, share_set, share_week and group_results reach them. Switching off or deleting the account cascades.
   - The results are NOT in the app: the user wants their own Send to be like any other user's (27 Dec 2026). They are on /results (results.html + results.js), not linked from the app.
   - group_results(): owner only (`invites.owner`), nothing below 10 people, a grade row needs 5. New starting settings from it only from about 30 people, and the user approves each change.
+- Setup and home training (27 Dec 2026, preview, NOT live; tested in Chromium only, not on iPhone):
+  - app/setup.js: the short start (one question at a time, saved as you tap) and Settings > Your setup share the same db.me fields: stage 'new'|'back'|'on' + stageAt, g0, where [], gear [], sessMin. levelOf() = three plain questions to a starting grade, a guess until sends are logged.
+  - Gentle start: gentleOf() counts from stageAt (new 182 days, first 28; back 56, first 14; Send's own lengths). noMax() in app.js is the one reason text for "no max hangs"; anything that suggests max hangs must check it. Hard days: none in the first weeks, then one a week (`most` in planWeek).
+  - app/hometrain.js: home sessions use only ticked gear, floor always counts. Train records carry at: 'home'|'gym' and fit (gear|minutes). A new exercise needs `needs`, a level and a how-to line. The gym templates (TPL) are unchanged.
+  - app/focus.js: 'Work on next' orders by gap to the next grade (marks are Send's own, only finger strength has published averages); kind 'retest' = monthly test {best, on, pull, push, hollow}, compared only with your own last one.
+  - Never call setMe while starting up: it stamps the settings on this phone as the newest and can overwrite newer ones from another phone. Use localStorage for "seen" flags.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

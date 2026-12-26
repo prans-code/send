@@ -636,3 +636,13 @@ nav#tabs button{border:0;background:none;border-radius:0;padding:0;min-height:0;
 #v-set p>a{color:var(--ac)}
 .sum{margin:12px 0}.sum div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.sum dt{color:var(--mut)}.sum dd{margin:0;text-align:right;flex:none;max-width:50%}
 #sy-share{width:100%;margin-top:10px}
+/* short start, home sessions, next grade and monthly retest */
+.sgnav{display:flex;gap:18px;margin-top:6px;flex-wrap:wrap}.sgnav .quiet{margin-left:auto}
+#sg-h:focus{outline:none}
+.lvl{margin:10px 0 4px;padding:14px 16px;background:var(--tint);border-radius:16px}.lvl p{margin:0 0 10px}
+.exrows .how{grid-column:1/-1;margin:0 44px 8px 10px;font-size:13.5px;line-height:1.45;color:var(--mut)}
+#o-home{margin-top:6px}#o-with .link{display:inline-flex;align-items:center;min-height:44px;font-size:inherit}
+.focus .mut{display:block;font-size:13.5px;margin-bottom:4px;color:var(--mut)}
+.nx{list-style:none;margin:4px 0;padding:0}.nx li{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.nx b{font-weight:600}.nx span{text-align:right;color:var(--mut)}.nx .work span{color:var(--ac)}.nx .ok span{color:var(--ink)}
+#rt h3{margin:0 0 4px}#rt p{margin:4px 0;font-size:15px}

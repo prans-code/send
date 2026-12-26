@@ -39,6 +39,11 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 3. **Be honest about force.** Send does not measure force. It tracks body joints in the video and works out a centre of mass from body proportions. "Weight over feet" is a balance estimate, not a force reading. Reword the screen so it never sounds like force. Measuring real force needs sensors in the holds, or a hangboard on a scale.
 4. **The other fix you mentioned.** You haven't told me what it is yet.
 
+## Send learns from every climber (agreed 25 December 2026)
+- ~~Stage 1, Send learns you: advice that checks itself, hard days, session length, rest and climbing days adjusted to you, a page with everything Send knows, and parts you never use folded away.~~ **Built 25 December 2026**, not tested on iPhone.
+- **Next, stage 2, safe for other people:** settings saved per account (today every account uses the same id, so a second one can't sync), invite list, Google sign-in, short start, privacy page and consent, delete account, AI photos only for allowed accounts. Adults only.
+- Stage 3, better for everyone: an opt-in weekly summary with no name, food, notes, photos or sore-finger details; group results only from 10 people.
+
 ## Later
 5. **"Good versus bad climbing" model (your friend's idea).** Train a model on pose data from labelled climbing.
    - No Kaggle climbing-pose set was found (searched 22 December 2026).
@@ -83,7 +88,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - Next, once you have tried it: film one or two climbs with a still phone so Move can be tuned (item 2).
 - To decide: body weight against the food log (item 9); an easier week every few weeks.
 
-## Move on top climbers (25 December 2026), not tested on iPhone yet
+## Move on top climbers, built 25 December 2026, live since 26 December 2026, not tested on iPhone yet
 Tuned on 10 short clips and checked on 4 kept aside: Janja Garnbret (lead final, 2017), Lučka Rakovec (World Cup bouldering, 2019), Chris Sharma and a 9a+ cave route, plus two clips of slab climbing. All CC BY from Wikimedia Commons. The four kept aside: two of Garnbret and one of Sharma came out right, including a 24 s one-arm rest; one of Sharma filmed from the side was wrong (steep wall taken for vertical, and two "Work on it" marks).
 - ~~Stay on one climber: Move used to jump to the person on the next problem without saying so. Now it finds everyone first, follows the one who climbs, and offers "Not you?" when someone else was in view (app/who.js).~~
 - ~~Pauses: the old speed rule found none in about 100 s of World Cup bouldering. A pause is now hips that stay in one small patch of wall for a second.~~

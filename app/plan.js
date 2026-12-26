@@ -4,8 +4,8 @@
 import { daysBetween } from './fingers.js';
 
 export const REST = 0, CLIMB = 1, HARD = 2;
-const GAP = 2;                  // days between hard finger days (about 48 h, the same rule as the Finger score)
-const READY = 75;               // Finger score needed for a hard day (same as in readiness.js)
+const GAP = 2;                  // days between hard finger days (about 48 h, the same rule as the Finger score): the default and the least
+const READY = 75;               // Finger score needed for a hard day (same as in readiness.js): the default and the least
 export const SUPPORT = ['Push / antagonist', 'Shoulders', 'Core', 'Legs & mobility'];   // names match the templates in Train
 const wdOf = s => new Date(s + 'T12:00').getDay();
 
@@ -22,8 +22,10 @@ export const maxHard = (n, best) => n <= 2 || best == null || best <= 2 ? 1 : 2;
 /* Inputs: climbDays = Set of days you climbed; loads = finger loads (fingers.js) with .hard (needs a day's gap after it)
    and .top (counts as one of the week's hard days: maximal hangs, limit or board climbing, effort 8+, or a send at your best grade); trains = off-wall sessions;
    R = today's readiness or null before the check-in; fingers = today's tap 1-5 or null; n = climbing days a week;
-   allowed = weekdays you can climb (0 = Sunday), empty = any; fix = { day: 'climb' | 'off' } set by you; best = best grade, 90 days */
-export function planWeek({ today, dayAdd, climbDays, loads, trains = [], R = null, fingers = null, n, allowed = [], fix = {}, best = null }) {
+   allowed = weekdays you can climb (0 = Sunday), empty = any; fix = { day: 'climb' | 'off' } set by you; best = best grade, 90 days;
+   gap and ready = your own values from advice.js, never below the defaults */
+export function planWeek({ today, dayAdd, climbDays, loads, trains = [], R = null, fingers = null, n, allowed = [], fix = {}, best = null, gap = GAP, ready: need = READY }) {
+  gap = Math.max(GAP, gap); need = Math.max(READY, need);
   const days = [0, 1, 2, 3, 4, 5, 6].map(d => dayAdd(today, d)), past = [6, 5, 4, 3, 2, 1].map(d => dayAdd(today, -d));
   const hardDays = new Set(loads.filter(l => l.hard).map(l => l.day)), topDays = new Set(loads.filter(l => l.top).map(l => l.day)), climbed = climbDays.has(today);
   const pastT = past.map(d => +topDays.has(d));
@@ -45,7 +47,7 @@ export function planWeek({ today, dayAdd, climbDays, loads, trains = [], R = nul
       if (i === 0 && R && R.climb.score < 55) return [REST];     // a low day
     }
     const o = forced ? [CLIMB] : [REST, CLIMB];
-    const ready = !sore && (!fc || (fc[Math.min(i, 4)] >= READY));
+    const ready = !sore && (!fc || (fc[Math.min(i, 4)] >= need));
     if (ready && !(i === 0 && (!R ? false : R.climb.band !== 'ok')) && !(i === 0 && hardDays.has(d))) o.push(HARD);
     return o;
   });
@@ -57,7 +59,7 @@ export function planWeek({ today, dayAdd, climbDays, loads, trains = [], R = nul
       const cs = c.slice(i - 6, i + 1).reduce((a, x) => a + x, 0), hs = q.slice(i - 6, i + 1).reduce((a, x) => a + x, 0);
       if (cs > n) s -= 3 * (cs - n);
       if (hs > hMax && hd[d] && !(d === 0 && climbed)) return -1e9;                   // never plan a hard day above the weekly limit
-      if (h[i]) { for (let g = 1; g < GAP; g++) if (h[i - g]) return -1e9; s += 2.2 - d * .02; if (!c[i - 1]) s += .5; }
+      if (h[i]) { for (let g = 1; g < gap; g++) if (h[i - g]) return -1e9; s += 2.2 - d * .02; if (!c[i - 1]) s += .5; }
       if (c[i] && c[i - 1]) s -= n >= 5 ? .4 : 1.2;                                     // back-to-back days
       if (c[i] && c[i - 1] && c[i - 2]) s -= 2;
       if (c[i] && usual[wdOf(days[d])]) s += .8;
@@ -110,12 +112,12 @@ const TITLE = { hard: 'Hard day', volume: 'Volume', technique: 'Technique', gent
 const SHORT = { hard: 'Hard', volume: 'Volume', technique: 'Skills', gentle: 'Gentle', support: 'Off-wall', rest: 'Rest', done: 'Done' };
 
 // [title, what to do, screen] for one planned day. hangs = you use a hangboard; load = weight line for max hangs
-export function dayText(d, { GR, best, hangs, project, session, weak }) {
+export function dayText(d, { GR, best, hangs, project, session, weak, shift = 0 }) {
   const g = (a, b) => { a = Math.max(0, a); b = Math.max(0, b); return a === b ? GR[a] : `${GR[a]}–${GR[b]}`; };
   switch (d.type) {
     case 'hard': return [hangs ? 'Max hangs, then hard climbing' : 'Hard climbing', (project ? `Give ${project.name} (${GR[project.grade]}) your best tries` : best != null ? `Try ${g(best, Math.min(GR.length - 1, best + 1))}` : 'Your hardest problems') + ', with 3–5 min rest between them. Stop when moves get sloppy.', hangs ? 'hang' : 'climb'];
-    case 'volume': return ['Volume', (best != null ? `Lots of ${g(best - 3, best - 2)}` : 'Lots of easy problems') + `, each one done well${weak ? `, mostly on ${weak}, where you have most to gain` : ''}. Finish with something left.`, 'climb'];
-    case 'technique': return ['Technique', (best != null ? `${g(best - 3, best - 2)}, slowly: ` : 'Easy problems, slowly: ') + 'quiet feet and straight arms. Film one and look at it in Move.', 'move'];
+    case 'volume': return ['Volume', (best != null ? `Lots of ${g(best - 3 + shift, best - 2 + shift)}` : 'Lots of easy problems') + `, each one done well${weak ? `, mostly on ${weak}, where you have most to gain` : ''}. Finish with something left.`, 'climb'];
+    case 'technique': return ['Technique', (best != null ? `${g(best - 3 + shift, best - 2 + shift)}, slowly: ` : 'Easy problems, slowly: ') + 'quiet feet and straight arms. Film one and look at it in Move.', 'move'];
     case 'gentle': return ['Big holds only', 'If your fingers feel fine that day: jugs and slopers, open hand, no hard moves. Skip it if they are still sore.', 'climb'];
     case 'support': return [d.focus, '30–45 min off the wall, effort 4–5. Your fingers get the day off.', 'train'];
     case 'done': return ['Climbed', session || '', 'climb'];

@@ -4,7 +4,7 @@
 // Rows saved before 26 December 2026 have no ending: they are still read, and the newest copy of an entry wins.
 import { CONSENT_V } from './account.js';
 const SB_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-let sb = null, user = null, ctx = null, timer = null, busy = false, again = false, lastErr = '', lastSync = 0, invited = null, share = null;   // share: { on } from the server
+let sb = null, user = null, ctx = null, timer = null, busy = false, again = false, lastErr = '', lastSync = 0, invited = null, nudge = null, share = null;   // share: { on } from the server
 
 export const wire = (id, uid) => id + ':' + uid;
 export const unwire = (id, uid) => id.endsWith(':' + uid) ? id.slice(0, -uid.length - 1) : id;
@@ -27,7 +27,7 @@ function readLink() {
 }
 // the account that is signed in now takes over the log on this phone (ctx.adopt puts another person's log away first)
 async function enter(u) {
-  await ctx.adopt(u.id); user = u; invited = null; share = null; ctx.drawSync();
+  await ctx.adopt(u.id); user = u; invited = null; share = null; nudge = null; ctx.drawSync();
   let { data, error } = await sb.rpc('my_invite');
   if (!error && data === 'no' && joinCode()) {
     ({ data, error } = await sb.rpc('join_send', { p_code: joinCode() }));
@@ -37,6 +37,7 @@ async function enter(u) {
   if (!error) { invited = data; try { localStorage.setItem('send.ai', data === 'ai' ? '1' : '0'); } catch { } ctx.afterSync(); }
   if (invited === 'no') { ctx.drawSync(); return; }
   const state = sb.rpc('share_state').then(r => { if (user?.id === u.id) { share = r.error ? null : r.data; ctx.drawSync(); } }, () => { });
+  sb.rpc('nudge_key').then(r => { if (user?.id === u.id) { nudge = r.error ? null : r.data; ctx.drawSync(); } }, () => { });
   await syncNow(); await state;
   if (user?.id === u.id && lastSync && !lastErr) ctx.shareWeek();   // only from an up-to-date log, never before the first sync
 }
@@ -66,7 +67,7 @@ export async function signIn(email, pw) {
   lastErr = ''; await enter(data.user); return 'Signed in';
 }
 // this phone only; other phones stay signed in
-export async function signOut() { try { await sb?.auth.signOut({ scope: 'local' }); } catch { } user = null; invited = null; share = null; lastErr = ''; }
+export async function signOut() { try { await sb?.auth.signOut({ scope: 'local' }); } catch { } user = null; invited = null; share = null; nudge = null; lastErr = ''; }
 // everything is on the server: true only when nothing on this phone is still waiting to be sent
 export async function allSent() { await syncNow(); return !!user && !lastErr && lastSync > 0 && !ctx.db.items.some(x => x.dirty); }
 // deletes the account and everything stored for it on the server
@@ -79,6 +80,10 @@ export async function deleteAccount() {
 export const shareInfo = () => user && invited !== 'no' && agreed() ? share : null;
 export async function setShare(on) { const { error } = await sb.rpc('share_set', { p_on: on }); if (error) throw new Error(error.message); share = { ...share, on }; }
 export async function sendWeek(p) { const { data, error } = await sb.rpc('share_week', { p }); if (error) throw new Error(error.message); if (!data) share = { ...share, on: false }; return data; }
+// the climbing-day reminder (remind.js). null: not signed in, not agreed, or reminders are not set up in the database
+const call = async (f, a) => { const { error } = await sb.rpc(f, a); if (error) throw new Error('Could not reach the reminders just now. Try again in a minute.'); };
+export const nudgeApi = () => user && nudge && invited !== 'no' && agreed() ? { key: nudge, off: ep => call('nudge_off', { p_endpoint: ep }),
+  set: (ep, h, days) => call('nudge_set', { p_endpoint: ep, p_hour: h, p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone, p_days: days }) } : null;
 export async function token() { if (!sb || !user) return ''; const { data } = await sb.auth.getSession(); return data.session?.access_token || ''; }
 
 export const signedIn = () => !!user;

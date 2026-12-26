@@ -51,7 +51,9 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 | `app/config.js` | Supabase URL and publishable key |
 | `app/readiness.js`, `app/fingers.js` | Readiness scores, finger load model and learning, with cited research |
 | `app/advice.js`, `app/knows.js` | Checks its own advice, adjusts to you within fixed limits, and the page that shows it |
-| `app/sw.js` | Offline copy, so the app opens on a bad connection |
+| `app/sw.js` | Opens the app from the copy on the phone, fetches a newer one in the background, shows the reminder |
+| `app/bug.js` | Problem reports: asks first, shows the whole report |
+| `app/remind.js`, `api/nudge.js` | The optional climbing-day reminder |
 | `app/portions.js` | Photo portion fixes and learning from your gram corrections |
 | `app/data/fctb.json` | 380 foods from the Food Composition Table for Bangladesh |
 | `app/data/usda.json` | 5,002 foods as eaten (cooked dishes too) from USDA FoodData Central, FNDDS 2021-2023 |
@@ -66,6 +68,8 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 
 ## Data and privacy
 
+- When something breaks, Send asks before sending a problem report. It holds no account, name or log entries, and is deleted after 90 days.
+- The reminder is off until you switch it on. The notification sent through Apple or Google is empty; your phone fills in the words.
 - Your log is stored on your phone in two copies. With an account, and only after you agree, it's also stored in Supabase, where database rules let each invited person reach only their own rows. Settings has download, sign out and delete account. The full page is `app/privacy.html`.
 - Meal photos and climb frames go to Google's Gemini API only when you tap the AI buttons. Videos for pose tracking stay on the phone.
 - Supabase's free plan has no automatic backups, so use **Settings → Your data → Download** now and then.

@@ -23,14 +23,15 @@ export function warmup(type, best, GR) {
 }
 
 // seconds to rest after a try, from how hard the problem is for you. Your hardest grades get the longest rest.
-export function restFor(g, best) {
+// k: your own factor for hard problems, from advice.js
+export function restFor(g, best, k = 1) {
   if (best == null) return 120;
-  return g >= best ? 240 : g === best - 1 ? 180 : 90;
+  return g >= best - 1 ? Math.round((g >= best ? 240 : 180) * k / 15) * 15 : 90;
 }
 
 const tries = p => p.n || 0;
 // one line of advice for right now: { text, act } or null. cur = the problem you are on; probs = this session's earlier ones
-export function advice({ cur, probs, best, finger, resting, fade = null, mins = 0 }) {
+export function advice({ cur, probs, best, finger, resting, len = null, mins = 0 }) {
   const n = tries(cur), all = [...probs, cur], usual = best == null ? null : best - 2;
   // falling on grades you nearly always send: the last three finished or tried problems at those grades went unsent
   const late = all.filter(p => tries(p) && usual != null && p.g <= usual).slice(-3);
@@ -39,7 +40,7 @@ export function advice({ cur, probs, best, finger, resting, fade = null, mins = 
   if (finger != null && finger < 50 && cur.h === 'crimp') return { text: 'Your fingers are still tired today. Slopers or jugs would be kinder than crimps.' };
   if (n >= 3 && !cur.s) return { text: 'Change one thing this time: a foot, which way your hip faces, or the order of your hands.' };
   // measured from when you pressed Start, so allow for the warm-up; said between problems only
-  if (!n && fade && mins >= fade + 15) return { text: 'In your log, sends usually drop off about now. Easy problems or finish here, and keep the hard one for a fresh day.', act: 'end' };
+  if (!n && len && mins >= len) return { text: 'This is about as long as a session suits you. Easy problems or finish here, and keep the hard one for a fresh day.', act: 'end' };
   if (resting) return { text: n === 1 ? 'Let your arms hang while you rest. Where exactly did you come off?' : 'Let your arms hang while you rest.' };
   if (!n) return { text: 'Read it from the ground first: hands, feet, then the hardest move.' };
   return null;

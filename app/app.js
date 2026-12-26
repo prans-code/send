@@ -1,6 +1,7 @@
 // Send — bouldering training app. Plain ES module, no build step.
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
-import { initSync, pushSoon, syncState, google, signIn, signOut, allSent, deleteAccount, token, aiOn, signedIn, shareInfo, setShare, sendWeek } from './sync.js';
+import { initSync, pushSoon, syncState, google, signIn, signOut, allSent, deleteAccount, token, aiOn, signedIn, shareInfo, setShare, sendWeek, nudgeApi } from './sync.js';
+import * as RM from './remind.js';
 import { SHARE_V, lastWeek, weekSummary, askShareHtml, sharingHtml } from './share.js';
 import { CONSENT_V, consentHtml, joinHtml, startHtml } from './account.js';
 
@@ -12,10 +13,10 @@ const today = () => ymd(new Date());
 const dayAdd = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
 const fmtD = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const round = (n, d = 0) => { const f = 10 ** d; return Math.round((+n || 0) * f) / f; };
-// undo: when given, the message carries an Undo button and stays a little longer
-function toast(msg, undo) {
+// undo: when given, the message carries an Undo button and stays a little longer. label: another button instead, such as a new version
+function toast(msg, undo, label) {
   const t = $('toast'); t.textContent = msg; t.classList.add('on'); t.classList.toggle('act', !!undo); clearTimeout(toast.h);
-  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo'; b.onclick = () => { undo(); toast('Undone'); }; t.append(b); }
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label || 'Undo'; b.onclick = () => { undo(); if (!label) toast('Undone'); }; t.append(b); }
   toast.h = setTimeout(() => t.classList.remove('on', 'act'), undo ? 6000 : 2200);
 }
 
@@ -132,7 +133,7 @@ function route() {
   const ha = $('hd-art'); if (v !== 'home') ha.firstElementChild.setAttribute('href', '#art-' + (v === 'wall' || v === 'project' || v === 'session' ? 'climb' : v === 'hand' ? 'hang' : v === 'share' || v === 'knows' ? 'progress' : v));
   if ($('toast').classList.contains('act') && !toast.keep) $('toast').classList.remove('on', 'act'); toast.keep = false;
   if (part) { part = null; drawYou(); }
-  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'knows') drawKnows(); opened(v); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession();
+  if (v === 'climb' || v === 'home') { closeStale(); drawStart(); } if (v === 'plan') drawPlan(); if (v === 'progress') drawProgress(); if (v === 'knows') drawKnows(); opened(v); if (v === 'wall') openWall(); else stopWall(); if (v === 'project') openProject(route.id); else stopPlay(); if (v === 'hand') drawHand(true); if (v === 'share') drawShare(); if (v === 'session') drawSession(); if (v === 'food') loadFoods(); if (v === 'move') trackerNote(); if (v === 'set') drawRemind();
   if (v !== 'move') import('./pose.js').then(m => m.stopAll()).catch(() => { });
 }
 addEventListener('hashchange', route);
@@ -708,9 +709,13 @@ $('o-save').onclick = () => {
 /* ================= FOOD ================= */
 let FOODS = [], FOODMAP = new Map();
 // Two cited tables (app/foodsearch.js): FCTB 2013 (Bangladesh, mostly raw ingredients) and USDA FNDDS (foods as eaten, cooked dishes).
-Promise.all(['data/fctb.json', 'data/usda.json'].map(u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null))).then(([fctb, usda]) => {
-  if (!fctb && !usda) { toast('Food table failed to load'); return; }
+// Read the first time something needs them (the Food screen, a meal photo, your portions), not at every start.
+let foodsP = null;
+const loadFoods = () => foodsP ||= Promise.all(['data/fctb.json', 'data/usda.json'].map(u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null))).then(([fctb, usda]) => {
+  if (!fctb || !usda) foodsP = null;   // tried again the next time Food needs it
+  if (!fctb && !usda) { $('f-res').innerHTML = $('f-q').value.length > 1 ? '<li class="hint">The food list could not load. Check your connection and type again.</li>' : ''; toast('The food list could not load'); return; }
   FOODS = buildFoods(fctb, usda); FOODMAP = new Map(FOODS.map(f => [f.code, f])); if (window.__sendUp) render();
+  if ($('f-q').value.length > 1 && $('f-pick').hidden) $('f-q').oninput(); if ($('d-q').value.length > 1) $('d-q').oninput();
 });
 // How often each food was logged in the last 60 days, so your usual foods rank first.
 function usedCounts() { const since = dayAdd(today(), -60), n = {}; for (const x of live('food')) if (x.day >= since) { if (x.key) n[x.key] = (n[x.key] || 0) + 1; for (const p of x.parts || []) n[p.code] = (n[p.code] || 0) + 1; } return n; }
@@ -721,7 +726,7 @@ let fRes = [], pick = null;
 const mealNow = () => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snack' : 'Dinner'; };
 const F = { g: 100, meal: mealNow(), day: today() };
 const fWhen = chips($('f-when'), whenOpts, () => F.day, v => { F.day = v; render(); }, fewDays(() => F.day));
-$('f-q').oninput = () => { fRes = searchFoods($('f-q').value); $('f-res').innerHTML = resultsHtml(fRes) || ($('f-q').value.length > 1 ? '<li class="hint">Nothing found. Try the English name, or take a photo.</li>' : ''); };
+$('f-q').oninput = () => { if (!foodsP) loadFoods(); if (!FOODS.length) { $('f-res').innerHTML = $('f-q').value.length > 1 ? '<li class="hint">Loading the food list…</li>' : ''; return; } fRes = searchFoods($('f-q').value); $('f-res').innerHTML = resultsHtml(fRes) || ($('f-q').value.length > 1 ? '<li class="hint">Nothing found. Try the English name, or take a photo.</li>' : ''); };
 $('f-res').onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; pick = fRes[li.dataset.i]; openPick(); };
 // Saved servings: records {kind:'serving', key, name, label, g}. key = food code (FCTB, or 'U'+USDA food code), or 'dish:'+id for my dishes (g = plates).
 const keyOf = f => f.per100 === false ? 'dish:' + f.id : f.code;
@@ -836,7 +841,7 @@ $('f-recent').onclick = e => {
 let dish = null, dRes = [];
 $('d-new').onclick = () => { dish = { name: '', ing: [] }; $('d-name').value = ''; $('d-ed').hidden = false; drawDish(); };
 $('d-x').onclick = () => { dish = null; $('d-ed').hidden = true; };
-$('d-q').oninput = () => { dRes = searchFoods($('d-q').value).filter(f => f.per100 !== false); $('d-res').innerHTML = resultsHtml(dRes); };
+$('d-q').oninput = () => { if (!foodsP) loadFoods(); dRes = searchFoods($('d-q').value).filter(f => f.per100 !== false); $('d-res').innerHTML = resultsHtml(dRes); };
 $('d-res').onclick = e => { const li = e.target.closest('li[data-i]'); if (!li) return; const f = dRes[li.dataset.i]; dish.ing.push({ code: f.code, en: f.en, g: 100, kcal: f.kcal, protein: f.protein, carb: f.carb, fat: f.fat }); $('d-q').value = ''; $('d-res').innerHTML = ''; drawDish(); };
 function dishTot(d) { return d.ing.reduce((a, x) => { const s = (+x.g || 0) / 100; a.kcal += x.kcal * s; a.protein += x.protein * s; a.carb += x.carb * s; a.fat += x.fat * s; return a; }, { kcal: 0, protein: 0, carb: 0, fat: 0 }); }
 function drawDish() {
@@ -902,7 +907,7 @@ $('f-photo').onchange = async e => {
   $('f-scanline').hidden = false; $('f-scanst').textContent = 'Looking at your plate…'; $('f-scan').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   try {
     const img = await shrink(file); $('f-img').src = img;
-    if (!FOODS.length) await new Promise(r => setTimeout(r, 800));
+    await loadFoods(); if (!FOODS.length) throw new Error('The food list could not load. Check your connection and try the photo again.');
     const servings = live('serving').filter(s => byCode(s.key)).slice(0, 20).map(s => ({ code: s.key, name: s.label + ' of ' + s.name, g: s.g }));
     const r = await fetch('/api/food', { method: 'POST', headers: await asMe(), body: JSON.stringify({ image: img, servings }) });
     const j = await r.json().catch(() => ({ error: 'The food service did not answer.' }));
@@ -917,6 +922,11 @@ $('f-photo').onchange = async e => {
 $('q-photo').onclick = () => { const k = $('q-photo').dataset.k; location.hash = k; if (k === 'food' && aiOn()) $('f-photo').click(); };
 
 /* ================= MOVE ================= */
+// before the first use: what the body tracker still has to download, and nothing once it is on this phone
+async function trackerNote() {
+  const { toDownload } = await import('./pose.js'), { live, video } = await toDownload(), el = $('m-dl'); el.hidden = !video;
+  el.textContent = !video ? '' : live ? `The first time, Move downloads its body tracker: about ${live} MB for the live camera, or ${video} MB for a video. Use Wi-Fi if you can. After that it stays on this phone.` : `Your first video needs one more download, about ${video} MB. Use Wi-Fi if you can. After that it stays on this phone.`;
+}
 $('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
 $('m-file').onchange = e => { const f = e.target.files[0]; if (f) import('./pose.js').then(m => m.runVideo(f)).catch(er => $('m-st').textContent = 'Could not start tracking: ' + er.message); e.target.value = ''; };
 // wall angle: changes which cues apply (see pose.js); remembered between tries, and changing it re-checks the last try
@@ -990,7 +1000,7 @@ $('sy-google').onclick = () => google().catch(problem);
 $('sy-in').onclick = () => signIn($('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(problem);
 // Each account has its own log on this phone. Another person signing in puts the present log away under its owner's id
 // (never deletes it) and opens their own. A log made before signing in goes to whoever signs in first.
-const PERSONAL = ['send.wall', 'send.strava', 'send.use', 'send.healthAt', 'send.backupAt', 'send.ai', 'send.strava.msg'];
+const PERSONAL = ['send.wall', 'send.strava', 'send.use', 'send.healthAt', 'send.backupAt', 'send.ai', 'send.strava.msg', RM.KEY];
 const fill = d => { db.items = d?.items || []; db.me = d?.me || {}; db.pulledAt = d?.pulledAt || 0; db.fullPullAt = d?.fullPullAt || 0; db.owner = d?.owner || null; };
 const redraw = () => { W.s = null; part = null; ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); drawYou.last = null; $('consent').hidden = true; consentLater = false; render(); };
 async function adopt(uid) {
@@ -1018,9 +1028,10 @@ $('sy-sure').onclick = async e => {
   if (y === 'save') { $('b-exp').click(); return; } if (!y) { sure(); return; }
   $('sy-sure').querySelectorAll('button').forEach(x => x.disabled = true);
   try {
-    if (y === 'clear') { if (!db.me.consent || !await allSent()) throw new Error('Not everything is stored online yet, so nothing was cleared. Download a backup, or sign out and keep the log here.'); await signOut(); toast(await clearPhone() ? 'Signed out, phone cleared' : 'Signed out. ' + HALF); }
-    else if (y === 'keep') { await signOut(); toast('Signed out'); }
-    else { await deleteAccount(); toast(await clearPhone() ? 'Your account and log are deleted' : 'Your online account is deleted. ' + HALF); }
+    const quiet = () => RM.switchOff(nudgeApi()).catch(() => { });   // no reminders on a phone that is signed out
+    if (y === 'clear') { if (!db.me.consent || !await allSent()) throw new Error('Not everything is stored online yet, so nothing was cleared. Download a backup, or sign out and keep the log here.'); await quiet(); await signOut(); toast(await clearPhone() ? 'Signed out, phone cleared' : 'Signed out. ' + HALF); }
+    else if (y === 'keep') { await quiet(); await signOut(); toast('Signed out'); }
+    else { await deleteAccount(); await quiet(); toast(await clearPhone() ? 'Your account and log are deleted' : 'Your online account is deleted. ' + HALF); }
     sure();
   } catch (er) { toast(er.message); $('sy-sure').querySelectorAll('button').forEach(x => x.disabled = false); }
   drawSync();
@@ -1036,7 +1047,20 @@ $('consent').onchange = () => { $('cs-yes').disabled = !$('cs-18').checked; };
 $('consent').onclick = e => { if (e.target.closest('#sh-yes')) { e.target.disabled = true; startSharing().finally(() => { e.target.disabled = false; }); } else if (e.target.closest('#sh-no')) $('consent').hidden = true; else if (e.target.closest('#jn-yes')) google().catch(problem); else if (e.target.closest('#jn-no')) { $('consent').hidden = true; toast('You can sign in later, in Settings'); } else if (e.target.closest('#cs-yes')) { $('consent').hidden = true; setMe({ consent: { v: CONSENT_V, at: new Date().toISOString() } }); toast('Thanks. Your log is being stored online'); } else if (e.target.closest('#cs-no')) { consentLater = true; $('consent').hidden = true; toast('Fine. Your log stays on this phone'); } };
 $('consent').onkeydown = e => { if (e.key === 'Escape') ($('cs-no') || $('jn-no') || $('sh-no')).click(); };
 $('sy-ask').onclick = () => askConsent(true);
-export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-auth').hidden = s.signedIn; $('sy-acts').hidden = !s.signedIn; $('sy-ask').hidden = !s.asking; if (!s.signedIn) sure(); drawAi(); drawSharing(); }
+export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-auth').hidden = s.signedIn; $('sy-acts').hidden = !s.signedIn; $('sy-ask').hidden = !s.asking; if (!s.signedIn) sure(); drawAi(); drawSharing(); drawRemind(); if (PLAN) RM.keepUp(nudgeApi(), RM.climbDays(PLAN)); }
+// the reminder: hidden until the owner has switched reminders on for Send (nudge_setup in schema.sql)
+let rmBusy = false;
+function drawRemind() {
+  const api = nudgeApi(), box = $('rm'); box.hidden = !api; $('w-remind').hidden = !api || RM.isOn(); if (!api) return;
+  const on = RM.isOn(), tab = RM.onIphoneTab(), can = RM.can() && !tab, no = can && Notification.permission === 'denied';
+  $('rm-st').textContent = tab ? 'To get reminders on an iPhone, first add Send to your Home Screen: Share, then Add to Home Screen.' : !can ? 'This browser can’t show reminders.' : no ? 'Notifications are blocked for Send. Allow them in your phone’s settings, then come back here.'
+    : on ? `On. One notification at ${RM.hourName(RM.hour())} on the days your plan has you climbing.` : 'Off. Send can remind you once on the days your plan has you climbing.';
+  $('rm-h').parentElement.hidden = !on; rmHours(); $('rm-go').hidden = !can || no; $('rm-go').disabled = rmBusy; $('rm-go').textContent = on ? 'Turn off' : 'Remind me on climbing days';
+}
+const rmHours = chips($('rm-h'), RM.HOURS.map(h => [h, RM.hourName(h)]), () => RM.hour(), v => remind(() => RM.switchOn(nudgeApi(), RM.climbDays(PLAN), +v), `Moved to ${RM.hourName(+v)}`));
+async function remind(f, done) { if (rmBusy) return; rmBusy = true; drawRemind(); try { await f(); toast(done); } catch (er) { problem(er); } rmBusy = false; drawRemind(); }
+$('w-remind').onclick = () => { location.hash = 'set'; setTimeout(() => $('rm').scrollIntoView({ block: 'center' }), 100); };
+$('rm-go').onclick = () => RM.isOn() ? remind(() => RM.switchOff(nudgeApi()), 'Reminders are off') : remind(() => RM.switchOn(nudgeApi(), RM.climbDays(PLAN), RM.hour()), 'Reminders are on');
 // the weekly summary: part of joining (the consent sheet says so), with an off switch here. db.me.share: { v, last } sharing, { v, off: true } stopped by you
 function mySummary() {
   const t = today(), climbs = live('climb'), checks = live('check'), best = maxGrade(climbs, t, dayAdd), recs = [...climbs, ...live('hang'), ...live('hangs'), ...live('train')];
@@ -1126,6 +1150,7 @@ function makePlan(check, loads, best) {
     session: s.length ? `${s.length} send${s.length > 1 ? 's' : ''}, best ${GR[Math.max(...s)]}.` : 'Session logged.' };
   $('h-week').innerHTML = `<div class="hrow"><h2>Your week</h2><a class="link" href="#plan">Change</a></div><a href="#plan" class="weeklink">${weekSvg(PLAN, today())}</a>`;
   if (!$('v-plan').hidden) drawPlan();
+  RM.keepUp(nudgeApi(), RM.climbDays(PLAN));
 }
 // your own choice for one day; old ones are dropped
 function fixDay(day, v) { const f = {}; for (const [d, x] of Object.entries(db.me.planFix || {})) if (d >= today() && d !== day) f[d] = x; if (v) f[day] = v; setMe({ planFix: f }); }
@@ -1279,6 +1304,7 @@ function drawKnows() {
   if (st.weak) changed.push({ key: 'weak:' + st.weak, text: `${styleName(st.weak)[0].toUpperCase() + styleName(st.weak).slice(1)} are where you have most to gain`, change: 'Easier days and drills lean towards them', from: `${(st.wall[st.weak] || st.hold[st.weak]).n} problems`, w: (st.wall[st.weak] || st.hold[st.weak]).n / 30, off: isOff('weak:' + st.weak) });
   if (st.strong) seen.push({ text: `${styleName(st.strong)[0].toUpperCase() + styleName(st.strong).slice(1)} suit you`, from: `${(st.wall[st.strong] || st.hold[st.strong]).n} problems` });
   const raw = learnPortions(live('food').filter(x => x.parts), { today: t, dayAdd }), pf = portionFacts(raw, c => (byCode(c)?.en || c).split(',')[0]);
+  if (pf.length && !FOODS.length && !foodsP) loadFoods();   // for the names
   if (pf.length) changed.push({ key: 'portions', text: 'Your portions differ from the photo guesses', change: pf.slice(0, 3).join('. '), from: `${live('food').filter(x => x.parts && x.edited).length} meals you corrected`, w: .5, off: isOff('portions') });
   const dull = Object.keys(db.me.dskip || {}).filter(id => db.me.dskip[id] >= 3 && !drillLog().some(d => d.id === id)).map(id => DRILLS.find(d => d.id === id)?.name).filter(Boolean);
   if (dull.length) changed.push({ key: 'drills', text: `You keep skipping ${dull.length === 1 ? 'one drill' : dull.length + ' drills'}`, change: `${dull.join(', ')} now ${dull.length === 1 ? 'comes' : 'come'} up last`, from: 'your taps', w: .6, off: isOff('drills') });
@@ -1480,11 +1506,12 @@ const stuck = localStorage.getItem('send.booting');
 if (stuck && !location.hash.includes('force')) {
   document.body.insertAdjacentHTML('afterbegin', `<div id="rescue" style="position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--ink);padding:calc(env(safe-area-inset-top) + 24px) 20px 20px;font:16px/1.5 var(--sans)">
     <h2 style="font:400 28px var(--serif);margin:0 0 8px">Send didn't finish starting</h2>
-    <p>Your log is safe. Tap <b>Save my data</b> and send the file to Claude, so the cause can be fixed. Then tap <b>Try again</b>.</p>
+    <p>Your log is safe. Tap <b>Save my data</b> to keep a copy of it, then tap <b>Try again</b>.</p>
     <p><button class="save" id="rs-dl">Save my data</button></p><p><button class="ghost" id="rs-go">Try again</button></p></div>`);
   window.__sendUp = true; document.getElementById('boot-slow')?.remove();
   $('rs-dl').onclick = () => { const raw = localStorage.getItem(LS) || '{}', f = new File([raw], 'send-data-' + today() + '.json', { type: 'application/json' });
     if (navigator.canShare?.({ files: [f] })) navigator.share({ files: [f] }).catch(() => { }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); } };
+  window.__bug?.ask('The last start did not finish', '', 'Report this problem?');
   $('rs-go').onclick = () => { localStorage.removeItem('send.booting'); location.reload(); };
   throw new Error('safe start');
 }
@@ -1492,7 +1519,7 @@ if (stuck && !location.hash.includes('force')) {
 { let seen = Date.now(), day = today();
   const wakeUp = () => {
     if (document.visibilityState !== 'visible') { seen = Date.now(); return; }
-    if (Date.now() - seen > 36e5) { F.meal = mealNow(); fMeal(); }
+    if (Date.now() - seen > 36e5) { navigator.serviceWorker?.controller?.postMessage('look'); F.meal = mealNow(); fMeal(); }
     if (day !== today()) { day = today(); C.day = O.day = F.day = day; ckEdit = false; CKX = null; part = null; Object.keys(CK).forEach(k => delete CK[k]); cWhen(); oWhen(); fWhen(); render(); }
     seen = Date.now();
   };
@@ -1502,6 +1529,8 @@ localStorage.setItem('send.booting', String(Date.now()));
 loadLocal(); route(); render(); window.__sendUp = true; document.getElementById('boot-slow')?.remove();
 localStorage.removeItem('send.booting');
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('/sw.js').catch(() => { });
+// a newer Send has arrived in the background: it is used the next time Send opens, or now with a tap. Never offered in the middle of a session, a hang or filming.
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'newer' && !run && !$('toast').classList.contains('act') && $('v-wall').hidden && $('v-move').hidden) toast('A newer Send is ready', () => location.reload(), 'Use it now'); });
 merged = mergeIdb(); merged.then(sweepPhotos).catch(() => { }); navigator.storage?.persist?.().then(g => { store.persisted = g; }).catch(() => { });
 { const m = localStorage.getItem('send.strava.msg'); if (m) { localStorage.removeItem('send.strava.msg'); setTimeout(() => toast(m), 300); }
   const st = stGet(); if (st?.refresh && (!st.last || Date.now() - st.last > 3 * 36e5)) setTimeout(() => importStrava(!!st.last), 800); }

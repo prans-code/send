@@ -636,3 +636,7 @@ nav#tabs button{border:0;background:none;border-radius:0;padding:0;min-height:0;
 #v-set p>a{color:var(--ac)}
 .sum{margin:12px 0}.sum div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.sum dt{color:var(--mut)}.sum dd{margin:0;text-align:right;flex:none;max-width:50%}
 #sy-share{width:100%;margin-top:10px}
+/* a problem report (bug.js) and Move's first download */
+#bug{position:fixed;left:12px;right:12px;bottom:calc(var(--tab,64px) + env(safe-area-inset-bottom) + 12px);z-index:101;max-width:536px;max-height:70dvh;overflow:auto;margin:0 auto;padding:16px 18px;border:1px solid var(--line,#d9cfbf);border-radius:18px;background:var(--bg,#f4eee3);color:var(--ink,#1f1d1a);box-shadow:0 8px 30px rgb(0 0 0/.18)}
+#bug b{font:400 20px/1.25 var(--serif,Georgia,serif)}#bug p{margin:6px 0 10px;font-size:15px}#bug summary{padding:8px 0;font-size:14px;cursor:pointer}#bug dl{margin:4px 0 12px;font-size:13px}#bug dt{color:var(--mut,#6b645a)}#bug dd{margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hint.dl{padding:10px 14px;border-radius:14px;background:var(--tint)}

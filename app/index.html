@@ -100,6 +100,7 @@
  <h2>Your climbing days</h2>
  <div class="field"><span class="lab">Days a week</span><div class="chips fit" id="w-n"></div></div>
  <div class="field"><span class="lab">Days you can climb <span class="mut">none picked = any day</span></span><div class="chips fit" id="w-days"></div></div>
+ <button type="button" class="link" id="w-remind" hidden>Remind me on climbing days</button>
  <div id="w-research"></div>
 </section>
 
@@ -339,6 +340,7 @@
 <section id="v-move" hidden>
  <div class="field"><span class="lab">Wall</span><div class="chips fit" id="m-wall"></div></div>
  <div class="row2"><button class="pri" id="m-live">Live camera</button><label class="ghost filebtn btnlike">Choose video<input type="file" id="m-file" accept="video/*" hidden></label></div>
+ <p id="m-dl" class="hint dl" hidden></p>
  <p id="m-st" class="hint"></p>
  <ul class="film" id="m-how"><li>Film from behind, 3–5 m back.</li><li>Keep the phone still, with your whole body and the problem in view.</li><li>You get coaching on flow, stops, arms and legs, based on published climbing research. Tracking runs on your phone.</li></ul>
  <div class="stage" id="m-stage" hidden><video id="m-vid" playsinline muted></video><canvas id="m-cv"></canvas>
@@ -372,6 +374,9 @@
  <div class="steps" id="s-steps"></div>
  <p class="hint">Protein on Auto means 1.6 g per kg. Age is only used to work out effort from heart rate.</p>
  <div class="field"><span class="lab">Goal grade</span><div class="chips grades" id="s-goal"></div></div>
+ <div id="rm" hidden><h2>Reminder</h2><p class="hint" id="rm-st"></p>
+  <div class="field"><span class="lab">Time</span><div class="chips fit" id="rm-h"></div></div>
+  <button type="button" class="ghost" id="rm-go"></button></div>
  <h2 id="acct">Account</h2>
  <p class="hint" id="sy-st">Not signed in. Your log is saved on this phone.</p>
  <div id="sy-auth">
@@ -416,7 +421,7 @@
 <div id="more" hidden></div>
 <div id="consent" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script>addEventListener('error', e => { if (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return; if (/safe start/.test(e.message || '')) return; if (e.message === 'Script error.' && !e.filename) { console.warn('cross-site script error ignored'); return; } const d = document.getElementById('boot-err') || document.body.appendChild(Object.assign(document.createElement('p'), { id: 'boot-err' })); d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:90px;padding:12px;background:#fff3f0;color:#7a2416;border:1px solid #bf5a3f;border-radius:12px;font:13px system-ui;z-index:99'; d.textContent = 'Send hit an error: ' + (e.message || e.target?.src || 'unknown') + '. Please screenshot this.'; }, true);</script>
+<script src="bug.js"></script>
 <script>setTimeout(() => { if (window.__sendUp) return; const d = document.createElement('div'); d.id = 'boot-slow'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:90px;z-index:99;padding:12px 14px;border-radius:12px;background:#bf5a3f;color:#fff;font:15px system-ui'; d.innerHTML = 'Send is taking long to start. <button style="margin-left:6px;padding:6px 12px;border:0;border-radius:8px;font:inherit" onclick="location.reload()">Reload</button>'; document.body.appendChild(d); }, 10000);</script>
 <script type="module" src="app.js"></script>
 </body>

@@ -1,5 +1,5 @@
 // Words and small pages for accounts: the consent sheet and the short start. No storage or network here.
-export const CONSENT_V = 2;   // raise it when what is stored, or who can see it, changes: everyone is asked again
+export const CONSENT_V = 3;   // raise it when what is stored, or who can see it, changes: everyone is asked again
 
 export const consentHtml = email => `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cs-h"><h2 id="cs-h">Before you join</h2>
   <p>Send keeps a copy of your log online. Some of it is about your health, so please read this first.</p>
@@ -7,6 +7,8 @@ export const consentHtml = email => `<div class="sheet" role="dialog" aria-modal
    <li><b>What is stored:</b> everything you log, including check-ins, sore fingers, food, body weight and climbs, with your email. Climbing videos and project photos stay on this phone.</li>
    <li><b>Shared each week to improve Send:</b> your grade range, climbing days, how often you followed Send’s suggestion, how your fingers felt after, and how fast they recover. Only the person who runs Send gets these, and they can look up whose they are.</li>
    <li><b>Who can see it:</b> other climbers never can. The person who runs Send can technically open the whole database.</li>
+   <li><b>If something breaks:</b> Send asks before it reports a problem, and shows you the report. Your name and your log are never in it.</li>
+   <li><b>If you switch on the reminder:</b> your phone’s notification address, the time you pick and your next climbing days are stored until you switch it off.</li>
    <li><b>Your way out:</b> in Settings you can stop the weekly numbers and delete the ones you shared, download your log, or delete everything.</li>
   </ul>
   <p><a href="/privacy" target="_blank" rel="noopener">Read the full privacy page</a> · <a href="/terms" target="_blank" rel="noopener">Terms of use</a></p>

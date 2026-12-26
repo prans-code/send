@@ -137,6 +137,95 @@ begin
   return res;
 end $$;
 
+-- Problem reports: what broke and on what kind of phone, sent only after a tap on "Send a report". Anyone can send one, also
+-- without an account, because sign-in may be the thing that broke. No account is stored with it. At most 100 a day; kept 90 days.
+create table if not exists public.bugs (
+  id       bigint generated always as identity primary key,
+  at       timestamptz not null default now(),
+  what     text not null, place text, screen text, phone text, app text
+);
+alter table public.bugs enable row level security;
+revoke all on public.bugs from anon, authenticated;
+create or replace function public.report_bug(p jsonb) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.bugs where at < now() - interval '90 days';
+  if coalesce(p->>'what', '') = '' or (select count(*) from public.bugs where at > now() - interval '1 day') >= 100 then return false; end if;
+  insert into public.bugs (what, place, screen, phone, app)
+  values (left(p->>'what', 200), left(p->>'place', 600), left(p->>'screen', 30), left(p->>'phone', 100), left(p->>'app', 60));
+  return true;
+end $$;
+-- the same problem from several phones is one line, newest first; only for the owner
+create or replace function public.bug_list() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when public.is_owner() then (select coalesce(jsonb_agg(to_jsonb(g) order by g.last desc), '[]'::jsonb) from
+    (select what, place, count(*) as n, max(at) as last, (array_agg(distinct screen))[1:5] as screens, (array_agg(distinct phone))[1:5] as phones, (array_agg(app order by at desc))[1] as app
+     from public.bugs where at > now() - interval '90 days' group by what, place order by max(at) desc limit 50) g) end;
+$$;
+
+-- Climbing-day reminders, only for phones that switch them on. The app can reach neither table, only the functions below.
+create table if not exists public.nudges (
+  endpoint text primary key check (length(endpoint) <= 1000 and endpoint like 'https://%'),   -- where the phone's notification service listens
+  user_id  uuid not null references auth.users(id) on delete cascade,
+  hour     smallint not null check (hour between 5 and 22),   -- on the phone's own clock
+  tz       text not null,
+  days     date[] not null check (cardinality(days) <= 7),    -- the next climbing days; the app sends them again when the plan changes
+  sent     date                                                -- last reminder, so a day never gets two
+);
+create index if not exists nudges_user_idx on public.nudges(user_id);
+-- the pair of keys that signs reminders. Made once in the owner's browser on /results, so it is never in the code.
+create table if not exists public.push_key (
+  one      boolean primary key default true check (one),
+  pub      text not null, priv text not null
+);
+alter table public.nudges enable row level security;
+alter table public.push_key enable row level security;
+revoke all on public.nudges, public.push_key from anon, authenticated;
+
+create or replace function public.nudge_key() returns text   -- the public half; null until the owner has switched reminders on
+language sql stable security definer set search_path = '' as $$ select pub from public.push_key; $$;
+create or replace function public.nudge_setup(p_pub text, p_priv text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_owner() then return false; end if;
+  if length(p_pub) <> 87 or length(p_priv) <> 43 then raise exception 'Not a key'; end if;
+  insert into public.push_key (pub, priv) values (p_pub, p_priv) on conflict do nothing;   -- a second key would silence every phone
+  return true;
+end $$;
+create or replace function public.nudge_set(p_endpoint text, p_hour int, p_tz text, p_days date[]) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.my_invite() = 'no' then raise exception 'Not invited'; end if;
+  if not exists (select 1 from pg_catalog.pg_timezone_names where name = p_tz) then raise exception 'Unknown time zone'; end if;
+  insert into public.nudges (endpoint, user_id, hour, tz, days) values (p_endpoint, auth.uid(), p_hour, p_tz, p_days)
+  on conflict (endpoint) do update set user_id = excluded.user_id, hour = excluded.hour, tz = excluded.tz, days = excluded.days;
+  delete from public.nudges where user_id = auth.uid() and endpoint <> p_endpoint and endpoint not in
+    (select endpoint from public.nudges where user_id = auth.uid() and endpoint <> p_endpoint order by days[cardinality(days)] desc nulls last limit 4);   -- five phones are enough
+end $$;
+create or replace function public.nudge_off(p_endpoint text) returns void
+language sql security definer set search_path = '' as $$ delete from public.nudges where endpoint = p_endpoint and user_id = auth.uid(); $$;
+-- every hour: phones where it is the chosen hour on a climbing day
+create or replace function public.nudge_run() returns int
+language plpgsql security definer set search_path = '' as $$
+declare k public.push_key; due jsonb;
+begin
+  delete from public.bugs where at < now() - interval '90 days';
+  select * into k from public.push_key; if k.pub is null then return 0; end if;
+  with u as (update public.nudges n set sent = (now() at time zone n.tz)::date
+    where extract(hour from now() at time zone n.tz) = n.hour and (now() at time zone n.tz)::date = any (n.days) and n.sent is distinct from (now() at time zone n.tz)::date
+    returning n.endpoint)
+  select jsonb_agg(endpoint) into due from u;
+  if due is null then return 0; end if;
+  perform net.http_post(url := 'https://send-iota-six.vercel.app/api/nudge', body := jsonb_build_object('pub', k.pub, 'priv', k.priv, 'to', due), timeout_milliseconds := 30000);
+  return jsonb_array_length(due);
+end $$;
+-- the hourly clock. If these two add-ons are not available, everything else still works and reminders stay off.
+do $$ begin
+  create extension if not exists pg_cron;
+  create extension if not exists pg_net with schema extensions;
+  perform cron.schedule('send-climbing-day', '0 * * * *', 'select public.nudge_run()');
+exception when others then raise notice 'Reminders are not switched on: %', sqlerrm; end $$;
+
 -- deletes the signed-in person's account, every entry (they go with the account) and their invitation
 create or replace function public.delete_me() returns void
 language plpgsql security definer set search_path = '' as $$
@@ -146,8 +235,11 @@ begin
   delete from auth.users where id = auth.uid();
 end $$;
 
-revoke all on function public.my_invite(), public.join_send(text), public.delete_me(), public.is_owner(), public.share_state(), public.share_set(boolean), public.share_week(jsonb), public.group_results() from public, anon;
-grant execute on function public.my_invite(), public.join_send(text), public.delete_me(), public.is_owner(), public.share_state(), public.share_set(boolean), public.share_week(jsonb), public.group_results() to authenticated;
+revoke all on function public.my_invite(), public.join_send(text), public.delete_me(), public.is_owner(), public.share_state(), public.share_set(boolean), public.share_week(jsonb), public.group_results(),
+  public.report_bug(jsonb), public.bug_list(), public.nudge_key(), public.nudge_setup(text, text), public.nudge_set(text, int, text, date[]), public.nudge_off(text), public.nudge_run() from public, anon, authenticated;
+grant execute on function public.my_invite(), public.join_send(text), public.delete_me(), public.is_owner(), public.share_state(), public.share_set(boolean), public.share_week(jsonb), public.group_results(),
+  public.report_bug(jsonb), public.bug_list(), public.nudge_key(), public.nudge_setup(text, text), public.nudge_set(text, int, text, date[]), public.nudge_off(text) to authenticated;
+grant execute on function public.report_bug(jsonb) to anon;
 
 -- nobody reaches the invite list through the app, only you in the dashboard
 revoke all on public.invites from anon, authenticated;

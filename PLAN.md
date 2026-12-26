@@ -45,6 +45,15 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - **Stage 3, better for everyone. Built 27 December 2026, goes live once the database file is run again and you say yes:** a weekly summary, agreed to when joining and with an off switch, with no name, food, notes, photos or sore-finger details; group results only from 10 people.
 - **Next:** small rounds that find where the advice is most often wrong and fix it. From about 30 people sharing, better starting settings, each one approved by you.
 
+## Faster and more reliable, built 27 December 2026, goes live after your yes
+- ~~Opens from the copy on the phone at once; a newer Send is fetched in the background and used at the next opening.~~ In a test browser with a slowed processor and a server that never answers: about 0.4 s instead of 9.4 s.
+- ~~Food tables are read only when Food needs them.~~
+- ~~Move says how much it downloads before the first use: about 12 MB for the live camera, 43 MB for a video (it used to say 6 and 26).~~
+- ~~Problem reports: Send asks first and shows the whole report. You read them on /results.~~
+- ~~Optional reminder: one notification on climbing days, at an hour you pick.~~
+- **To switch on:** run supabase/schema.sql again **before** this goes live, then tap "Switch reminders on" on /results.
+- **Still to check on an iPhone:** opening with no signal, and that a reminder arrives.
+
 ## Later
 5. **"Good versus bad climbing" model (your friend's idea).** Train a model on pose data from labelled climbing.
    - No Kaggle climbing-pose set was found (searched 22 December 2026).

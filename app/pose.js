@@ -8,10 +8,17 @@ const $ = id => document.getElementById(id);
 const lms = {};              // landmarkers by model size, made once
 let stream = null, raf = 0, rows = [], running = false, thumbs = [], rec = null, recChunks = [], srcBlob = null, srcIsFile = false, t0 = 0, detBase = 0, detLast = 0, filt = {}, cur = null;
 
+// What the first use still has to download, in MB, rounded: the two models (30.7 and 9.4 MB) and the engine that runs them
+// (about 3 MB packed). A video needs both models, the live camera only the smaller one. 0 = already on this phone.
+const MB = { heavy: 30.7, full: 9.4, engine: 3 };
+export async function toDownload() {
+  const has = async u => { try { return !!await caches.match(u); } catch { return false; } }, full = await has(MODEL('full')), heavy = await has(MODEL('heavy'));
+  const base = full ? 0 : MB.full + MB.engine; return { live: Math.round(base), video: Math.round(base + (heavy ? 0 : MB.heavy)) };
+}
 // "full" is about 3 points of accuracy-score better than lite on Google's benchmark and still real-time on a phone; "heavy" is best but too slow live, fine for a saved video.
 async function landmarker(kind) {
   if (lms[kind]) return lms[kind];
-  $('m-st').textContent = `Loading the body tracker (${kind === 'heavy' ? '26' : '6'} MB the first time)…`;
+  $('m-st').textContent = `Loading the body tracker (${Math.round(MB[kind])} MB the first time)…`;
   const { PoseLandmarker, FilesetResolver } = await import(`${LIB}/vision_bundle.mjs`);
   const fs = await FilesetResolver.forVisionTasks(`${LIB}/wasm`);
   const mk = delegate => PoseLandmarker.createFromOptions(fs, {

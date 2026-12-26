@@ -14,6 +14,7 @@
 // (Vercel AI Gateway was tried: its free credit needs a credit card on the account, so it is not used.)
 
 import { askGemini } from './_gemini.js';
+import { refuse } from './_who.js';
 
 // Which USDA foods the AI is shown (app rule; about 950 of 5,000). Exported for offline tests.
 const SA = /curry|\bdal\b|roti|chappatti|naan|paratha|biryani|samosa|pakora|kebab|kabob|tikka|tandoori|paneer|lentil|chickpea|khichuri/i;
@@ -68,6 +69,7 @@ function json(status, body) { return Response.json(body, { status, headers: { 'c
 export async function POST(request) {
   const origin = new URL(request.url).origin, from = request.headers.get('origin');
   if (from && from !== origin) return json(403, { error: 'Not allowed.' });
+  const no = await refuse(request); if (no) return json(no[0], { error: no[1] });
   let body; try { body = await request.json(); } catch { return json(400, { error: 'Bad request.' }); }
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(body?.image || '');
   if (!m) return json(400, { error: 'Send a JPEG photo.' });

@@ -170,8 +170,10 @@ create table if not exists public.nudges (
   hour     smallint not null check (hour between 5 and 22),   -- on the phone's own clock
   tz       text not null,
   days     date[] not null check (cardinality(days) <= 7),    -- the next climbing days; the app sends them again when the plan changes
-  sent     date                                                -- last reminder, so a day never gets two
+  sent     date,                                               -- last reminder, so a day never gets two
+  req      bigint                                              -- the request that carried it, to see whether it arrived
 );
+alter table public.nudges add column if not exists req bigint;
 create index if not exists nudges_user_idx on public.nudges(user_id);
 -- the pair of keys that signs reminders. Made once in the owner's browser on /results, so it is never in the code.
 create table if not exists public.push_key (
@@ -204,26 +206,32 @@ begin
 end $$;
 create or replace function public.nudge_off(p_endpoint text) returns void
 language sql security definer set search_path = '' as $$ delete from public.nudges where endpoint = p_endpoint and user_id = auth.uid(); $$;
--- every hour: phones where it is the chosen hour on a climbing day
+-- every quarter of an hour (some time zones are 30 or 45 minutes off): phones where it is the chosen hour on a climbing day.
+-- A reminder that did not get through is tried again at the next quarter, within that hour.
 create or replace function public.nudge_run() returns int
 language plpgsql security definer set search_path = '' as $$
-declare k public.push_key; due jsonb;
+declare k public.push_key; due jsonb; r bigint;
 begin
   delete from public.bugs where at < now() - interval '90 days';
   select * into k from public.push_key; if k.pub is null then return 0; end if;
-  with u as (update public.nudges n set sent = (now() at time zone n.tz)::date
+  begin
+    update public.nudges n set sent = null, req = null from net._http_response a where a.id = n.req and n.sent >= current_date - 1
+      and case when a.status_code = 200 then (a.content::jsonb->'again') @> to_jsonb(n.endpoint) else true end;
+  exception when others then raise notice 'Could not check the last reminders: %', sqlerrm; end;   -- never stops today's reminders
+  with u as (update public.nudges n set req = null, sent = (now() at time zone n.tz)::date
     where extract(hour from now() at time zone n.tz) = n.hour and (now() at time zone n.tz)::date = any (n.days) and n.sent is distinct from (now() at time zone n.tz)::date
     returning n.endpoint)
   select jsonb_agg(endpoint) into due from u;
   if due is null then return 0; end if;
-  perform net.http_post(url := 'https://send-iota-six.vercel.app/api/nudge', body := jsonb_build_object('pub', k.pub, 'priv', k.priv, 'to', due), timeout_milliseconds := 30000);
+  r := net.http_post(url := 'https://send-iota-six.vercel.app/api/nudge', body := jsonb_build_object('pub', k.pub, 'priv', k.priv, 'to', due), timeout_milliseconds := 30000);
+  update public.nudges set req = r where due @> to_jsonb(endpoint);
   return jsonb_array_length(due);
 end $$;
--- the hourly clock. If these two add-ons are not available, everything else still works and reminders stay off.
+-- the clock. If these two add-ons are not available, everything else still works and reminders stay off.
 do $$ begin
   create extension if not exists pg_cron;
   create extension if not exists pg_net with schema extensions;
-  perform cron.schedule('send-climbing-day', '0 * * * *', 'select public.nudge_run()');
+  perform cron.schedule('send-climbing-day', '*/15 * * * *', 'select public.nudge_run()');
 exception when others then raise notice 'Reminders are not switched on: %', sqlerrm; end $$;
 
 -- deletes the signed-in person's account, every entry (they go with the account) and their invitation

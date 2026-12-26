@@ -453,7 +453,7 @@ body.enter .you .body{stroke-dasharray:1;animation:ringin .9s ease-out both}
 .nums [aria-pressed=true] span{color:var(--ink);text-decoration:underline;text-decoration-color:var(--ac);text-decoration-thickness:2px;text-underline-offset:4px}
 /* before the check-in: questions first, then the other buttons */
 #v-home:not([hidden]){display:flex;flex-direction:column}
-.asking #h-quick{order:1}.asking #hk-paste2{order:2}.asking #h-nudge{order:3}.asking #h-week{order:4}.asking #h-prog{order:5}.asking #r-why{order:6}
+.asking #h-quick{order:1}.asking #hk-paste2{order:2}.asking #h-nudge{order:3}.asking #h-week{order:4}.asking #h-prog{order:5}.asking #r-why{order:6}.asking #{order:6}
 .asking #r-save{margin-top:10px}
 .say small{display:block;color:var(--mut);font-size:14px;margin-top:6px}
 .heal svg{display:block;width:100%;height:auto;overflow:visible}

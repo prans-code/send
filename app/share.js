@@ -1,4 +1,4 @@
-// The weekly summary people can choose to share. Off unless switched on. The group results are not in the app: see results.html.
+// The weekly summary. Agreed to on the joining screen (account.js), with an off switch in Settings that deletes what was shared. The group results are not in the app: see results.html.
 // Only the numbers in weekSummary() are ever sent; the database (schema.sql, `shares`) has a column for each and nothing else.
 // Pure functions; app.js keeps the state and the screens, sync.js does the sending.
 import { daysBetween } from './fingers.js';
@@ -37,7 +37,7 @@ export const summaryLines = s => [
 ];
 const list = s => `<dl class="sum">${summaryLines(s).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 
-export const askShareHtml = s => `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-h"><h2 id="sh-h">Help make Send better?</h2>
+export const askShareHtml = s => `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-h"><h2 id="sh-h">Share your weekly numbers again?</h2>
   <p>Once a week, Send would share these numbers, and nothing else. This is your last full week:</p>${list(s)}
   <ul>
    <li><b>Never shared:</b> your name, email, food, weight, notes, sore-finger details, photos or video.</li>

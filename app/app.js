@@ -1033,11 +1033,11 @@ function askConsent(force) {
 }
 function askJoin() { if (!$('consent').hidden) return; $('consent').innerHTML = joinHtml; $('consent').hidden = false; $('jn-yes').focus({ preventScroll: true }); drawSync(); }
 $('consent').onchange = () => { $('cs-yes').disabled = !$('cs-18').checked; };
-$('consent').onclick = e => { if (e.target.closest('#sh-yes')) { e.target.disabled = true; startSharing().finally(() => { e.target.disabled = false; }); } else if (e.target.closest('#sh-no')) $('consent').hidden = true; else if (e.target.closest('#jn-yes')) google().catch(problem); else if (e.target.closest('#jn-no')) { $('consent').hidden = true; toast('You can sign in later, in Settings'); } else if (e.target.closest('#cs-yes')) { $('consent').hidden = true; setMe({ consent: { v: CONSENT_V, at: new Date().toISOString() } }); toast('Thanks. Your log is being stored'); } else if (e.target.closest('#cs-no')) { consentLater = true; $('consent').hidden = true; toast('Fine. Your log stays on this phone'); } };
+$('consent').onclick = e => { if (e.target.closest('#sh-yes')) { e.target.disabled = true; startSharing().finally(() => { e.target.disabled = false; }); } else if (e.target.closest('#sh-no')) $('consent').hidden = true; else if (e.target.closest('#jn-yes')) google().catch(problem); else if (e.target.closest('#jn-no')) { $('consent').hidden = true; toast('You can sign in later, in Settings'); } else if (e.target.closest('#cs-yes')) { $('consent').hidden = true; setMe({ consent: { v: CONSENT_V, at: new Date().toISOString() } }); toast('Thanks. Your log is being stored online'); } else if (e.target.closest('#cs-no')) { consentLater = true; $('consent').hidden = true; toast('Fine. Your log stays on this phone'); } };
 $('consent').onkeydown = e => { if (e.key === 'Escape') ($('cs-no') || $('jn-no') || $('sh-no')).click(); };
 $('sy-ask').onclick = () => askConsent(true);
 export function drawSync() { drawData?.(); const s = syncState(); $('sy-st').textContent = s.text; $('sy-auth').hidden = s.signedIn; $('sy-acts').hidden = !s.signedIn; $('sy-ask').hidden = !s.asking; if (!s.signedIn) sure(); drawAi(); drawSharing(); }
-// the weekly summary: off unless switched on, and the sheet shows the very numbers that would be sent
+// the weekly summary: part of joining (the consent sheet says so), with an off switch here. db.me.share: { v, last } sharing, { v, off: true } stopped by you
 function mySummary() {
   const t = today(), climbs = live('climb'), checks = live('check'), best = maxGrade(climbs, t, dayAdd), recs = [...climbs, ...live('hang'), ...live('hangs'), ...live('train')];
   const loads = topLoads(recs.map(x => ({ day: x.day, kind: x.kind, type: x.type, rpe: +x.rpe || 0, top: x.hard ?? -1, ...fingerLoad(x, best) })).filter(l => l.fl > 0), best), week = lastWeek(t, dayAdd);
@@ -1045,18 +1045,20 @@ function mySummary() {
 }
 let shOpen = false;
 function drawSharing() {
-  const i = shareInfo(), on = !!i?.on && db.me.share?.v === SHARE_V; $('sy-share').hidden = !i;
-  $('sy-share').textContent = on ? 'Sharing a weekly summary: on' : 'Help make Send better'; $('sy-share').setAttribute('aria-expanded', on && shOpen);
+  const i = shareInfo(), on = !!i?.on && db.me.share?.v === SHARE_V && !db.me.share.off; $('sy-share').hidden = !i;
+  $('sy-share').textContent = on ? 'Weekly numbers: shared' : 'Weekly numbers: not shared'; $('sy-share').setAttribute('aria-expanded', on && shOpen);
   $('sy-sharing').hidden = !(on && shOpen); $('sy-sharing').innerHTML = on && shOpen ? sharingHtml(mySummary()) : '';
 }
-$('sy-share').onclick = () => { if (shareInfo()?.on && db.me.share?.v === SHARE_V) { shOpen = !shOpen; drawSharing(); return; } $('consent').innerHTML = askShareHtml(mySummary()); $('consent').hidden = false; $('sh-yes').focus({ preventScroll: true }); };
-$('sy-sharing').onclick = async e => { const b = e.target.closest('[data-sh=off]'); if (!b) return; b.disabled = true; try { await setShare(false); shOpen = false; setMe({ share: null }); toast('Sharing is off, and what you shared is deleted'); } catch (er) { b.disabled = false; problem(er); } drawSync(); };
+$('sy-share').onclick = () => { if (shareInfo()?.on && db.me.share?.v === SHARE_V && !db.me.share.off) { shOpen = !shOpen; drawSharing(); return; } $('consent').innerHTML = askShareHtml(mySummary()); $('consent').hidden = false; $('sh-yes').focus({ preventScroll: true }); };
+$('sy-sharing').onclick = async e => { const b = e.target.closest('[data-sh=off]'); if (!b) return; b.disabled = true; try { await setShare(false); shOpen = false; setMe({ share: { v: SHARE_V, off: true } }); toast('Sharing is off, and what you shared is deleted'); } catch (er) { b.disabled = false; problem(er); } drawSync(); };
 async function startSharing() { try { await setShare(true); $('consent').hidden = true; setMe({ share: { v: SHARE_V, last: '' } }); await shareWeek(); toast('Thank you. Sharing is on'); } catch (er) { problem(er); } drawSync(); }
 // once per finished week, on whichever phone gets there first
 let shBusy = false;
 async function shareWeek() {
-  if (shBusy || !shareInfo()?.on || db.me.share?.v !== SHARE_V || !LEARNED) return; const s = mySummary(); if (s.week <= (db.me.share.last || '')) return;
-  shBusy = true; try { if (await sendWeek(s)) setMe({ share: { v: SHARE_V, last: s.week } }); } catch { /* tried again at the next sync */ } shBusy = false;
+  if (shBusy || !shareInfo() || !LEARNED || db.me.share?.off || db.me.share && db.me.share.v !== SHARE_V) return;
+  shBusy = true; try {
+    if (!db.me.share) { await setShare(true); setMe({ share: { v: SHARE_V, last: '' } }); }   // you agreed to it when you joined
+    const s = mySummary(); if (shareInfo()?.on && s.week > (db.me.share.last || '') && await sendWeek(s)) setMe({ share: { v: SHARE_V, last: s.week } }); } catch { /* tried again at the next sync */ } shBusy = false;
 }
 // the two AI buttons send photos to Google, so they only show for accounts that may use them
 function drawAi() { const on = aiOn(); $('f-photo').closest('label').hidden = !on; $('m-aibox').hidden = !on; drawParts(); }

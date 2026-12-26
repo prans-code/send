@@ -163,5 +163,6 @@ create policy "own rows" on public.entries
 revoke all on public.entries from anon;
 grant select, insert, update, delete on public.entries to authenticated;
 
--- the link to share, shown as the result
-select 'https://send-iota-six.vercel.app/#join=' || code as your_invite_link from public.invite_link;
+-- shown as the result: the link to share, and who can open the group results (should be only you)
+select 'https://send-iota-six.vercel.app/#join=' || code as your_invite_link,
+  (select string_agg(email, ', ') from public.invites where owner) as only_these_can_open_group_results from public.invite_link;

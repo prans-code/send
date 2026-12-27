@@ -12,19 +12,32 @@ let stream = null, raf = 0, rows = [], running = false, thumbs = [], rec = null,
 // 0 = already on this phone. Videos used a second, 30.7 MB "heavy" model until 27 December 2026: on 20 test clips the smaller one gave
 // much the same coaching at about three times the speed per frame (see PLAN.md), so a phone that still holds the heavy one lets go of it here.
 const MB = { full: 9.4, engine: 3 };
+// The box sw.js keeps the libraries in. It is not emptied when Send updates. Move saves its own files there and waits until they are
+// in: sw.js alone can miss them, on the very first opening (it is not running yet) or when the phone stops it before a big file is written.
+const BOX = 'send-libs-1', boxed = async u => { try { return await (await caches.open(BOX)).match(u, { ignoreVary: true }); } catch { return null; } };
+async function keep(u) {
+  const hit = await boxed(u); if (hit) return hit;
+  const r = await fetch(u); if (!r.ok) throw new Error('the body tracker could not be downloaded');
+  const b = await r.blob(), copy = () => new Response(b, { headers: { 'content-type': r.headers.get('content-type') || b.type } });
+  try { if (!await boxed(u)) await (await caches.open(BOX)).put(u, copy()); } catch { }   // no room: Move still works, and downloads it again next time
+  return copy();
+}
 export async function toDownload() {
-  try { await (await caches.open('send-libs-1')).delete(MODEL('heavy')); } catch { }
-  try { if (await caches.match(MODEL('full'))) return 0; } catch { }
-  return Math.round(MB.full + MB.engine);
+  try { await (await caches.open(BOX)).delete(MODEL('heavy')); } catch { }
+  const engine = await boxed(`${LIB}/wasm/vision_wasm_internal.wasm`) || await boxed(`${LIB}/wasm/vision_wasm_nosimd_internal.wasm`);
+  return Math.round((await boxed(MODEL('full')) ? 0 : MB.full) + (engine ? 0 : MB.engine));
 }
 // "full" is about 3 points of accuracy-score better than lite on Google's benchmark and still real-time on a phone.
 async function landmarker(kind) {
   if (lms[kind]) return lms[kind];
-  $('m-st').textContent = `Loading the body tracker (${Math.round(MB[kind])} MB the first time)…`;
+  const mb = await toDownload(); $('m-st').textContent = mb ? `Downloading the body tracker, about ${mb} MB. It is then saved on this phone…` : 'Starting the body tracker…';
+  await keep(`${LIB}/vision_bundle.mjs`);
   const { PoseLandmarker, FilesetResolver } = await import(`${LIB}/vision_bundle.mjs`);
   const fs = await FilesetResolver.forVisionTasks(`${LIB}/wasm`);
+  await Promise.all([keep(fs.wasmLoaderPath), keep(fs.wasmBinaryPath)]);
+  const model = new Uint8Array(await (await keep(MODEL(kind))).arrayBuffer());
   const mk = delegate => PoseLandmarker.createFromOptions(fs, {
-    baseOptions: { modelAssetPath: MODEL(kind), delegate }, runningMode: 'VIDEO', numPoses: 1,
+    baseOptions: { modelAssetBuffer: model, delegate }, runningMode: 'VIDEO', numPoses: 1,
     // lower than the 0.5 default, so the tracker keeps hold of you in cramped climbing poses instead of dropping out
     minPoseDetectionConfidence: .4, minPosePresenceConfidence: .4, minTrackingConfidence: .4
   });

@@ -59,6 +59,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - ~~Food tables are read only when Food needs them.~~
 - ~~Move says how much it downloads before the first use: about 12 MB for the live camera, 43 MB for a video (it used to say 6 and 26).~~
 - ~~Move's download for a video is about 12 MB instead of 43 (27 December 2026): the largest body tracker is gone.~~ On 20 test clips the smaller one gave much the same coaching. Not tested on iPhone.
+- ~~The tracker is saved on the phone by Move itself, which waits until it is in, so it is not downloaded again (27 December 2026). Move says when it is already saved.~~ Tested in Chromium: opened again, after an app update, restarted and offline. Not tested on iPhone.
 - ~~Problem reports: Send asks first and shows the whole report. You read them on /results.~~
 - ~~Optional reminder: one notification on climbing days, at an hour you pick.~~
 - **To switch on:** run supabase/schema.sql again (until then reminders stay hidden and problem reports wait on the phone; everything else works), then tap "Switch reminders on" on /results.

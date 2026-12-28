@@ -963,8 +963,8 @@ $('q-photo').onclick = () => { const k = $('q-photo').dataset.k; location.hash =
 /* ================= MOVE ================= */
 // before the first use: what the body tracker still has to download; after that, that it is saved here
 async function trackerNote() {
-  const { toDownload } = await import('./pose.js'), mb = await toDownload(), el = $('m-dl'); el.hidden = false;
-  el.textContent = mb ? `The first time, Move downloads its body tracker: about ${mb} MB, for the live camera and videos alike. Use Wi-Fi if you can. After that it stays on this phone.` : 'The body tracker is saved on this phone. Nothing to download.';
+  const { toDownload } = await import('./pose.js'), { live, video } = await toDownload(), el = $('m-dl'); el.hidden = false;
+  el.textContent = !video ? 'The body tracker is saved on this phone. Nothing to download.' : live ? `The first time, Move downloads its body tracker: about ${live} MB for the live camera, or ${video} MB for a video. Use Wi-Fi if you can. After that it stays on this phone.` : `Your first video needs one more download, about ${video} MB. Use Wi-Fi if you can. After that it stays on this phone.`;
 }
 $('m-live').onclick = () => import('./pose.js').then(m => m.startLive()).catch(e => $('m-st').textContent = 'Could not start tracking: ' + e.message);
 $('m-file').onchange = e => { const f = e.target.files[0]; if (f) import('./pose.js').then(m => m.runVideo(f)).catch(er => $('m-st').textContent = 'Could not start tracking: ' + er.message); e.target.value = ''; };

@@ -1466,6 +1466,7 @@ async function importStrava(quiet) {
   try {
     const r = await fetch('/api/strava', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refresh: st.refresh, after: st.since ? st.since - 3 * 864e2 : 0 }) });
     const d = await r.json().catch(() => ({}));
+    if (stGet()?.refresh !== st.refresh) throw new Error('Strava was disconnected.');   // while waiting: disconnected, or another person signed in
     if (d.refresh) { st.refresh = d.refresh; localStorage.setItem(SK, JSON.stringify(st)); }   // also after a failure: the old one no longer works
     if (!r.ok) throw new Error(d.error || 'Strava import failed.');
     let n = 0, since = st.since || 0;

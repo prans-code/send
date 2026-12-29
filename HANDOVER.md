@@ -43,6 +43,6 @@ No secret belongs in this repository.
 
 ## Known gaps
 
-- There are no automatic tests in this repository. Changes so far were tested with scripts kept outside it.
+- The server side has tests: `npm test` (the routes in `api/`) and `bash test/database.sh` (supabase/schema.sql, needs Postgres 16). The screens have none in this repository; they were tested with scripts kept outside it.
 - Most screens built since 23 December 2026 have not been checked on a real iPhone. PLAN.md has the list.
 - Supabase's free plan has no backups and pauses a project after a quiet week. Each person can download their own log in Settings.

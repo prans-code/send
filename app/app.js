@@ -1466,6 +1466,7 @@ async function importStrava(quiet) {
   try {
     const r = await fetch('/api/strava', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refresh: st.refresh, after: st.since ? st.since - 3 * 864e2 : 0 }) });
     const d = await r.json().catch(() => ({}));
+    if (d.refresh) { st.refresh = d.refresh; localStorage.setItem(SK, JSON.stringify(st)); }   // also after a failure: the old one no longer works
     if (!r.ok) throw new Error(d.error || 'Strava import failed.');
     let n = 0, since = st.since || 0;
     for (const a of d.items) {
@@ -1476,7 +1477,7 @@ async function importStrava(quiet) {
       if (old && ['day', 'name', 'sport', 'min', 'km'].every(k => old[k] === rec[k])) continue;
       rec.upd = Date.now(); rec.dirty = true; if (old) Object.assign(old, rec); else { db.items.push(rec); n++; }
     }
-    localStorage.setItem(SK, JSON.stringify({ ...st, refresh: d.refresh || st.refresh, since, last: Date.now() }));
+    localStorage.setItem(SK, JSON.stringify({ ...st, since, last: Date.now() }));
     saveLocal(); pushSoon(); render();
     if (!quiet || n) toast(n ? `${n} new workout${n > 1 ? 's' : ''} from Strava` : 'Up to date');
   } catch (e) { if (!quiet) toast(e.message); }

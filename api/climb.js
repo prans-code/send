@@ -2,10 +2,8 @@
 // Asks Gemini (GEMINI_API_KEY in Vercel) to look at up to 6 snapshots of one bouldering attempt, with the
 // app's own measurements, and describe the technique in each frame plus three tips. It is a second opinion
 // written by an AI: the app labels it as such. Nothing is stored.
-import { askGemini, geminiKey } from './_gemini.js';
-import { refuse } from './_who.js';
-
-const json = (status, body) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+import { askGemini } from './_gemini.js';
+import { json, refuse } from './_who.js';
 
 const PROMPT = facts => `You are an experienced bouldering coach. The images are snapshots, in time order, of ONE attempt on an indoor or outdoor boulder problem, usually filmed from behind. A yellow stick figure from pose tracking may be drawn over the climber; trust the body in the photo over the stick figure.
 The app measured this from the whole video (2-D, one camera, approximate):
@@ -21,25 +19,21 @@ Rules: never give "keep your hips close to the wall" as general advice (research
 Return JSON only: {"frames":[{"see":"","tip":""}],"tips":["","",""]}`;
 
 export async function POST(request) {
-  const origin = new URL(request.url).origin, from = request.headers.get('origin');
-  if (from && from !== origin) return json(403, { error: 'Not allowed.' });
-  const no = await refuse(request); if (no) return json(no[0], { error: no[1] });
+  const no = await refuse(request); if (no) return no;
   let body; try { body = await request.json(); } catch { return json(400, { error: 'Bad request.' }); }
-  const frames = (Array.isArray(body?.frames) ? body.frames : []).slice(0, 6).map(f => ({ t: +f.t || 0, m: /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(f.img || '') })).filter(f => f.m && f.m[1].length < 600_000);
+  const frames = (Array.isArray(body?.frames) ? body.frames : []).slice(0, 6).map(f => ({ t: +f?.t || 0, m: /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(f?.img || '') })).filter(f => f.m && f.m[1].length < 600_000);
   if (frames.length < 2) return json(400, { error: 'Not enough snapshots.' });
   const f = body.facts || {}, facts = {};
   facts.evidence = (Array.isArray(f.evidence) ? f.evidence : []).slice(0, 8).map(x => String(x).slice(0, 260));
   if (['slab', 'vertical', 'overhang', 'roof'].includes(f.wall)) facts.wall = f.wall;
   for (const k of ['moveBL', 'climbSec', 'riseBL', 'travelBL', 'pathRatio', 'stops', 'stopPct', 'longStop', 'restPct', 'waitPct', 'hidPct', 'longWait', 'straightStops', 'stopsKnown', 'ups', 'legUps', 'gie', 'verdict']) if (f[k] != null) facts[k] = typeof f[k] === 'string' ? f[k].slice(0, 120) : +f[k];
   facts.snapshotSeconds = frames.map(x => Math.round(x.t));
-  const key = geminiKey(); if (!key) return json(503, { error: 'AI is not switched on yet.' });
   try {
-    const text = await askGemini(key, PROMPT(facts), frames.map(x => x.m[1]));
-    let out; try { out = JSON.parse(text.replace(/^```(json)?|```$/g, '').trim()); } catch { return json(502, { error: 'The AI answer could not be read. Try again.' }); }
+    const out = await askGemini(PROMPT(facts), frames.map(x => x.m[1]));
     const s = (x, n) => String(x ?? '').slice(0, n);
     return json(200, {
-      frames: (Array.isArray(out.frames) ? out.frames : []).slice(0, frames.length).map((x, i) => ({ t: frames[i].t, see: s(x.see, 300), tip: s(x.tip, 200) })),
+      frames: (Array.isArray(out.frames) ? out.frames : []).slice(0, frames.length).map((x, i) => ({ t: frames[i].t, see: s(x?.see, 300), tip: s(x?.tip, 200) })),
       tips: (Array.isArray(out.tips) ? out.tips : []).slice(0, 3).map(x => s(x, 240)).filter(Boolean),
     });
-  } catch (e) { return json(502, { error: e.message || 'The AI is busy. Try again in a minute.' }); }
+  } catch (e) { return json(502, { error: e.message }); }
 }

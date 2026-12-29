@@ -10,11 +10,11 @@
 //
 // Set in Vercel > Project > Settings > Environment Variables (never in code):
 //   GEMINI_API_KEY  a free key from Google AI Studio (preferred)
-//   GEMINI_MODEL    optional, default "gemini-flash-latest"
+//   GEMINI_MODEL    optional, tried before the ones in _gemini.js
 // (Vercel AI Gateway was tried: its free credit needs a credit card on the account, so it is not used.)
 
 import { askGemini } from './_gemini.js';
-import { refuse } from './_who.js';
+import { json, refuse } from './_who.js';
 
 // Which USDA foods the AI is shown (app rule; about 950 of 5,000). Exported for offline tests.
 const SA = /curry|\bdal\b|roti|chappatti|naan|paratha|biryani|samosa|pakora|kebab|kabob|tikka|tandoori|paneer|lentil|chickpea|khichuri/i;
@@ -34,11 +34,12 @@ export function buildCatalog(fctb, usda) {
 let CATALOG = null;
 async function catalog(origin) {
   if (CATALOG) return CATALOG;
-  const get = u => fetch(origin + u).then(r => r.ok ? r.json() : null).catch(() => null);
+  const get = u => fetch(origin + u, { signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null);
   const [fctb, usda] = await Promise.all([get('/data/fctb.json'), get('/data/usda.json')]);
   if (!fctb && !usda) throw new Error('food tables unavailable');
-  CATALOG = buildCatalog(fctb, usda);
-  return CATALOG;
+  const cat = buildCatalog(fctb, usda);
+  if (fctb && usda) CATALOG = cat;   // with one table missing, the next photo tries again
+  return cat;
 }
 
 export const PROMPT = (cat, hints) => `You look at a photo of a meal from anywhere in the world (often South Asian home or restaurant food) and estimate what was served.
@@ -64,32 +65,23 @@ ${cat.usda}
 INGREDIENTS catalogue (code|name), Bangladesh food table:
 ${cat.fctb}`;
 
-function json(status, body) { return Response.json(body, { status, headers: { 'cache-control': 'no-store' } }); }
-
 export async function POST(request) {
-  const origin = new URL(request.url).origin, from = request.headers.get('origin');
-  if (from && from !== origin) return json(403, { error: 'Not allowed.' });
-  const no = await refuse(request); if (no) return json(no[0], { error: no[1] });
+  const no = await refuse(request); if (no) return no;
   let body; try { body = await request.json(); } catch { return json(400, { error: 'Bad request.' }); }
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(body?.image || '');
   if (!m) return json(400, { error: 'Send a JPEG photo.' });
   if (m[1].length > 3_000_000) return json(413, { error: 'Photo too large.' });
 
   try {
-    const cat = await catalog(origin);
+    const cat = await catalog(new URL(request.url).origin);
     const hints = (Array.isArray(body.servings) ? body.servings : []).slice(0, 20)
       .filter(h => cat.codes.has(h?.code) && +h.g > 0 && +h.g <= 1500)
       .map(h => ({ code: h.code, name: String(h.name || '').replace(/[^\w ,()'-]/g, '').slice(0, 40), g: Math.round(+h.g) }));
-    const prompt = PROMPT(cat, hints);
-    const key = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '').trim();
-    if (!key) return json(503, { error: 'Photo recognition is not switched on yet. Use search for now.' });
-    const text = await askGemini(key, prompt, [m[1]]);
-
-    let out; try { out = JSON.parse(text.replace(/^```(json)?|```$/g, '').trim()); } catch { return json(502, { error: 'The AI answer could not be read. Try again.' }); }
-    const items = (Array.isArray(out.items) ? out.items : []).slice(0, 8).map(d => ({
+    const out = await askGemini(PROMPT(cat, hints), [m[1]]);
+    const items = (Array.isArray(out.items) ? out.items : []).filter(Boolean).slice(0, 8).map(d => ({
       name: String(d.name || 'Food').slice(0, 60), bn: String(d.bn || '').slice(0, 60),
       confidence: ['high', 'medium', 'low'].includes(d.confidence) ? d.confidence : 'medium',
-      parts: (Array.isArray(d.parts) ? d.parts : []).filter(p => cat.codes.has(p.code)).slice(0, 10)
+      parts: (Array.isArray(d.parts) ? d.parts : []).filter(p => cat.codes.has(p?.code)).slice(0, 10)
         .map(p => ({ code: p.code, g: Math.max(0, Math.min(1500, Math.round(+p.g || 0))) })).filter(p => p.g > 0),
     })).filter(d => d.parts.length);
     return json(200, { items, note: String(out.note || '').slice(0, 200) });

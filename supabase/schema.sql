@@ -96,7 +96,7 @@ $$;
 create or replace function public.share_set(p_on boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if auth.uid() is null or public.my_invite() = 'no' then raise exception 'Not invited'; end if;
+  if p_on and public.my_invite() = 'no' then raise exception 'Not invited'; end if;   -- switching off always works
   if p_on then insert into public.sharers (user_id) values (auth.uid()) on conflict do nothing;
   else delete from public.sharers where user_id = auth.uid(); end if;
 end $$;
@@ -198,7 +198,7 @@ create or replace function public.nudge_set(p_endpoint text, p_hour int, p_tz te
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null or public.my_invite() = 'no' then raise exception 'Not invited'; end if;
-  if not exists (select 1 from pg_catalog.pg_timezone_names where name = p_tz) then raise exception 'Unknown time zone'; end if;
+  perform now() at time zone p_tz;   -- an unknown zone stops here; in the table it would stop everyone's reminders
   insert into public.nudges (endpoint, user_id, hour, tz, days) values (p_endpoint, auth.uid(), p_hour, p_tz, p_days)
   on conflict (endpoint) do update set user_id = excluded.user_id, hour = excluded.hour, tz = excluded.tz, days = excluded.days;
   delete from public.nudges where user_id = auth.uid() and endpoint <> p_endpoint and endpoint not in
@@ -213,6 +213,7 @@ language plpgsql security definer set search_path = '' as $$
 declare k public.push_key; due jsonb; r bigint;
 begin
   delete from public.bugs where at < now() - interval '90 days';
+  delete from public.nudges where days[cardinality(days)] < current_date - 60;   -- phones that stopped opening Send; opening it puts them back
   select * into k from public.push_key; if k.pub is null then return 0; end if;
   begin
     update public.nudges n set sent = null, req = null from net._http_response a where a.id = n.req and n.sent >= current_date - 1
@@ -232,6 +233,7 @@ do $$ begin
   create extension if not exists pg_cron;
   create extension if not exists pg_net with schema extensions;
   perform cron.schedule('send-climbing-day', '*/15 * * * *', 'select public.nudge_run()');
+  perform cron.schedule('send-clock-log', '0 2 * * *', $q$delete from cron.job_run_details where end_time < now() - interval '7 days'$q$);   -- the clock's own diary never empties itself
 exception when others then raise notice 'Reminders are not switched on: %', sqlerrm; end $$;
 
 -- deletes the signed-in person's account, every entry (they go with the account) and their invitation
@@ -259,7 +261,7 @@ create policy "own rows" on public.entries
   with check ((select auth.uid()) = user_id and (select public.my_invite()) <> 'no');
 
 -- Signed-in users may use the table through the API (rows still limited by the policy above).
-revoke all on public.entries from anon;
+revoke all on public.entries from anon, authenticated;
 grant select, insert, update, delete on public.entries to authenticated;
 
 -- shown as the result: the link to share, and who can open the group results (should be only you)

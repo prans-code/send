@@ -66,5 +66,9 @@
   - app/bug.js is a plain script loaded before app.js. Nothing is sent without a tap, and the card shows the full report. Never add log content, a name or an account to it. Reports: table `bugs`, read on /results.
   - Reminder: app/remind.js, api/nudge.js, `nudges`, `push_key`, nudge_run() by pg_cron every 15 minutes (retries a failed one within the hour). The signing key is made in the owner's browser on /results and lives only in the database. The push is empty; the words are in sw.js.
   - CONSENT_V 3 covers this and the set-up answers.
+- Backend review (29 Dec 2026; tested with made-up answers and a local Postgres, not against the live services):
+  - After a change in `api/` run `npm test`; after a change in supabase/schema.sql run `bash test/database.sh`.
+  - api/_who.js holds what the routes share (json, elsewhere, refuse); askGemini() in api/_gemini.js returns the parsed object and stops after 55 s in all. Send no temperature: newer Gemini models refuse it.
+  - A Strava answer can carry a new `refresh` even with an error; the phone must keep it, the old one is dead.
 - Start a handover at HANDOVER.md.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

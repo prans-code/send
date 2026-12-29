@@ -79,13 +79,13 @@ export function wallSvg(state, climbs, { GR, goal, today }) {
 }
 
 // the sentence under the wall
-export function headline(state, { name, hour = 12, climbs, R, fingers, GR, today, sends = [], project, easy, dayOff, next: nextDay }) {
+export function headline(state, { name, begin, hour = 12, climbs, R, fingers, GR, today, sends = [], project, easy, dayOff, next: nextDay }) {
   const b = bests(climbs), top = b.at(-1), next = top && top.g < GR.length - 1 ? GR[top.g + 1] : null;
   if (R && fingers <= 1) return 'Your fingers hurt. Give them a real rest.';
   if (b.length > 1 && top.day === today) return `You sent ${GR[top.g]}. That’s your new high point.`;
   if (sends.length) return `${sends.length} send${sends.length > 1 ? 's' : ''} today, best ${GR[Math.max(...sends)]}.`;
   if (state === 'off') return nextDay ? `A day off today. Next climb: ${nextDay}.` : 'A day off today.';
-  if (state === 'wait') return (hour < 4 ? 'Hello' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + (name ? ', ' + name : '') + (top ? '. How are you?' : '. Log your first climb and your route starts here.');
+  if (state === 'wait') return (hour < 4 ? 'Hello' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + (name ? ', ' + name : '') + (top ? '. How are you?' : begin ? '. First, a few quick questions.' : '. Log your first climb and your route starts here.');
   if (state === 'rest') return top ? `Rest day. ${GR[top.g]} is still yours.` : 'Rest day. The wall will wait.';
   if (state === 'tired' && dayOff) return 'Your fingers are still mending. Give them today off.';
   if (state === 'tired') return fingers === 2 ? 'Your fingers are achy. Keep off the small holds.' : 'Your fingers are still mending. Big holds only today.';

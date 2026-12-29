@@ -65,5 +65,5 @@ export function beginHtml(k, i, n) {
   return `<div class="hrow"><h2 id="sg-h" tabindex="-1">${t}</h2><small class="mut">${i + 1} of ${n}</small></div>${h ? `<p class="hint">${h}</p>` : ''}
   <div class="chips wrap ${k === 'g0' || k === 'goal' ? 'grades' : ''}" id="sg-opts"></div>${k === 'g0' ? '<button type="button" class="link" id="sg-help">I don’t know my grade</button><div id="sg-lvl"></div>' : ''}
   ${many ? '<button type="button" class="save" id="sg-next">Next</button>' : ''}
-  <div class="sgnav">${i ? '<button type="button" class="link" id="sg-back">Back</button>' : ''}<button type="button" class="link" id="sg-skip">Skip this one</button><button type="button" class="link quiet" id="sg-all">Skip all</button></div>`;
+  <div class="sgnav">${i ? '<button type="button" class="link" id="sg-back">Back</button>' : ''}<button type="button" class="link" id="sg-skip">Skip this one</button><button type="button" class="link quiet" id="sg-all">Skip all</button></div>${i ? '' : '<button type="button" class="link quiet" id="sg-in">I already use Send: sign in</button>'}`;
 }

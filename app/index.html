@@ -200,8 +200,7 @@
  <div id="pj-highs"></div>
  <div class="field"><label class="lab" for="pj-notes">Beta notes</label><textarea id="pj-notes" rows="3" placeholder="Left heel on before the slap. Breathe at 5."></textarea></div>
  <div class="field"><span class="lab">Grade</span><div class="chips" id="pj-grade"></div></div>
- <button type="button" class="link quiet" id="pj-del">Delete this project</button>
- <label class="link btnplain" id="pj-chg" for="pj-file" hidden>Use a different photo</label>
+ <div class="pjend"><label class="link btnplain" id="pj-chg" for="pj-file" hidden>Use a different photo</label><button type="button" class="link quiet" id="pj-del">Delete this project</button></div>
  <details class="more research"><summary>Why bother mapping it</summary><p>In 21 advanced climbers, watching a real person climb the route first led to more tops than the other kinds of preview, and better climbers spend longer reading before they start. Neither study tested a drawing like this one.
  <small>Morenas et al. 2021, Int J Environ Res Public Health, doi:10.3390/ijerph182312594 · Medernach et al. 2024, Psychol Sport Exerc, doi:10.1016/j.psychsport.2024.102654.</small></p></details>
 </section>
@@ -299,10 +298,6 @@
   <label class="pri camera" for="f-photo"><svg aria-hidden="true"><use href="#i-cam"/></svg>Photo<input type="file" id="f-photo" accept="image/*" capture="environment" hidden></label>
   <input id="f-q" type="search" placeholder="Search food" autocomplete="off" aria-label="Search food">
  </div>
- <div id="f-recent"></div>
- <ul class="list results" id="f-res"></ul>
- <div id="f-help" class="card fhelp"></div>
-
  <div id="f-scan" class="card scan" hidden>
   <button class="x scanclose" id="f-scanclose" aria-label="Close photo"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button>
   <div class="scanimg"><img id="f-img" alt="Your meal photo"><div class="scanline" id="f-scanline"></div></div>
@@ -320,7 +315,10 @@
   <p class="result" id="f-calc"></p>
   <div class="row2"><button class="save" id="f-add">Add</button><button class="ghost" id="f-x">Cancel</button></div>
  </div>
- <h2 id="f-dayname">Today</h2><ul class="list" id="l-food"></ul>
+ <ul class="list results" id="f-res"></ul>
+ <div id="f-recent"></div>
+ <div id="f-help" class="card fhelp"></div>
+ <h2 id="f-dayname">Eaten today</h2><ul class="list" id="l-food"></ul>
  <div id="f-week" hidden><h2>Protein this week</h2><div class="pweek" id="f-weekbars"></div><p class="hint" id="f-weektxt"></p></div>
  <details class="more">
   <summary>My dishes and servings</summary>

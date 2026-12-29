@@ -56,7 +56,8 @@ self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (LIBS.test(r.url)) {
-    e.respondWith(caches.match(r).then(hit => hit || fetch(r).then(res => { if (res.ok || res.type === 'opaque') { const cp = res.clone(); caches.open(L).then(c => c.put(r, cp)); } return res; })));
+    // waitUntil: the phone must not stop this worker before a big file is fully saved
+    e.respondWith(caches.match(r, { ignoreVary: true }).then(hit => hit || fetch(r).then(res => { if (res.ok || res.type === 'opaque') { const cp = res.clone(); e.waitUntil(caches.open(L).then(c => c.put(r, cp)).catch(() => { })); } return res; })));
     return;
   }
   if (u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname === SELF) return;

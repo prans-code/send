@@ -2,7 +2,7 @@
 // After it opens, the server is asked what changed (small "not changed" answers when nothing did). A newer Send is
 // fetched as one complete set and used from the next opening on, so old and new files are never mixed.
 // Fonts, the sign-in library and the body tracker: saved copy first. Supabase data and the AI never go through here.
-const SHELL = ['/', '/style.css', '/bug.js', '/app.js', '/home.js', '/plan.js', '/session.js', '/beta.js', '/hand.js', '/drills.js', '/wrap.js', '/tries.js', '/focus.js', '/advice.js', '/knows.js', '/progress.js', '/config.js', '/sync.js', '/account.js', '/setup.js', '/hometrain.js', '/share.js', '/remind.js', '/readiness.js', '/fingers.js', '/hangs.js', '/portions.js', '/foodsearch.js', '/data/usda.json', '/coach.js', '/pose.js', '/who.js', '/stab.js', '/health.js', '/manifest.webmanifest',
+const SHELL = ['/', '/style.css', '/bug.js', '/app.js', '/home.js', '/wall.js', '/say.js', '/plan.js', '/session.js', '/beta.js', '/hand.js', '/drills.js', '/wrap.js', '/tries.js', '/focus.js', '/advice.js', '/knows.js', '/progress.js', '/config.js', '/sync.js', '/account.js', '/setup.js', '/hometrain.js', '/share.js', '/remind.js', '/readiness.js', '/fingers.js', '/hangs.js', '/portions.js', '/foodsearch.js', '/data/usda.json', '/coach.js', '/pose.js', '/who.js', '/stab.js', '/health.js', '/manifest.webmanifest',
   '/icon.svg', '/icon-180.png', '/icon-192.png', '/data/fctb.json'];
 const SELF = '/sw.js';         // compared too: a changed sw.js can have a longer list, so then its own install fetches the set
 const META = 'send-meta';      // '/current' and '/next': the names of the set in use and of the one waiting

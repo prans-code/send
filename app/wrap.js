@@ -2,7 +2,7 @@
 // and the line is your best so far. Drawn on the phone; nothing is uploaded and your name is not on it.
 import { body } from './beta.js';
 export const PW = 1080, PH = 1350;
-const INK = { light: ['#f4eee3', '#23201b', '#a94826', '#4d7758', '#6d6558', '#ddd2c0'], dark: ['#15171a', '#ece5d8', '#e0805f', '#8db596', '#a39c8d', '#30343a'] };
+const INK = { light: ['#ffd034', '#15161c', '#2742e6', '#0a7547', '#4a4636', '#d9ac1c'], dark: ['#101116', '#f2f3f8', '#9aa9ff', '#4fd69a', '#a8acbf', '#2f3241'] };
 
 export function wrapData(climbs, projs, from, to, len) {
   const cs = climbs.filter(c => c.day >= from && c.day <= to).sort((a, b) => a.day.localeCompare(b.day)), sends = cs.flatMap(c => c.sends || []), grades = Array(len).fill(0); for (const g of sends) grades[g]++;
@@ -10,11 +10,11 @@ export function wrapData(climbs, projs, from, to, len) {
 }
 
 export function drawWrap(g, d, { GR, title, dark = false, fmtD }) {
-  const [bg, ink, ac, sage, mut, line] = INK[dark ? 'dark' : 'light'], serif = 'Fraunces, Georgia, serif', sans = 'Inter, system-ui, sans-serif';
+  const [bg, ink, ac, sage, mut, line] = INK[dark ? 'dark' : 'light'], serif = '"Bagel Fat One", system-ui, sans-serif', sans = 'Gabarito, system-ui, sans-serif';
   const T = (t, x, y, f, c = ink, a = 'left') => { g.font = f; g.fillStyle = c; g.textAlign = a; g.fillText(t, x, y); };
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, PW, PH); g.lineCap = g.lineJoin = 'round';
   T(title, 84, 158, `400 78px ${serif}`); T(d.cs.length ? `${fmtD(d.cs[0].day)} to ${fmtD(d.cs.at(-1).day)}` : '', 86, 212, `400 32px ${sans}`, mut);
-  if (d.top == null) { T('No sends logged in this time.', 84, 600, `italic 400 46px ${serif}`, mut); return; }
+  if (d.top == null) { T('No sends logged in this time.', 84, 600, `400 46px ${serif}`, mut); return; }
   // the wall
   const L = 175, R = 960, B = 1010, lo = Math.max(0, d.grades.findIndex(x => x)), hi = d.top, top = 420, span = Math.max(1, hi - lo), Y = v => hi === lo ? 700 : B - 90 - (v - lo) / span * (B - 90 - top);
   const t0 = +new Date(d.cs[0].day + 'T12:00'), t1 = Math.max(t0 + 864e5, +new Date(d.cs.at(-1).day + 'T12:00')), X = day => L + (+new Date(day + 'T12:00') - t0) / (t1 - t0) * (R - L);
@@ -38,5 +38,5 @@ export function drawWrap(g, d, { GR, title, dark = false, fmtD }) {
   g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.moveTo(84, B); g.bezierCurveTo(360, B - 7, 700, B + 7, 996, B - 2); g.stroke();
   const nums = [[d.days, d.days === 1 ? 'climbing day' : 'climbing days'], [d.sends, d.sends === 1 ? 'send' : 'sends'], [GR[d.top], 'best'], ...(d.projs ? [[d.projs, d.projs === 1 ? 'project done' : 'projects done']] : [])], w = 912 / nums.length;
   nums.forEach(([n, l], i) => { T(String(n), 84 + i * w, 1150, `400 84px ${serif}`, i === 2 ? ac : ink); T(l, 86 + i * w, 1196, `400 29px ${sans}`, mut); });
-  T('Send', 84, 1290, `italic 400 34px ${serif}`, mut);
+  T('Send', 84, 1290, `400 34px ${serif}`, mut);
 }

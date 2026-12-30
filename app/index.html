@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Send</title>
 <meta name="description" content="Bouldering training log: climbing, hangboard, off-wall training, food macros and movement tracking.">
-<meta name="theme-color" content="#f4eee3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#15171a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#b9efd4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#b9efd4" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,9 +16,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<style>html{background:#f4eee3;color:#1f1d1a}@media (prefers-color-scheme:dark){html{background:#15171a;color:#ece5d8}}</style>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
+<style>html{background:#f5f6fa;color:#15161c}@media (prefers-color-scheme:dark){html{background:#101116;color:#f2f3f8}}</style>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gabarito:wght@400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gabarito:wght@400..800&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -77,18 +77,17 @@
 <section id="v-home">
  <div class="you" id="h-you"></div>
  <div class="say" id="h-say" aria-live="polite"></div>
- <div class="nums" id="h-nums" hidden></div>
- <div class="quick" id="h-quick">
-  <button class="pri" data-go="climb"><svg aria-hidden="true"><use href="#i-hold"/></svg>Log a climb</button>
-  <button id="q-photo"><svg aria-hidden="true"><use href="#i-cam"/></svg>Meal photo</button>
- </div>
  <div id="h-start" hidden></div>
+ <div id="h-feel" hidden></div>
+ <div class="nums" id="h-nums" hidden></div>
+ <form class="tell" id="h-form"><input id="h-tell" placeholder="3 V4s, rice and 2 eggs" aria-label="Tell Send what you did" autocomplete="off" enterkeyhint="send" maxlength="400"><button type="submit" aria-label="Save it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button><p>Say it in your own words. To speak, tap the microphone on your keyboard.</p></form>
+ <div id="h-heard" aria-live="polite" hidden></div>
+ <div class="eatrow" id="h-eat" aria-label="Meals in one tap"></div>
  <div class="ready" id="r-card"></div>
+ <nav class="shelf" id="h-shelf" aria-label="All of Send"></nav>
  <button class="ghost small hk-home" id="hk-paste2">Paste workouts from Health</button>
  <a class="nudge" id="h-nudge" href="#set" hidden></a>
  <div id="h-week"></div>
- <a class="rowlink" id="h-prog" href="#progress"><span>Progress</span><small id="h-wk"></small></a>
- <a class="rowlink sec" href="#knows"><span>What Send knows about you</span></a>
  <div id="r-why"></div>
 </section>
 
@@ -123,25 +122,28 @@
  <p class="hint" id="h-load"></p>
  <p class="hint"><i class="dot hot"></i> a much bigger day than you are used to. Only a guide: it can’t tell you if you will get hurt.</p>
  <h2>Finger strength</h2><div id="pr-hang"></div>
+ <h2>More about you</h2>
+ <a class="rowlink" href="#plan"><span>Your week and climbing days</span></a>
+ <a class="rowlink" href="#knows"><span>What Send knows about you</span></a>
  <a class="rowlink" id="pr-share" href="#share"><span>A picture to keep</span><small>your climbing on one page</small></a>
+ <a class="rowlink" href="#set"><span>Settings</span><small>account, backup, set-up</small></a>
 </section>
 
 <!-- AT THE WALL: guided session -->
 <section id="v-wall" hidden>
- <div id="wl-warm"></div>
  <div id="wl-climb" hidden>
+  <details class="more warm" id="wl-warm"><summary><span>Not warm yet? Start here</span></summary><ol class="wsteps" id="wl-warmup"></ol></details>
   <div class="wrest-row">
    <div class="rring"><svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" class="track"/><circle cx="60" cy="60" r="54" class="prog" id="wl-ring" pathLength="1"/></svg><b id="wl-n" role="timer">0:00</b></div>
    <div><p class="wl-ph" id="wl-ph"></p><p class="wl-tip" id="wl-tip" aria-live="polite"></p><button type="button" class="link" id="wl-act" hidden></button></div>
   </div>
   <div class="wcard">
    <div class="wgrade"><button type="button" data-wg="-1" aria-label="Easier grade">−</button><div><b id="wl-g"></b><small id="wl-tries"></small></div><button type="button" data-wg="1" aria-label="Harder grade">+</button></div>
-   <div class="chips fit" id="wl-w" aria-label="Wall"></div>
-   <div class="chips fit" id="wl-h" aria-label="Main holds"></div>
-   <div class="chips" id="wl-p" aria-label="Project"></div>
    <div class="wbtns"><button type="button" class="ghost" id="wl-fell">Fell</button><button type="button" class="pri" id="wl-sent">Sent</button></div>
    <div id="wl-far" hidden></div>
    <button type="button" class="link ctrl" id="wl-next" hidden>Move on to another problem</button>
+   <button type="button" class="link ctrl" id="wl-more" aria-expanded="false"></button>
+   <div class="wfold"><div class="chips fit" id="wl-w" aria-label="Wall"></div><div class="chips fit" id="wl-h" aria-label="Main holds"></div><div class="chips" id="wl-p" aria-label="Project"></div></div>
   </div>
   <div class="wdrill" id="wl-drill" hidden></div>
   <ul class="wlog" id="wl-log"></ul>
@@ -424,16 +426,11 @@
 </main>
 <div id="cheer" role="status" hidden></div>
 
-<nav id="tabs" aria-label="Sections">
- <a href="#home" data-v="home"><svg viewBox="0 0 24 24"><path d="M4 11 12 5l8 6v8h-5v-5H9v5H4z"/></svg>Home</a>
- <a href="#climb" data-v="climb"><svg viewBox="0 0 24 24"><path d="M3 19c1-6 4-11 9-12s8 4 9 12z"/><circle cx="11" cy="12" r="1"/><circle cx="15" cy="10" r="1"/></svg>Climb</a>
- <a href="#hang" data-v="hang"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="5" rx="2"/><path d="M9 10v8M12 10v9M15 10v8"/></svg>Fingers</a>
- <a href="#train" data-v="train"><svg viewBox="0 0 24 24"><path d="M9 8a3 3 0 0 1 6 0"/><circle cx="12" cy="14" r="6"/></svg>Train</a>
- <a href="#food" data-v="food"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="15" rx="9" ry="4"/><path d="M7 14c1-4 9-4 10 0"/></svg>Food</a>
- <a href="#move" data-v="move"><svg viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="M12 7v6l-4 7M12 13l4 7M6 8l6 1 6-1"/></svg>Move</a>
- <button type="button" id="tab-more" hidden aria-expanded="false" aria-controls="more"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg>More</button>
+<nav id="tabs" aria-label="Main">
+ <a href="#home" data-v="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V6l7-3 9 4v14"/><circle cx="9" cy="10" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="10" cy="16" r="1.4"/></svg>Today</a>
+ <button type="button" id="tab-go" data-go="start" aria-label="Start climbing"><svg viewBox="0 0 96 88" aria-hidden="true"><path d="M8 47C5 24 24 7 49 6s41 15 40 38-15 40-42 39S11 70 8 47z"/></svg><b id="tab-go-t">Climb</b></button>
+ <a href="#progress" data-v="progress" id="tab-you"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-5 4-7 8-7s7.4 2 8 7"/></svg>You</a>
 </nav>
-<div id="more" hidden></div>
 <div id="consent" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="bug.js"></script>

@@ -53,6 +53,13 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - ~~A first send of a new grade is celebrated wherever you log it.~~
 - **Still to check on an iPhone:** all of it, and Move with a real video.
 
+## Fewer taps and a new look, 30 December 2026 (goes live when merged)
+- [x] Log a send from the wall on Home, meals in one tap, plan without a check-in, bar of three
+- [x] Say it: type or dictate what you did
+- [x] A look of Send's own
+- [ ] App icon, privacy, terms and results pages in the new look
+- [ ] Try it on the iPhone
+
 ## Setup and home training, live since 27 December 2026
 - ~~Your setup: new or back from a break, grade, goal, days, where you train, gear, time. All skippable, and in Settings for everyone.~~
 - ~~Level helper: three plain questions if you don't know your grade.~~

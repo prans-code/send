@@ -67,5 +67,12 @@
   - app/bug.js is a plain script loaded before app.js. Nothing is sent without a tap, and the card shows the full report. Never add log content, a name or an account to it. Reports: table `bugs`, read on /results.
   - Reminder: app/remind.js, api/nudge.js, `nudges`, `push_key`, nudge_run() by pg_cron every 15 minutes (retries a failed one within the hour). The signing key is made in the owner's browser on /results and lives only in the database. The push is empty; the words are in sw.js.
   - CONSENT_V 3 covers this and the set-up answers.
+- Fewer taps and a new look (30 December 2026; NOT live until the user says yes; tested in Chromium only, not on iPhone):
+  - Send's design is its own: never use BRAC's design or branding (user, 30 December 2026). Painted wall panels, holds as buttons, Bagel Fat One + Gabarito. This replaces the line-art look and the "keep the original look" line above.
+  - app/wall.js: the wall on Home. A tap on a grade logs that send; holds go by the best before today, so they do not move during the day. The wall colour is the kind of day (body[data-day]).
+  - app/say.js: hear() reads a sentence, pickFood() finds the food. Saved at once, shown in #h-heard, taken back with tracked(). What it did not understand is named, never guessed.
+  - Without a check-in, Home plans for a usual day (from 5 check-ins) and says so. The guess is never stored as a check-in. Achy or painful fingers from the last 2 days carry over.
+  - The bar is Today, Climb, You. Every other part is on the shelf on Home; nothing folds away any more ('send.use' is no longer written).
+  - A guided session opens straight on the climb; the warm-up is a fold until the first try.
 - Start a handover at HANDOVER.md.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

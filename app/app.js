@@ -6,6 +6,7 @@ import { SHARE_V, lastWeek, weekSummary, askShareHtml, sharingHtml } from './sha
 import { CONSENT_V, consentHtml, joinHtml } from './account.js';
 import { STAGE, WHERE, GEAR, TIMES, gearText, gentleOf, noMaxWhy, GENTLE_RESEARCH, levelHtml, steps as beginSteps, beginHtml } from './setup.js';
 import { buildHome, howTo } from './hometrain.js';
+import * as WT from './weight.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -654,7 +655,7 @@ const bw = () => +db.me.bw || 0;
 const showG = steppers($('g-steps'), [
   { id: 'gt', label: 'Hang time (s)', get: () => G.time, set: v => G.time = v, step: 1, min: 3 },
   { id: 'ga', label: 'Added weight (kg)', get: () => G.add, set: v => G.add = v, step: 2.5, fmt: v => (v > 0 ? '+' : '') + v },
-  { id: 'gb', label: 'Bodyweight (kg)', get: () => bw() || 0, set: v => { db.me.bw = v; }, step: 0.5, min: 0 },
+  { id: 'gb', label: 'Bodyweight (kg)', get: () => bw() || 0, set: v => { db.me.bw = v; WT.logWeight(today(), v); }, step: 0.5, min: 0 },
 ]);
 const pct = hangPct;
 // under the timer: the weight for max hangs, or how to do easy hangs
@@ -843,6 +844,15 @@ function foodIdeas(gap, kcalLeft) {
 // "Fish (Catla, Mrigal, Rohu), raw" -> "Fish": the part before the first comma, without a bracket cut in half
 const shortName = n => { const h = String(n).split(',')[0]; return h.includes('(') && !h.includes(')') ? h.split('(')[0].trim() : h; };
 let ideas = [];
+function drawWeight() {
+  const t = WT.trend(WT.weighIns(), today()), logged = t ? new Set(live('food').filter(x => x.day >= t.from && x.day <= t.to).map(x => x.day)).size : 0;
+  $('f-wttext').textContent = WT.words(t, logged);
+  if (document.activeElement !== $('f-wtkg')) $('f-wtkg').value = db.me.bw || '';
+}
+$('f-wtsave').onclick = () => {
+  const kg = +$('f-wtkg').value; if (!(kg > 20 && kg < 300)) { toast('Type your weight in kg'); return; }
+  setMe({ bw: kg }); WT.logWeight(today(), kg); toast('Weight saved'); render();
+};
 function drawFoodHelp(tot, pt, kt) {
   const box = $('f-help'); if (!box) return;
   let html = ''; box.hidden = F.day !== today();
@@ -991,7 +1001,7 @@ async function drawCoach() {
   const bar = (n, v, u, [w, k]) => `<div class="b"><span>${n}</span><div class="t"><i style="width:${u === '%' ? v : (v || 0) / 1.8}%"></i></div><span>${v ?? '–'}${u}</span>${w ? `<em class="${k}">${w}</em>` : ''}</div>`;
   const better = ['Better than your usual', 'ok'], worse = ['Below your usual', 'fix'];
   $('m-bars').innerHTML = bar('Straight arms', s.straightArms, '%', vs('straightArms', s.straightArms, better, worse))
-    + (s.overKnown && s.overPct != null ? bar('Weight over feet', s.overPct, '%', s.overPct >= 60 ? ['Good', 'ok'] : ['Work on it', 'fix']) : '')
+    + (s.overKnown && s.overPct != null ? bar('Balance over feet', s.overPct, '%', s.overPct >= 60 ? ['Good', 'ok'] : ['Work on it', 'fix']) : '')
     + bar('Open hips', s.openHips, '%', vs('openHips', s.openHips, ['More open than usual', 'info'], ['Less open than usual', 'info']))
     + bar('Elbow average', s.elbowAvg, '°', vs('elbowAvg', s.elbowAvg, ['Straighter than usual', 'ok'], ['More bent than usual', 'fix']))
     + bar('Hip average', s.hipAvg, '°', vs('hipAvg', s.hipAvg, ['Straighter than usual', 'info'], ['More bent than usual', 'info']))
@@ -1025,7 +1035,7 @@ $('m-save').onclick = () => { const s = window.__poseSummary; if (!s) return; pu
 
 /* ================= SETTINGS ================= */
 const showS = steppers($('s-steps'), [
-  { id: 'sbw', label: 'Bodyweight (kg)', get: () => +db.me.bw || 0, set: v => setMe({ bw: v }), step: 0.5, min: 0 },
+  { id: 'sbw', label: 'Bodyweight (kg)', get: () => +db.me.bw || 0, set: v => { setMe({ bw: v }); WT.logWeight(today(), v); }, step: 0.5, min: 0 },
   { id: 'spk', label: 'Protein (g per kg)', fmt: v => v || 'Auto', get: () => +db.me.pk || 0, set: v => setMe({ pk: v }), step: 0.1, min: 0 },
   { id: 'skc', label: 'Calories (kcal)', fmt: v => v || 'None', get: () => +db.me.kcal || 0, set: v => setMe({ kcal: v }), step: 50, min: 0 },
   { id: 'sag', label: 'Age', fmt: v => v || '–', get: () => +db.me.age || 0, set: v => setMe({ age: v }), step: 1, min: 0, max: 99 },
@@ -1055,7 +1065,7 @@ $('sy-google').onclick = () => google().catch(problem);
 $('sy-in').onclick = () => signIn($('sy-email').value.trim(), $('sy-pw').value).then(m => { $('sy-pw').value = ''; toast(m); drawSync(); }).catch(problem);
 // Each account has its own log on this phone. Another person signing in puts the present log away under its owner's id
 // (never deletes it) and opens their own. A log made before signing in goes to whoever signs in first.
-const PERSONAL = ['send.wall', 'send.strava', 'send.use', 'send.healthAt', 'send.backupAt', 'send.ai', 'send.strava.msg', 'send.setup', RM.KEY];
+const PERSONAL = ['send.wall', 'send.strava', 'send.use', 'send.healthAt', 'send.backupAt', 'send.ai', 'send.strava.msg', 'send.setup', RM.KEY, WT.KEY];
 const fill = d => { db.items = d?.items || []; db.me = d?.me || {}; db.pulledAt = d?.pulledAt || 0; db.fullPullAt = d?.fullPullAt || 0; db.owner = d?.owner || null; };
 const redraw = () => { W.s = null; part = null; ckEdit = false; Object.keys(CK).forEach(k => delete CK[k]); drawYou.last = null; $('consent').hidden = true; consentLater = false; render(); };
 async function adopt(uid) {
@@ -1583,6 +1593,7 @@ export function render() {
   // a ring only where there is a target to fill; the rest are plain numbers
   $('f-macros').innerHTML = M.map(([n, v, tg, u]) => tg ? `<div class="macro"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27"/><circle class="pr" cx="32" cy="32" r="27" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - Math.min(1, v / tg)}"/></svg><b>${round(v)}${u}</b><span>${n} / ${tg}</span></div>` : `<div class="macro c"><b>${round(v)}${u}</b><span>${n}</span></div>`).join('');
   drawFoodHelp(tot, pt, kt);
+  drawWeight();
   $('l-food').innerHTML = foods.sort((a, b) => a.upd - b.upd).map(x => { const can = (x.parts?.length && FOODS.length) || foodOf(x.key);
     return `<li><div${can ? ` data-edit="${esc(x.id)}" role="button" tabindex="0"` : ''}><b>${esc(shortName(x.name))}</b><small>${esc(x.meal)} · ${can ? `<u>${esc(x.amount)}</u>` : esc(x.amount)} · ${round(x.protein)} g protein · ${round(x.kcal)} kcal</small></div><button class="x" data-rm-id="${esc(x.id)}" aria-label="Delete">${XI}</button></li>`; }).join('') || '<li class="hint">Nothing yet. A photo is the quickest way.</li>';
   $('f-dayname').textContent = F.day === t ? 'Today' : F.day === dayAdd(t, -1) ? 'Yesterday' : fmtD(F.day);

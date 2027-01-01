@@ -17,9 +17,9 @@ const RESEARCH = `<details class="more research"><summary>The research behind th
 <small>Exel et al. 2023, Front Sports Act Living, doi:10.3389/fspor.2023.1251089 · MacLeod et al. 2007, J Sports Sci, doi:10.1080/02640410600944550.</small></p>
 <p><b>Legs.</b> When a foot comes off, its load moves to the other holds, including the hands; steep walls load the arms more. "Push with your legs" is standard coaching; this exact measure has not been tested in studies.
 <small>Quaine & Martin 1999, Gait Posture, doi:10.1016/s0966-6362(99)00024-7 · Noé et al. 2001, doi:10.1016/s0966-6362(00)00098-9.</small></p>
-<p><b>Weight over feet.</b> A balance estimate, not a force reading: Send cannot measure force. The big dot is your centre of mass, worked out from standard body-segment proportions (de Leva 1996, after Zatsiorsky; arm values approximate, everyone's body differs). It is green while it sits over the feet on holds, with a little room each side. The cut-offs are this app's own and suit vertical and slab walls; on steep walls hanging out from the feet is normal, so it is not judged there.
+<p><b>Balance over feet.</b> A balance estimate, not a force reading: Send cannot measure force. The big dot is your centre of mass, worked out from standard body-segment proportions (de Leva 1996, after Zatsiorsky; arm values approximate, everyone's body differs). It is green while it sits over the feet on holds, with a little room each side. The cut-offs are this app's own and suit vertical and slab walls; on steep walls hanging out from the feet is normal, so it is not judged there.
 <small>de Leva 1996, J Biomech 29(9):1223-1230.</small></p>
-<p><b>Not measured.</b> Force, grip, distance from the wall (a camera behind you can't see it; elite climbers actually kept their centre of mass slightly further out: Zampagni et al. 2011, doi:10.1111/j.1600-0838.2010.01098.x), foot precision and hold choice.</p>
+<p><b>Not measured.</b> Force, grip, and distance from the wall when filmed from behind (that camera can't see it; from the side it is measured but not rated, because elite climbers actually kept their centre of mass slightly further out: Zampagni et al. 2011, doi:10.1111/j.1600-0838.2010.01098.x), foot precision and hold choice.</p>
 </details>`;
 
 const n1 = x => (Math.round(x * 10) / 10).toFixed(1);
@@ -40,8 +40,10 @@ export function momentText(m) {
     case 'end': return ['Top / end', 'End of the tracked climb.'];
     case 'stop': {
       const t = `Stopped ${m.d.toFixed(1)} s, ${n1(m.ht ?? 0)} torso lengths up`;
+      const out = m.over > OVER_NOTE ? ` Your balance point also sat ${n1(m.over)} torso lengths outside your feet ${sideWord(m.side)}, so you were also out of balance there.` : '';
+      if (m.slab) return [t, 'On a slab, standing still is often you reading and placing your feet. Your arms should be doing little here.' + out];
       if (m.arms == null) return [t, 'Your arms were out of view, so I cannot say how you were holding on.'];
-      const sd = m.over > OVER_NOTE ? ` Your weight also sat ${n1(m.over)} torso lengths outside your feet ${sideWord(m.side)}, so you were also out of balance there.` : '';
+      const sd = m.over > OVER_NOTE ? ` Your balance point also sat ${n1(m.over)} torso lengths outside your feet ${sideWord(m.side)}, so you were also out of balance there.` : '';
       return [t, (m.arms >= STRAIGHT ? `Elbows about ${Math.round(m.arms)}°: nearly straight, so your skeleton, not your muscles, was holding you. A cheap place to shake out.` : `Elbows at ${Math.round(m.arms)}° while you stood still: your arms, not your skeleton, were holding you up. Lab hangboard tests found bent arms raise elbow and shoulder load. Sink your hips to straighten them.`) + sd];
     }
     case 'slow': return [`Slow section, to ${mmss(m.last)}`, `${m.n} short pauses (${m.d.toFixed(0)} s still in total)${m.known ? `, arms straight on ${m.straight} of ${m.known}` : ''}. Usually reading or unsure feet: plan this part from the ground.`];
@@ -58,7 +60,7 @@ const thumbAt = (thumbs, t) => thumbs?.length ? thumbs.reduce((a, b) => Math.abs
 // What matters most on each wall angle: Send's own order, from common coaching advice (not from a study).
 const WALL_NOTE = {
   slab: 'On a slab, balance over your feet matters most; your arms should do little.',
-  vertical: 'On a vertical wall, push with your legs, keep your weight over your feet and rest on straight arms.',
+  vertical: 'On a vertical wall, push with your legs, keep your hips over your feet and rest on straight arms.',
   overhang: 'On an overhang, keep your arms straight and keep moving between rests.',
   roof: 'On a roof, keep your arms straight and keep moving between rests.'
 };
@@ -87,15 +89,17 @@ function skills(res, s, hist) {
   {
     // resting on a straight arm is good climbing (Janja Garnbret spent most of one 40 s stretch of a World Cup final doing it), so only the other
     // pauses count against you. The cut-offs sit above what top climbers did at their limit in Send's test videos (see PAUSE).
-    const sec = p => Math.round(s.climbSec * p / 100), wait = s.waitPct, r = s.longWait >= PAUSE.long || wait > PAUSE.fix ? { lv: 'fix', sev: Math.min(1, Math.max(wait / PAUSE.fix, s.longWait / PAUSE.long) - .7) } : s.hidPct > 40 && wait <= PAUSE.good ? { lv: 'ok', sev: 0 } : down(wait, PAUSE.good, PAUSE.fix);
+    // on a slab the hands carry little, so every pause counts the same, bent arms or not
+    const slab = wall === 'slab', wait = slab ? s.stopPct : s.waitPct, long = slab ? s.longStop : s.longWait;
+    const sec = p => Math.round(s.climbSec * p / 100), r = long >= PAUSE.long || wait > PAUSE.fix ? { lv: 'fix', sev: Math.min(1, Math.max(wait / PAUSE.fix, long / PAUSE.long) - .7) } : !slab && s.hidPct > 40 && wait <= PAUSE.good ? { lv: 'ok', sev: 0 } : down(wait, PAUSE.good, PAUSE.fix);
     const rest = s.restPct >= 5 ? ` You also rested ${sec(s.restPct)} s on a straight arm: well spent.` : '', hid = s.hidPct >= 5 ? ` In ${sec(s.hidPct)} s of pauses your arms were hidden, so those are not judged.` : '';
-    out.push({ k: 'pauses', name: 'Keeping moving', ...r, why: !s.stops ? `You never stopped for a full second in ${s.climbSec} s.` : wait < 1 ? (s.restPct ? `You rested ${sec(s.restPct)} s on a straight arm: well spent.${hid}` : `You paused ${s.stops} time${s.stops > 1 ? 's' : ''}.${hid}`) : `Paused on bent arms for ${sec(wait)} s of ${s.climbSec} s; the longest was ${s.longWait} s.${rest}${hid}`,
-      vs: trend(-wait, hist.map(h => h.waitPct == null ? null : -h.waitPct), (a, b) => a - b > 5 ? 1 : b - a > 5 ? -1 : 0, '% paused', x => -Math.round(x)),
+    out.push({ k: 'pauses', name: 'Keeping moving', ...r, why: !s.stops ? `You never stopped for a full second in ${s.climbSec} s.` : slab ? `You stood still for ${sec(wait)} s of ${s.climbSec} s; the longest was ${long} s. On a slab, bent arms are not counted against you.` : wait < 1 ? (s.restPct ? `You rested ${sec(s.restPct)} s on a straight arm: well spent.${hid}` : `You paused ${s.stops} time${s.stops > 1 ? 's' : ''}.${hid}`) : `Paused on bent arms for ${sec(wait)} s of ${s.climbSec} s; the longest was ${s.longWait} s.${rest}${hid}`,
+      vs: trend(-wait, hist.map(h => (slab ? h.stopPct : h.waitPct) == null ? null : -(slab ? h.stopPct : h.waitPct)), (a, b) => a - b > 5 ? 1 : b - a > 5 ? -1 : 0, '% paused', x => -Math.round(x)),
       title: stuck ? 'Try this move another way' : 'Fewer, shorter pauses', tip: stuck ? 'You stayed at the same place for nearly the whole try. Step off, rest a few minutes, and work out new feet or a new body position before you pull on again.' : 'Read the problem from the ground and plan where you will rest. Then do one lap with at most 2 s on each hold.', m: at('stop') });
   }
   // straight arms while still (pauses with the arms in view)
   // top climbers at their limit paused on a straight arm in only about a third to a half of their pauses, so "work on it" is kept for almost never
-  const armStops = s.stopsKnown >= 3 && !stuck;
+  const armStops = s.stopsKnown >= 3 && !stuck && wall !== 'slab';
   if (armStops) {
     const f = s.straightStops / s.stopsKnown, r = up(f, .5, .2);
     out.push({ k: 'arms', name: 'Resting on straight arms', ...r, why: `Arms nearly straight in ${s.straightStops} of ${s.stopsKnown} pauses.`,
@@ -109,12 +113,12 @@ function skills(res, s, hist) {
       vs: trend(s.straightArms, hist.map(h => h.straightArms), (a, b) => a - b > 8 ? 1 : b - a > 8 ? -1 : 0, '%'),
       title: 'Hang on straight arms between moves', tip: 'Before each move, let your arms go long and turn your hips, so your skeleton holds you instead of bent arms.', m: null });
   }
-  // weight over feet (not judged on steep walls)
+  // balance over feet (not judged on steep walls)
   if (!steep && s.overKnown >= 10 && s.overPct != null && (s.overShare ?? 100) >= 40) {
     const r = up(s.overPct, 60, 40);
-    out.push({ k: 'balance', name: 'Weight over your feet', ...r, why: `Your centre of mass was over your feet ${s.overPct}% of the time (a balance estimate, not force).`,
+    out.push({ k: 'balance', name: 'Balance over your feet', ...r, why: `Your centre of mass was over your feet ${s.overPct}% of the time (a balance estimate, not force).`,
       vs: trend(s.overPct, hist.map(h => h.overKnown >= 10 ? h.overPct : null), (a, b) => a - b > 8 ? 1 : b - a > 8 ? -1 : 0, '%'),
-      title: 'Get your weight over your feet before you reach', tip: 'Silent feet: place each foot without a sound, move your hips over it, then reach.', m: at('hipsoff') });
+      title: 'Get your hips over your feet before you reach', tip: 'Silent feet: place each foot without a sound, move your hips over it, then reach.', m: at('hipsoff') });
   }
   // legs or arms on upward moves (not judged on roofs)
   if (wall !== 'roof' && s.ups >= 2) {
@@ -167,6 +171,10 @@ export function coach(res, s, history = [], problem = '') {
       p.kind = p.known && p.straight / p.known >= .6 ? 'ok' : 'fix';
     } else ms.push({ ...m });
   }
+  if (wall === 'slab') for (const m of ms) {
+    if (m.key === 'stop') Object.assign(m, { slab: true, kind: 'info' });
+    if (m.key === 'slow') Object.assign(m, { known: 0, kind: 'info' });
+  }
   const shown = ms.filter(m => m.key !== 'start' && m.key !== 'end');
   const tl = shown.map(m => { const [t, x] = momentText(m), img = thumbAt(res.thumbs, m.t); return `<li class="${m.kind}">${img ? `<img src="${img}" alt="">` : '<span></span>'}<div><span class="tm">${mmss(m.t)}</span><b>${esc(t)}</b><p>${esc(x)}</p>${jump(m).replace('Watch it at ' + mmss(m.t), 'Watch')}</div></li>`; }).join('');
 
@@ -174,13 +182,15 @@ export function coach(res, s, history = [], problem = '') {
   const tl2 = 'a torso length is shoulder to hip, roughly half a metre';
   const nums = wall === 'roof' ? `Your hips ended ${n1(s.moveBL ?? 0)} torso lengths from where they started (${tl2}) and travelled ${n1(s.travelBL)}.` : `Your hips rose ${n1(s.riseBL)} torso lengths (${tl2}) and travelled ${n1(s.travelBL)}, ${n1(s.pathRatio)}× the straight line.`;
   const wallTxt = `${wall[0].toUpperCase() + wall.slice(1)} wall${s.wallAuto ? (s.wallSure ? ', worked out from how your body leans' : ', a best guess from how your body leans: tap the right wall above if it is wrong') : ''}. ${WALL_NOTE[wall] || ''}`;
+  const hw = avg(hist.map(h => h.hipWall));
+  const side = s.hipWall == null ? '' : `<p class="hint">Filmed from the side: your hips were about ${n1(s.hipWall)} torso lengths from the wall${hw == null ? '' : `, against ${n1(hw)} on your earlier tries here`}. This is new and not yet checked on a real side-on video. Send does not rate it.</p>`;
   const camTxt = s.camFollowed ? `The camera moved in about ${s.camPct}% of the video${s.cuts ? ` and changed shot ${s.cuts} time${s.cuts > 1 ? 's' : ''}` : ''}. Send lined up the background from frame to frame (shift and zoom) to follow it, so positions are measured against the wall, not the picture. On Send's test videos this stayed within about 8% of the picture width.${s.cuts ? ' Across a shot change, Send assumes you did not move.' : ''}` : 'The camera stayed still.';
   const how = `<details class="more"><summary>How Send measured this</summary><p>${esc(wallTxt)}</p><p>${esc(s.climbSec + ' s of climbing. ' + nums + (s.holdsKnown >= 20 && s.handMoves + s.footMoves >= 4 ? ` ${s.handMoves} hand moves and ${s.footMoves} foot moves (counted when a hand or foot settles in a new place).` : ''))}</p><p>${esc(camTxt)}</p><p class="hint">Good, OK and Work on it use Send's own cut-offs, and the order of what to fix first is Send's own for each wall angle. They are rough guides, not coaching or medical advice.</p></details>`;
 
   const lines = order.filter(x => x.lv !== 'good').slice(0, 3).map(x => ({ kind: x.lv === 'fix' ? 'fix' : 'info', title: x.title, text: x.why, drill: x.lv === 'fix' ? x.tip : '' }));
   if (!lines.some(l => l.kind === 'fix')) sk.filter(x => x.lv === 'good').slice(0, 2).forEach(x => lines.push({ kind: 'ok', title: x.name, text: x.why, drill: '' }));
   return { head, lines, first: first && { k: first.k, title: first.title }, skills: sk.map(x => ({ k: x.k, lv: x.lv })),
-    html: `${fixHtml}${skHtml}${first1}${shown.length ? `<details class="more"><summary>Moment by moment (${shown.length})</summary><ul class="tl">${tl}</ul></details>` : ''}${how}${RESEARCH}` };
+    html: `${fixHtml}${skHtml}${side}${first1}${shown.length ? `<details class="more"><summary>Moment by moment (${shown.length})</summary><ul class="tl">${tl}</ul></details>` : ''}${how}${RESEARCH}` };
 }
 
 // Compare this try with a saved reference climb (a stronger climber on the same problem).

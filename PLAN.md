@@ -12,8 +12,9 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - **Moving-camera check:** if the camera pans, zooms or cuts for more than 20% of the video, Move refuses to coach it and says why. The competition video (68%) and the roof video (29%) are now refused. A contact sheet of the roof video confirmed that its camera follows the climber.
    - **Arm-pull bug fixed:** a move is only called "arms" or "legs" when the change is clear. The false call on the V3 video is gone.
    - **Not yet checked:** roof mode on a video filmed with a still camera; none was available. The V3 path is still 6.5×: partly real sideways movement, possibly some camera shake.
-2. **Make Move aware of wall angle and style.** Done so far: Auto wall detection from body lean (22 December 2026), with buttons to override it. Results on the test videos: both vertical walls were detected as vertical, and the roof as roof (best guess). The roof rule was tuned on only one roof video, and the slab and overhang limits are untested guesses. Your own videos will tell us more. Still to do: hips in versus hips out from a side view, and per-style limits.
-   - **Tuned on top climbers, 25 December 2026** (freely licensed Wikimedia Commons footage, not kept in the repository; see "Move on top climbers" below). Still to do: a steep wall filmed from the side can be taken for a vertical one, slab is unproven, and hips in versus hips out.
+2. **Make Move aware of wall angle and style.** Code done 1 January 2027; **waiting on real videos** for slab, overhang and side-on views. Done: Auto wall detection from body lean (22 December 2026), with buttons to override it. Results on the test videos: both vertical walls were detected as vertical, and the roof as roof (best guess). The roof rule was tuned on only one roof video, and the slab and overhang limits are untested guesses.
+   - **Tuned on top climbers, 25 December 2026** (freely licensed Wikimedia Commons footage, not kept in the repository; see "Move on top climbers" below). Still to do: a steep wall filmed from the side can be taken for a vertical one, and slab is unproven.
+   - **1 January 2027:** a sideways climb is no longer called "searching" unless it covers the same ground again; on slabs, bent arms are not counted against you; side-on videos show how far the hips are from the wall, as a number with no rating. All three checked on made-up data only.
 2b. **Interface and ease-of-use pass.** Your feedback, 22 December 2026:
    - **Move: a moving camera blocks coaching.** Coach anyway: joint angles don't depend on the camera, so keep those, and skip only path/flow when the camera moved.
    - **Move: too much text, too much scrolling.** Show one short verdict first; fold research and details away.
@@ -31,13 +32,13 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
      - Move follows a moving camera (app/stab.js); fix-first card, skills rated in words, "Watch it at" button. All 3 test videos coached.
      - Food: USDA FoodData Central (FNDDS, public domain/CC0) cooked dishes + smarter search with Bangla names.
      - Simple Fingers view; Climb saves on tap and joins watch workouts.
-     - Open question: soften the "Searching" verdict on traverses?
+     - ~~Soften the "Searching" verdict on traverses.~~ Done 1 January 2027.
    - **Decisions, 22 December 2026:**
      - Order is up to Claude: Move first, then food, then climb + watch, then fingers, then the new look.
      - Look: "climbing gym, bold" (chalk-white and rock tones, one strong accent colour, chunky type, hold-shape details).
      - Food goes **global**: first look for a published, free table of cooked dishes; if there isn't one, build recipes from table ingredients (labelled as Send's own recipes). This needs a change to the "FCTB only" rule in CLAUDE.md.
-3. **Be honest about force.** Send does not measure force. It tracks body joints in the video and works out a centre of mass from body proportions. "Weight over feet" is a balance estimate, not a force reading. Reword the screen so it never sounds like force. Measuring real force needs sensors in the holds, or a hangboard on a scale.
-4. **The other fix you mentioned.** You haven't told me what it is yet.
+3. ~~**Be honest about force.**~~ **Done 1 January 2027:** the screens say "balance over your feet", and the AI breakdown is told never to state a force. Measuring real force needs sensors in the holds, or a hangboard on a scale.
+4. **The other fix you mentioned.** You haven't told me what it is yet. Asked again 1 January 2027.
 
 ## Send learns from every climber (agreed 25 December 2026)
 - ~~Stage 1, Send learns you: advice that checks itself, hard days, session length, rest and climbing days adjusted to you, a page with everything Send knows, and parts you never use folded away.~~ **Built 25 December 2026**, not tested on iPhone.
@@ -65,7 +66,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - **Still to check on an iPhone:** opening with no signal, and that a reminder arrives.
 
 ## Later
-5. **"Good versus bad climbing" model (your friend's idea).** Train a model on pose data from labelled climbing.
+5. **"Good versus bad climbing" model (your friend's idea). Not built:** there is no labelled data to train it on. Comparing your try with a stronger climber on the same problem is what Send does instead.
    - No Kaggle climbing-pose set was found (searched 22 December 2026).
    - The closest sets:
      - CIMI4D: beginners to professionals, 3-D motion.
@@ -75,14 +76,14 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - The Way Up is CC BY 4.0, a 20.9 GB download (checked 25 December 2026; not used yet).
    - Main risk: "good" depends on the wall, the problem and the climber's height, so labels have to be per move and per style, not per photo.
    - A realistic first step: compare your tries with stronger climbers on the same problem. Move already does this.
-6. **Ideas from other apps** (compared 22 December 2026):
+6. ~~**Ideas from other apps**~~ (compared 22 December 2026). The free ones are built. The force sensor is left out because it costs money.
    - ~~A free weekly training plan that places hard finger days only when the Finger score allows.~~ **Built 23 December 2026** (app/plan.js). Days a week: Auto from the log, or set by hand. Not tested on iPhone.
    - ~~Max-hang result compared with published norms for your grade, with a cited source.~~ **Done 23 December 2026** (app/hangs.js), with the weight to use for max hangs and an Easy hangs timer. Not tested on iPhone.
    - Optional Tindeq Progressor force sensor (about £165), so Send could measure real finger force. Its Bluetooth protocol is public.
    - Skip: route databases and social features.
-7. **Kaggle holds dataset** (alirezachahardoli/object-detection-climbing-holds): about 192 MB of hold photos labelled for detection, from May 2024. The licence is unstated, so it can't be used in Send as things stand. Downloading it probably needs your Kaggle sign-in. It could later help Move tell when a hand or foot is on a hold. It can't tell good climbing from bad.
-8. **"Best of the best" reference library.** Use freely licensed elite videos (Commons has IFSC competition clips) as reference climbers. They need a fixed camera first: see item 1. Checked 25 December 2026: Commons has few usable ones, mostly edited films; Rakovec 2019 and Garnbret 2017 are the best single shots.
-9. **Body-weight check of the food log.** If logged intake and your weight trend disagree for 2–3 weeks, adjust.
+7. **Kaggle holds dataset. Blocked:** (alirezachahardoli/object-detection-climbing-holds), about 192 MB of hold photos labelled for detection, from May 2024. The licence was unstated on 22 December 2026, so it can't be used in Send. Downloading it probably needs your Kaggle sign-in. It could later help Move tell when a hand or foot is on a hold. It can't tell good climbing from bad.
+8. **"Best of the best" reference library. Recommend dropping:** Send compares two hip paths, which only means something on the same problem, and you cannot climb the problems in competition videos. Checked 25 December 2026: Commons also has few usable clips.
+9. ~~**Body-weight check of the food log.**~~ **Built 1 January 2027 as a trend only** (Food, Body weight): no calorie target and no diet advice. Weigh-ins stay on the phone. Claude's choice, yours to drop.
 
 ## Built 23 December 2026, not tested on iPhone
 - Your week (app/plan.js) and Progress (app/progress.js), both opened from Home.
@@ -107,7 +108,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
 - ~~Fewer taps (24 December): one-tap check-in on a usual day, Start climbing on Home, warm-up on one screen, sore finger rated on Home and Fingers, rarely used fields folded away.~~
 - ~~Friendlier screens (25 December 2026): the check-in is one button plus five words you can change; a greeting by name; words with a thin line instead of scores on Home; plain names for the sessions; effort in four words; short climb and food lines; delete moved inside the session or project; a small moment for the first send at your hardest grade.~~ Checked in a test browser, not on an iPhone yet.
 - Next, once you have tried it: film one or two climbs with a still phone so Move can be tuned (item 2).
-- To decide: body weight against the food log (item 9); an easier week every few weeks.
+- To decide: an easier week every few weeks.
 
 ## Move on top climbers, built 25 December 2026, live since 26 December 2026, not tested on iPhone yet
 Tuned on 10 short clips and checked on 4 kept aside: Janja Garnbret (lead final, 2017), Lučka Rakovec (World Cup bouldering, 2019), Chris Sharma and a 9a+ cave route, plus two clips of slab climbing. All CC BY from Wikimedia Commons. The four kept aside: two of Garnbret and one of Sharma came out right, including a 24 s one-arm rest; one of Sharma filmed from the side was wrong (steep wall taken for vertical, and two "Work on it" marks).

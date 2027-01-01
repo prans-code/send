@@ -21,7 +21,7 @@ export function pickDrill({ weak = null, move = null, done = [], day = '', skip 
   if (move) {
     if (move.stopsKnown >= 3 && move.straightStops / move.stopsKnown < .5) want.push(['arms', `In your last filmed climb your arms were straight in ${move.straightStops} of ${move.stopsKnown} pauses.`]);
     if (move.waitPct > 35) want.push(['flow', `In your last filmed climb you paused on bent arms for ${move.waitPct}% of the time.`]);
-    if (move.overKnown && move.overPct != null && move.overPct < 50) want.push(['feet', `In your last filmed climb your weight was over your feet ${Math.round(move.overPct)}% of the time.`]);
+    if (move.overKnown && move.overPct != null && move.overPct < 50) want.push(['feet', `In your last filmed climb you were balanced over your feet ${Math.round(move.overPct)}% of the time.`]);
   }
   if (weak) want.push([weak, null]);
   const last = id => done.filter(x => x.id === id).map(x => x.d).sort().at(-1) || '', jitter = d => [...(day + d.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) / 997;

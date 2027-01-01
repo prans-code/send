@@ -845,7 +845,7 @@ function foodIdeas(gap, kcalLeft) {
 const shortName = n => { const h = String(n).split(',')[0]; return h.includes('(') && !h.includes(')') ? h.split('(')[0].trim() : h; };
 let ideas = [];
 function drawWeight() {
-  const t = WT.trend(WT.weighIns(), today()), logged = t ? new Set(live('food').filter(x => x.day >= t.from && x.day <= today()).map(x => x.day)).size : 0;
+  const t = WT.trend(WT.weighIns(), today()), logged = t ? new Set(live('food').filter(x => x.day >= t.from && x.day <= t.to).map(x => x.day)).size : 0;
   $('f-wttext').textContent = WT.words(t, logged);
   if (document.activeElement !== $('f-wtkg')) $('f-wtkg').value = db.me.bw || '';
 }

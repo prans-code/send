@@ -67,6 +67,6 @@
   - Reminder: app/remind.js, api/nudge.js, `nudges`, `push_key`, nudge_run() by pg_cron every 15 minutes (retries a failed one within the hour). The signing key is made in the owner's browser on /results and lives only in the database. The push is empty; the words are in sw.js.
   - CONSENT_V 3 covers this and the set-up answers.
 - Old plan finished as far as it can be without videos (1 January 2027; unit tests on made-up data and Chromium, not iPhone): 'searching' needs retraced() in pose.js; slabs do not judge bent arms; hipWall() gives a side-on hips-to-wall number, never rated, until real side-on videos check it. UI says 'balance', never force.
-- Weight trend (app/weight.js): weigh-ins in localStorage 'send.weigh', never synced or backed up, so no consent change. Trend only, no calorie target or diet advice. Syncing it would need a higher CONSENT_V.
+- Weight trend (app/weight.js): the list of weigh-ins is in localStorage 'send.weigh', never synced or backed up, so no consent change; the latest value is also db.me.bw, which syncs as before. Trend only, no calorie target or diet advice. Syncing it would need a higher CONSENT_V.
 - Start a handover at HANDOVER.md.
 - Note: PowerShell 5.1 Set-Content corrupts UTF-8 in app files; use the Edit tool.

@@ -83,7 +83,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - Skip: route databases and social features.
 7. **Kaggle holds dataset. Blocked:** (alirezachahardoli/object-detection-climbing-holds), about 192 MB of hold photos labelled for detection, from May 2024. The licence was unstated on 22 December 2026, so it can't be used in Send. Downloading it probably needs your Kaggle sign-in. It could later help Move tell when a hand or foot is on a hold. It can't tell good climbing from bad.
 8. **"Best of the best" reference library. Recommend dropping:** Send compares two hip paths, which only means something on the same problem, and you cannot climb the problems in competition videos. Checked 25 December 2026: Commons also has few usable clips.
-9. ~~**Body-weight check of the food log.**~~ **Built 1 January 2027 as a trend only** (Food, Body weight): no calorie target and no diet advice. Weigh-ins stay on the phone. Claude's choice, yours to drop.
+9. ~~**Body-weight check of the food log.**~~ **Built 1 January 2027 as a trend only** (Food, Body weight): no calorie target and no diet advice. The list of weigh-ins stays on the phone; your latest weight syncs as before. Claude's choice, yours to drop.
 
 ## Built 23 December 2026, not tested on iPhone
 - Your week (app/plan.js) and Progress (app/progress.js), both opened from Home.

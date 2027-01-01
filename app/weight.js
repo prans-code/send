@@ -1,5 +1,5 @@
 // Body weight over a few weeks, next to the food log. A trend only, on purpose: no calorie target, no advice to eat less.
-// Weigh-ins stay on this phone (localStorage), so nothing new is sent or stored on a server.
+// The list of weigh-ins stays on this phone (localStorage). The latest figure is also the bodyweight setting, which syncs as it always has.
 export const KEY = 'send.weigh';
 const DAY = 864e5, num = d => Date.parse(d + 'T00:00:00Z') / DAY;
 export const weighIns = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
@@ -15,7 +15,7 @@ export function trend(list, today) {
   if (span < 14) return null;
   const mx = xs.reduce((a, b) => a + b) / p.length, my = p.reduce((a, b) => a + b[1], 0) / p.length;
   const slope = p.reduce((a, [, kg], i) => a + (xs[i] - mx) * (kg - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
-  return { change: Math.round(slope * span * 10) / 10, days: span, n: p.length, from: p[0][0] };
+  return { change: Math.round(slope * span * 10) / 10, days: span, n: p.length, from: p[0][0], to: p.at(-1)[0] };
 }
 export function words(t, logged) {
   if (!t) return 'Save your weight now and then. After 4 weigh-ins over two weeks or more, Send shows which way it is going.';

@@ -106,6 +106,7 @@ export function effWall() {   // the wall in use right now: the button, or the r
 function lean(row, P, W) {
   const ok = i => (P(i).v ?? 1) > VIS; if (!(ok(11) && ok(12) && ok(23) && ok(24))) return;
   const sx = (P(11).x + P(12).x) / 2, sy = (P(11).y + P(12).y) / 2, hx = (P(23).x + P(24).x) / 2, hy = (P(23).y + P(24).y) / 2;
+  const tl = Math.hypot(sx - hx, sy - hy); if (tl > 0) row.sw = Math.abs(P(11).x - P(12).x) / tl;
   row.tilt = Math.round(Math.abs(Math.atan2(sx - hx, hy - sy)) * 180 / Math.PI);
   if (W) { const m = (a, b, k) => (W[a][k] + W[b][k]) / 2, vy = m(11, 12, 'y') - m(23, 24, 'y'), vz = m(11, 12, 'z') - m(23, 24, 'z'), vx = m(11, 12, 'x') - m(23, 24, 'x'); row.pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, -vz / (Math.hypot(vx, vy, vz) || 1)))) * 180 / Math.PI); }
 }
@@ -323,7 +324,7 @@ function frame(v, cv, t, kind) {
   overlay(cx, W, H, i => snap[i], row); lastDraw = { ts, row, P: i => snap[i] };
   const f = x => x == null ? '–' : Math.round(x) + '°';
   const ovr = STEEP(effWall()) ? null : row.over, hc = ovr == null ? '#fff' : ovr <= OVER ? GREEN : '#ff7a62';
-  $('m-live-v').innerHTML = `<span>Elbows ${f(row.le)} / ${f(row.re)}</span><span style="color:${hc}">Weight over feet ${ovr == null ? (STEEP(effWall()) ? 'not judged on steep walls' : '–') : ovr <= OVER ? 'yes' : 'no'}</span><span>Knees ${f(row.lk)} / ${f(row.rk)}</span><span>Tracking ${row.q}%</span>`;
+  $('m-live-v').innerHTML = `<span>Elbows ${f(row.le)} / ${f(row.re)}</span><span style="color:${hc}">Balance over feet ${ovr == null ? (STEEP(effWall()) ? 'not judged on steep walls' : '–') : ovr <= OVER ? 'yes' : 'no'}</span><span>Knees ${f(row.lk)} / ${f(row.rk)}</span><span>Tracking ${row.q}%</span>`;
 }
 const resetPerson = () => { filt = {}; WF = {}; bl = {}; hist = []; held = {}; lastDraw = null; lastWall = null; join = null; makeRow.cut = false; };
 
@@ -448,7 +449,7 @@ function report(good) {
   window.__poseSummary = s; window.__poseRes = res;
   window.dispatchEvent(new CustomEvent('send:coach', { detail: res }));
   const bar = (n, v, u) => `<div class="b"><span>${n}</span><div class="t"><i style="width:${u === '%' ? v : (v || 0) / 1.8}%"></i></div><span>${v ?? '–'}${u}</span></div>`;
-  $('m-bars').innerHTML = bar('Straight arms', s.straightArms, '%') + (s.overKnown && s.overPct != null ? bar('Weight over feet', s.overPct, '%') : '') + bar('Open hips', s.openHips, '%') + bar('Elbow avg', s.elbowAvg, '°') + bar('Hip avg', s.hipAvg, '°') + bar('Knee avg', s.kneeAvg, '°') + bar('Tracking quality', s.track, '%');
+  $('m-bars').innerHTML = bar('Straight arms', s.straightArms, '%') + (s.overKnown && s.overPct != null ? bar('Balance over feet', s.overPct, '%') : '') + bar('Open hips', s.openHips, '%') + bar('Elbow avg', s.elbowAvg, '°') + bar('Hip avg', s.hipAvg, '°') + bar('Knee avg', s.kneeAvg, '°') + bar('Tracking quality', s.track, '%');
   drawPick();
   $('m-vid-go').hidden = !srcBlob;
   if (srcBlob) { $('m-stage').hidden = true; openPlayer(); }
@@ -544,7 +545,7 @@ async function makeKit(v, cv, sc) {
         const row = scaleRow(r, sc); overlay(cx, W, H, P, row, o);
         // HUD
         cx.fillStyle = 'rgba(15,13,10,.55)'; cx.fillRect(0, 0, W, 26 * u); cx.fillStyle = '#fff'; cx.font = font(12 * u, 600); cx.textBaseline = 'middle';
-        const hudOver = row.over == null || STEEP(effWall()) ? '' : row.over <= OVER ? '   Weight over feet: yes' : '   Weight over feet: no';
+        const hudOver = row.over == null || STEEP(effWall()) ? '' : row.over <= OVER ? '   Balance over feet: yes' : '   Balance over feet: no';
         cx.fillText(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}   Elbows ${row.le != null || row.re != null ? (Math.min(row.le ?? 999, row.re ?? 999) > 155 ? 'straight' : 'bent') : '–'}${hudOver}`, 8 * u, 13 * u);
         // coaching note for the moment we are in
         const m = moms.find(x => t >= x.a && t <= x.b);
@@ -637,6 +638,28 @@ function settled(H, torso) {
   const mv = { h: 0, f: 0 };
   for (const [ids, g] of [[[15, 16], 'h'], [[27, 28], 'f']]) for (const i of ids) { let prev = null, was = false; for (const h of H) { const c = !!h.r.con?.[i], p = h.r.lp?.[i]; if (c && !was && p) { if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) > .3 * torso) mv[g]++; prev = p; } was = c; } }
   return mv;
+}
+// Has the same ground been covered again? The path is more than 2.5 times the width plus height of the patch it stayed in.
+// A sideways climb goes a long way without doing that (this app's own rule).
+export function retraced(H, idx, l, torso) {
+  const xs = idx.map(i => H[i].x), ys = idx.map(i => H[i].y);
+  return l > 2.5 * (Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys)) / torso;
+}
+// Side-on videos only: how far the hips are from the wall, in torso lengths. Hands and feet on holds lie on the wall, so the line
+// through them stands for it. Nothing is returned unless the shoulders overlap (side-on) and those spots really form a line.
+// The limits are this app's own and have not been checked on a real side-on video.
+export function hipWall(R, torso) {
+  const sw = med(R.map(r => r.sw)); if (sw == null || sw > .35) return null;
+  const pts = R.flatMap(r => Object.entries(r.con || {}).filter(([i, on]) => on && r.lp?.[i]).map(([i]) => r.lp[i]));
+  if (pts.length < 30) return null;
+  const mx = mean(pts.map(p => p.x)), my = mean(pts.map(p => p.y));
+  let xx = 0, yy = 0, xy = 0; for (const p of pts) { const x = p.x - mx, y = p.y - my; xx += x * x; yy += y * y; xy += x * y; }
+  const a = .5 * Math.atan2(2 * xy, xx - yy), ux = Math.cos(a), uy = Math.sin(a);
+  const along = pts.map(p => (p.x - mx) * ux + (p.y - my) * uy), off = pts.map(p => (p.y - my) * ux - (p.x - mx) * uy);
+  if ((Math.max(...along) - Math.min(...along)) / torso < 2 || Math.sqrt(mean(off.map(o => o * o))) / torso > .4) return null;
+  const d = R.map(r => ((r.hip.y - my) * ux - (r.hip.x - mx) * uy) / torso), side = Math.sign(med(d));
+  if (d.filter(x => Math.sign(x) === side).length < d.length * .9) return null;  // hips on both sides: that line is not the wall
+  return Math.round(Math.abs(med(d)) * 10) / 10;
 }
 function analyse(all) {
   // judge positions in wall coordinates (see camStep); the picture positions stay on the rows for drawing
@@ -746,10 +769,10 @@ function analyse(all) {
   const third = k => { const t0 = H[0].t + dur * k / 3, t1 = t0 + dur / 3, idx = H.map((h, i) => i).filter(i => H[i].t >= t0 && H[i].t <= t1); if (idx.length < 3) return null;
     const part = S => S.reduce((s, x) => s + Math.max(0, Math.min(t1, H[x.b].t) - Math.max(t0, H[x.a].t)), 0) / (t1 - t0), st = part(waits), all = part(stops), { l, ratio } = tort(idx[0], idx.at(-1));
     // "searching" is moving back and forth without getting anywhere. Swaying through a long rest is not, and top climbers' paths wander more than you would think: 2 to 4 times the straight line
-    return st > .6 ? 'hesitant' : ratio > 3 && l > 2 && all < .3 ? 'searching' : all < .15 && ratio < 1.4 ? 'flowing' : 'steady'; };
+    return st > .6 ? 'hesitant' : ratio > 3 && l > 2 && all < .3 && retraced(H, idx, l, torso) ? 'searching' : all < .15 && ratio < 1.4 ? 'flowing' : 'steady'; };
   const verdict = [third(0), third(1), third(2)];
   thumbs.forEach(x => x.s = x.t / 1000);
-  const direct = Math.hypot(H.at(-1).x - H[0].x, H.at(-1).y - H[0].y), riseBL = (H[0].y - Math.min(...H.map(h => h.y))) / torso, save = { mv: MV, wall, wallAuto: WALL === 'auto', wallSure: wg ? wg.sure : null, wallPitch: wg?.pitch ?? null, wallTilt: wg?.tilt ?? null, ...camStats, camFollowed: camPct > 0 || cuts > 0, moveBL: Math.round(direct / torso * 10) / 10, riseBL: Math.round(riseBL * 10) / 10, travelBL: Math.round(L / torso * 10) / 10, pathRatio: Math.round(L / Math.max(direct, torso * .5) * 10) / 10, climbSec: Math.round(dur), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
+  const direct = Math.hypot(H.at(-1).x - H[0].x, H.at(-1).y - H[0].y), riseBL = (H[0].y - Math.min(...H.map(h => h.y))) / torso, save = { mv: MV, wall, wallAuto: WALL === 'auto', wallSure: wg ? wg.sure : null, wallPitch: wg?.pitch ?? null, wallTilt: wg?.tilt ?? null, ...camStats, camFollowed: camPct > 0 || cuts > 0, moveBL: Math.round(direct / torso * 10) / 10, riseBL: Math.round(riseBL * 10) / 10, travelBL: Math.round(L / torso * 10) / 10, pathRatio: Math.round(L / Math.max(direct, torso * .5) * 10) / 10, climbSec: Math.round(dur), hipWall: hipWall(W, torso), gie: gie == null ? null : Math.round(gie * 100) / 100, stops: stops.length, stopPct: Math.round(stopTime / dur * 100),
     handMoves: mv.h, footMoves: mv.f, feetOffPct: hk.length ? Math.round(feetOff / hk.length * 100) : null, holdsKnown: hk.length, overPct: steep ? null : overPct, overKnown: ovKnown.length, overShare: Math.round(ovKnown.length / H.length * 100), overRuns: offRuns.length, longStop: stops.length ? Math.round(Math.max(...stops.map(x => x.d)) * 10) / 10 : 0, restPct: Math.round(restTime / dur * 100), waitPct: Math.round(waitTime / dur * 100), hidPct: Math.round((stopTime - restTime - waitTime) / dur * 100), longWait: waits.length ? Math.round(Math.max(...waits.map(x => x.d)) * 10) / 10 : 0, stopsKnown: known.length, straightStops, ups: ups.length, legUps,
     // compact hip path for comparing with a reference climber: [seconds from start, x, height] in torso lengths
     t0: Math.round(ts(H[0]) * 10) / 10, path: H.filter((h, i) => !h.gap && i % Math.max(1, Math.ceil(H.length / 90)) === 0 || i === H.length - 1)

@@ -5,13 +5,14 @@
 // GET  /api/strava?op=back…           Strava returns here; the page stores the refresh token on your phone only
 // POST /api/strava {refresh, after}   swaps the refresh token for a fresh one and returns your workouts since `after`
 // The server keeps nothing: no database, no logs of tokens.
+import { elsewhere, json } from './_who.js';
 
 const ID = () => (process.env.STRAVA_CLIENT_ID || '').trim(), SECRET = () => (process.env.STRAVA_CLIENT_SECRET || '').trim();
-const json = (status, body) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-const page = (script) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Send</title><body style="font:16px system-ui;padding:24px">Connecting…<script>${script}</script>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+// '<' is written as a code, so text from outside (state, a name) can't end the script and start its own
+const page = script => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Send</title><body style="font:16px system-ui;padding:24px">Connecting…<script>${script.replace(/</g, '\\u003c')}</script>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
 
 async function token(params) {
-  const r = await fetch('https://www.strava.com/oauth/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_id: ID(), client_secret: SECRET(), ...params }) });
+  const r = await fetch('https://www.strava.com/oauth/token', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(10000), body: JSON.stringify({ client_id: ID(), client_secret: SECRET(), ...params }) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok || !d.access_token) throw new Error(r.status === 400 || r.status === 401 ? 'Strava refused the connection. Connect again in Settings.' : 'Strava did not answer. Try again later.');
   return d;
@@ -38,19 +39,19 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const origin = new URL(request.url).origin, from = request.headers.get('origin');
-  if (from && from !== origin) return json(403, { error: 'Not allowed.' });
+  const no = elsewhere(request); if (no) return no;
   if (!ID() || !SECRET()) return json(503, { error: 'Strava is not switched on yet.' });
   let body; try { body = await request.json(); } catch { return json(400, { error: 'Bad request.' }); }
   const refresh = String(body?.refresh || ''); if (!/^[a-f0-9]{20,80}$/i.test(refresh)) return json(400, { error: 'Connect Strava again in Settings.' });
   const after = Math.max(0, Math.floor(+body.after || 0)) || Math.floor(Date.now() / 1000) - 60 * 864e2; // first import: last 60 days
+  let t;
   try {
-    const t = await token({ refresh_token: refresh, grant_type: 'refresh_token' });
+    t = await token({ refresh_token: refresh, grant_type: 'refresh_token' });
     const items = [];
     for (let p = 1; p <= 3; p++) {
-      const r = await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${after}&per_page=100&page=${p}`, { headers: { authorization: 'Bearer ' + t.access_token } });
-      if (r.status === 429) return json(429, { error: 'Strava limit reached. Try again in 15 minutes.' });
-      if (!r.ok) return json(502, { error: 'Strava did not answer. Try again later.' });
+      const r = await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${after}&per_page=100&page=${p}`, { headers: { authorization: 'Bearer ' + t.access_token }, signal: AbortSignal.timeout(10000) });
+      if (r.status === 429) throw new Error('Strava limit reached. Try again in 15 minutes.');
+      if (!r.ok) throw new Error('Strava did not answer. Try again later.');
       const a = await r.json(); if (!Array.isArray(a)) break;
       for (const x of a) items.push({
         id: String(x.id), name: String(x.name || '').slice(0, 80), sport: String(x.sport_type || x.type || 'Workout').slice(0, 40),
@@ -61,5 +62,5 @@ export async function POST(request) {
       if (a.length < 100) break;
     }
     return json(200, { refresh: t.refresh_token, items });
-  } catch (e) { return json(502, { error: e.message }); }
+  } catch (e) { return json(502, { error: e.message, refresh: t?.refresh_token }); }   // the old token died when Strava gave this one, so the phone needs it even now
 }

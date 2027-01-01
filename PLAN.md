@@ -65,6 +65,14 @@ What we agreed to work on, in order. When one item is done, tick it, and the nex
 - **To switch on:** run supabase/schema.sql again (until then reminders stay hidden and problem reports wait on the phone; everything else works), then tap "Switch reminders on" on /results.
 - **Still to check on an iPhone:** opening with no signal, and that a reminder arrives.
 
+## Backend review, 29 December 2026, not live yet
+- ~~The meal photo and AI breakdown try the next model when one fails, and stop within a minute.~~
+- ~~A Strava import that fails halfway no longer breaks the connection; text from outside can't run on the page.~~
+- ~~Sync: a phone with a wrong clock no longer hides newer entries from your other phones.~~
+- ~~Tests for the server side are in the repository.~~
+- **After merging:** run supabase/schema.sql once more. The app also works before that.
+- Left as it is: changes made on a phone that was offline for more than a week can take up to a week to show on another phone.
+
 ## Later
 5. **"Good versus bad climbing" model (your friend's idea). Not built:** there is no labelled data to train it on. Comparing your try with a stronger climber on the same problem is what Send does instead.
    - No Kaggle climbing-pose set was found (searched 22 December 2026).

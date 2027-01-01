@@ -58,7 +58,8 @@ Open http://localhost:5173. Meal photos and AI breakdowns need the Vercel functi
 | `app/data/fctb.json` | 380 foods from the Food Composition Table for Bangladesh |
 | `app/data/usda.json` | 5,002 foods as eaten (cooked dishes too) from USDA FoodData Central, FNDDS 2021-2023 |
 | `app/foodsearch.js` | Food search across both tables: local-name synonyms (bhat, dal, ruti…), cooked dishes first |
-| `api/` | Vercel functions: `food.js` (meal photo), `climb.js` (AI breakdown), `strava.js` |
+| `api/` | Vercel functions: `food.js` (meal photo), `climb.js` (AI breakdown), `strava.js`, `nudge.js` (reminders) |
+| `test/` | Tests for the server side: `npm test`, and `bash test/database.sh` for the database rules |
 | `app/sync.js`, `app/account.js` | Sign-in, consent and sync |
 | `app/share.js` | The weekly summary, agreed to when joining |
 | `app/results.html`, `app/results.js` | Private group results page, only for the owner's account |

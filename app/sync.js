@@ -117,7 +117,7 @@ async function syncNow() {
       mineStill(); if (error) throw new Error(error.message);
       data.push(...page); if (page.length < 1000) break;
     }
-    db.pulledAt = data.reduce((m, r) => Math.max(m, r.upd), db.pulledAt || 0); if (full) db.fullPullAt = Date.now();
+    db.pulledAt = Math.min(Date.now(), data.reduce((m, r) => Math.max(m, r.upd), db.pulledAt || 0)); if (full) db.fullPullAt = Date.now();   // never later than now: a phone whose clock is ahead must not hide newer rows
     const byId = new Map(db.items.map(x => [x.id, x]));
     for (const r of data) {
       const id = unwire(r.id, uid), mine = byId.get(id);

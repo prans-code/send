@@ -8,10 +8,9 @@ Read this first if you are taking over the work, whether you are a person or an 
 |---|---|
 | [README.md](README.md) | What Send does, what it runs on, and what each file is for |
 | [PLAN.md](PLAN.md) | What is built, what is next, and what still needs a test on an iPhone |
-| [CLAUDE.md](CLAUDE.md) | Rules to keep, the decisions behind them, and known gaps |
 | [supabase/schema.sql](supabase/schema.sql) | The whole database, with comments |
 
-If two files disagree, trust the code, then PLAN.md, then CLAUDE.md, and correct the wrong one.
+If two files disagree, trust the code, then PLAN.md, and correct the wrong one.
 
 ## How it fits together
 
@@ -37,7 +36,7 @@ No secret belongs in this repository.
 3. Added a file to `app/`? Add it to `SHELL` in `app/sw.js`, or it will be missing offline.
 4. Storing something new, or letting someone new see it? Raise `CONSENT_V` in `app/account.js` and update `app/privacy.html`. Everyone is then asked again.
 5. Open a pull request and get the owner's yes before merging.
-6. Tick the item in PLAN.md, and update CLAUDE.md if a rule or decision changed.
+6. Tick the item in PLAN.md.
 
 **When something is wrong on the live site:** in Vercel, open Deployments and put the previous one back (Instant Rollback). Phones pick it up the second time they open Send. The address `/check` on the live site shows what a phone can and can't load.
 

@@ -1,6 +1,6 @@
 # Send — plan
 
-What we agreed to work on, in order. When one item is done, tick it, and Claude reminds you which item is next.
+What we agreed to work on, in order. When one item is done, tick it, and the next item is then picked up.
 
 ## Goals for every change
 - **Stay cheap:** free tiers only (Vercel, Supabase, Gemini free); no paid APIs or subscriptions.
@@ -22,7 +22,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - **Food: cooked dishes missing.** FCTB 2013 has almost only raw foods (a search for "curry" or "cooked" finds 2 entries). Searching "beef" should offer beef curry and similar. Searching "bhat" shows too much clutter.
    - **Fingers: too complicated.** Simple view by default, with full detail one tap away for climbers who want it.
    - **Climb + watch: merge them.** Link the watch workout from Health with the problems you tap in (V1, V2, V3) into one session.
-   - **Look: it looks Claude-made.** Give Send its own distinct, human-designed look.
+   - **Look: it looks machine-made.** Give Send its own distinct, human-designed look.
    - Off-wall training: OK as it is for now.
    - **Design brief (agreed 23 December 2026), test every screen against it:** "I'm getting better, and I'm looking after the body that gets me there."
      - Keep the look of the live version (line-drawn climber, dark, calm). The living wall / chalk-on-slate redesign on `combined` was not liked; do not put that look live.
@@ -34,9 +34,9 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
      - Simple Fingers view; Climb saves on tap and joins watch workouts.
      - ~~Soften the "Searching" verdict on traverses.~~ Done 1 January 2027.
    - **Decisions, 22 December 2026:**
-     - Order is up to Claude: Move first, then food, then climb + watch, then fingers, then the new look.
+     - Suggested order: Move first, then food, then climb + watch, then fingers, then the new look.
      - Look: "climbing gym, bold" (chalk-white and rock tones, one strong accent colour, chunky type, hold-shape details).
-     - Food goes **global**: first look for a published, free table of cooked dishes; if there isn't one, build recipes from table ingredients (labelled as Send's own recipes). This needs a change to the "FCTB only" rule in CLAUDE.md.
+     - Food goes **global**: first look for a published, free table of cooked dishes; if there isn't one, build recipes from table ingredients (labelled as Send's own recipes). This needs a change to the "FCTB only" rule in the project notes.
 3. ~~**Be honest about force.**~~ **Done 1 January 2027:** the screens say "balance over your feet", and the AI breakdown is told never to state a force. Measuring real force needs sensors in the holds, or a hangboard on a scale.
 4. **The other fix you mentioned.** You haven't told me what it is yet. Asked again 1 January 2027.
 
@@ -83,7 +83,7 @@ What we agreed to work on, in order. When one item is done, tick it, and Claude 
    - Skip: route databases and social features.
 7. **Kaggle holds dataset. Blocked:** (alirezachahardoli/object-detection-climbing-holds), about 192 MB of hold photos labelled for detection, from May 2024. The licence was unstated on 22 December 2026, so it can't be used in Send. Downloading it probably needs your Kaggle sign-in. It could later help Move tell when a hand or foot is on a hold. It can't tell good climbing from bad.
 8. **"Best of the best" reference library. Recommend dropping:** Send compares two hip paths, which only means something on the same problem, and you cannot climb the problems in competition videos. Checked 25 December 2026: Commons also has few usable clips.
-9. ~~**Body-weight check of the food log.**~~ **Built 1 January 2027 as a trend only** (Food, Body weight): no calorie target and no diet advice. The list of weigh-ins stays on the phone; your latest weight syncs as before. Claude's choice, yours to drop.
+9. ~~**Body-weight check of the food log.**~~ **Built 1 January 2027 as a trend only** (Food, Body weight): no calorie target and no diet advice. The list of weigh-ins stays on the phone; your latest weight syncs as before. Chosen for you, and easy to drop.
 
 ## Built 23 December 2026, not tested on iPhone
 - Your week (app/plan.js) and Progress (app/progress.js), both opened from Home.
@@ -117,7 +117,7 @@ Tuned on 10 short clips and checked on 4 kept aside: Janja Garnbret (lead final,
 - ~~A pause on a straight arm counts as a rest, not as hesitating. A pause with the arms hidden behind the body is not judged.~~
 - ~~Cut-offs: "Work on it" now starts beyond what these climbers did on hard climbs. They paused on bent arms for up to 71% of the time while still getting up the wall, up to 10 s at a time, and used a straight arm in a third to a half of their pauses on hard boulders.~~
 - ~~Heel hooks and lying-sideways positions no longer count as standing on your feet.~~
-- Not proven: these are few clips and the labels are Claude's own by eye. No beginner's clip and no ordinary phone clip has been checked; two of your own climbs, one easy and one hard, would show whether the cut-offs suit you.
+- Not proven: these are few clips and the labels were assigned by eye. No beginner's clip and no ordinary phone clip has been checked; two of your own climbs, one easy and one hard, would show whether the cut-offs suit you.
 - Tries saved before this were measured another way, so they are not compared with new ones.
 
 ## Waiting on a test on your iPhone

@@ -46,6 +46,14 @@ What we agreed to work on, in order. When one item is done, tick it, and the nex
 - **Stage 3, better for everyone. Built 27 December 2026, goes live once the database file is run again and you say yes:** a weekly summary, agreed to when joining and with an off switch, with no name, food, notes, photos or sore-finger details; group results only from 10 people.
 - **Next:** small rounds that find where the advice is most often wrong and fix it. From about 30 people sharing, better starting settings, each one approved by you.
 
+## Every screen checked, 29 December 2026 (goes live when merged)
+- ~~Fixed on Fingers: the rest time was blank, and Strava's Disconnect button did nothing (two parts of the app shared one name).~~
+- ~~Train says sets, reps and kg beside each box; Food puts search first, uses words instead of P/C/F, and every add can be undone.~~
+- ~~Going back returns you to where you were on the page; the phone no longer zooms in when you tap a box; bigger tap targets.~~
+- ~~First opening: "I already use Send: sign in" on the first question.~~
+- ~~A first send of a new grade is celebrated wherever you log it.~~
+- **Still to check on an iPhone:** all of it, and Move with a real video.
+
 ## Setup and home training, live since 27 December 2026
 - ~~Your setup: new or back from a break, grade, goal, days, where you train, gear, time. All skippable, and in Settings for everyone.~~
 - ~~Level helper: three plain questions if you don't know your grade.~~
